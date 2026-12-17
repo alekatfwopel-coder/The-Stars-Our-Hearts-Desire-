@@ -3,11 +3,13 @@ import './style.css';
 import * as sim from '../sim';
 import { DAYS_PER_SECOND, econ, migrate, newGame, type CoId, type Command, type EventType, type GameState, type IndKey, type Mode, type Obl } from '../sim';
 import * as V from './view';
+import { initTooltips } from './tooltip';
 
 const SAVE_KEY = 'tsohd-save'; // saves carry their version and are migrated on load (src/sim/save.ts)
 const OLD_SAVE_KEYS = ['tsohd-save-v3'];
 const SETTINGS_KEY = 'tsohd-settings-v1';
 const GUIDE_KEY = 'tsohd-guide-v1';
+const TIPS_KEY = 'tsohd-tips-v1';
 const $ = (id: string) => document.getElementById(id)!;
 
 const freshGame = () => newGame(Date.now() % 2147483647);
@@ -33,7 +35,7 @@ function saveGuide() { try { localStorage.setItem(GUIDE_KEY, JSON.stringify({ se
 let S = load();
 /** Every change to the game goes through a command, so it is recorded and the game can be replayed. */
 const cmd = (c: Command) => sim.run(S, c);
-const ui: V.UI = { tab: 'pet', sel: 0, pick: null, pickTo: null, bids: null, hideOver: false, ask: false, paused: true, speed: 1, auto: loadAuto(), ...loadGuide(), scrollTo: null,
+const ui: V.UI = { tab: 'pet', sel: 0, pick: null, pickTo: null, bids: null, hideOver: false, ask: false, paused: true, speed: 1, auto: loadAuto(), ...loadGuide(), scrollTo: null, autoLock: localStorage.getItem(TIPS_KEY) === 'auto',
   attn: { pets: [], sys: [], year: false, flash: null } };
 let nudged = false; // Resume was pressed once while a new petition was out of sight
 let panelDirty = true, pointerDown = false, lastPanel = 0, lastMap = 0, lastSave = S.day;
@@ -223,6 +225,7 @@ document.addEventListener('input', (e) => {
 document.addEventListener('change', (e) => {
   const el = e.target as HTMLInputElement;
   if (el.dataset?.in) { save(); panelDirty = true; }
+  if (el.dataset?.tiplock) { ui.autoLock = el.checked; try { localStorage.setItem(TIPS_KEY, el.checked ? 'auto' : 'wheel'); } catch { /* ignore */ } }
   if (el.dataset?.guide) { ui.hints = el.checked; saveGuide(); panelDirty = true; }
   if (el.dataset?.auto) {
     ui.auto[el.dataset.auto as EventType] = el.checked;
@@ -234,5 +237,6 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) save(
 // Exposed for debugging in the browser console: window.game.S
 (window as unknown as { game: unknown }).game = { get S() { return S; }, sim, ui };
 
+initTooltips(() => S, () => ui.autoLock);
 renderAll();
 requestAnimationFrame(frame);

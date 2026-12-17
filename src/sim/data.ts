@@ -51,11 +51,11 @@ export const AID_REASON: Record<number, string> = {
 /** Warship cost and quality under state arsenals or an open market. Under a charter it depends on the holder (CO). */
 export const ARMS: Record<'state' | 'open', { c: number; q: number }> = { state: { c: 70, q: 1 }, open: { c: 42, q: 0.9 } };
 
-/** How long a charter runs before it comes up for renewal. */
 /** Authority runs from 0 to AUTH_MAX; anything gained above it is lost. */
 export const AUTH_MAX = 100;
 /** Authority the political moves cost. Changing who runs an industry costs changeCost() in actions.ts. */
 export const AUTH_COST = { negotiate: 20, audit: 10, recall: 20 };
+/** How long a charter runs before it comes up for renewal. */
 export const CHARTER_YEARS = 10;
 /** After you change who runs an industry, it stays that way for this long. */
 export const LOCK_YEARS = 5;

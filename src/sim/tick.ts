@@ -3,8 +3,8 @@
 // and petitions act monthly; the budget rolls over yearly.
 import { CO, COS, FLEET_SPEED, RENEW_NOTICE, YEAR, AUTH_MAX } from './data';
 import {
-  armsFactor, authPress, bestLane, clamp, coOp, coPress, cols, dist, econ, emit, fleetAt, fleetStr, holder, hostile, innov, laneOf, led, lev,
-  militia, note, pressures, score, sumP, sys, yearOf,
+  armsFactor, authPress, bestLane, clamp, coOp, coPress, cols, dist, econ, emit, fleetAt, fleetStr, holder, innov, laneOf, led, lev,
+  militia, note, pirPress, pressures, score, sumP, sys, yearOf,
 } from './core';
 import { expirePetitions, addPetition, maybePetition } from './petitions';
 import { rand } from './rng';
@@ -68,7 +68,7 @@ function colonyStep(S: G, E: Econ, dt: number) {
 }
 
 function pirateStep(S: G, E: Econ, dt: number) {
-  const P = S.pir, grow = 0.3 * armsFactor(S) + E.total * 0.0006 + (hostile(S, 'mer') ? 0.3 : 0);
+  const P = S.pir, grow = sumP(pirPress(S, E));
   const maw = S.sys.find((s) => s.k === 'haven')!;
   if (fleetAt(S) === maw.id) { P.str += grow * 0.4 * dt; return; } // blockade
   P.str += grow * dt;

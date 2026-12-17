@@ -77,16 +77,25 @@ export function outOf(s: Sys): number {
   if (s.k === 'site') return s.dev ? 10 * (1 - s.raided) : 0;
   return 0;
 }
-/** A company's political weight: charters, cash, lanes and works. */
-export const coPower = (S: G, co: CoId) =>
-  chartersOf(S, co).length * 25 + Math.max(0, S.co[co].cash) / 10 +
-  S.lanes.filter((l) => l.o === co).length * 4 + S.sys.filter((s) => s.dev === co).length * 6;
+/** A company's political weight, broken down: charters, cash, lanes and works. */
+export function powerPress(S: G, co: CoId): Pressure[] {
+  const ch = chartersOf(S, co).length, ln = S.lanes.filter((l) => l.o === co).length, wk = S.sys.filter((s) => s.dev === co).length;
+  return [
+    { t: `Charters held (${ch}, 25 each)`, v: ch * 25 }, { t: 'Cash (a tenth of it)', v: Math.max(0, S.co[co].cash) / 10 },
+    { t: `Lanes owned (${ln}, 4 each)`, v: ln * 4 }, { t: `Works at outposts (${wk}, 6 each)`, v: wk * 6 },
+  ];
+}
+export const coPower = (S: G, co: CoId) => sumP(powerPress(S, co));
 const GRANT_TEXT = 'Received a grant from the centre';
 export const grantText = GRANT_TEXT;
 /** Repeated grants within 90 days have less effect. */
 export const grantVal = (S: G, c: Sys) => Math.round(10 * 0.55 ** c.ledger.filter((e) => e.day > S.day - 90 && e.t === GRANT_TEXT).length);
-export const negChance = (S: G, c: Sys) =>
-  clamp((c.gw - 30) / 50 + c.ledger.filter((e) => e.day > S.day - 3 * YEAR).reduce((a, e) => a + Math.sign(e.v), 0) * 0.04, 0.05, 0.9);
+/** The chance a colony agrees to add an obligation to its compact, broken down (before the 5%–90% limits). */
+export function negPress(S: G, c: Sys): Pressure[] {
+  const net = c.ledger.filter((e) => e.day > S.day - 3 * YEAR).reduce((a, e) => a + Math.sign(e.v), 0);
+  return [{ t: `Goodwill ${Math.round(c.gw)} (none below 30)`, v: (c.gw - 30) / 50 }, { t: 'Good and bad memories of the last three years', v: net * 0.04 }];
+}
+export const negChance = (S: G, c: Sys) => clamp(sumP(negPress(S, c)), 0.05, 0.9);
 
 export function dijk(W: number[][], s: number) {
   const n = W.length, d = Array(n).fill(Infinity) as number[], p = Array(n).fill(-1) as number[], u = Array(n).fill(false) as boolean[];
@@ -239,7 +248,17 @@ export function coPress(S: G, co: CoId): Pressure[] {
   if (co === 'ost' && S.flags.precedence) push('Its ancient precedence is honoured', 1);
   return L;
 }
-export const sumP = (L: Pressure[]) => L.reduce((a, x) => a + x.v, 0);
+export function sumP(L: Pressure[]) { return L.reduce((a, x) => a + x.v, 0); }
+
+/** Why the pirates grow, per year (before a blockade cuts it to 40%). */
+export function pirPress(S: G, E: Econ): Pressure[] {
+  const ah = holder(S, 'arms');
+  return [
+    { t: `Arms reaching them (${S.ind.arms === 'state' ? 'state arsenals' : S.ind.arms === 'open' ? 'open market' : CO[ah!].short + ' charter'})`, v: 0.3 * armsFactor(S) },
+    { t: 'Feeding on the cluster\'s trade', v: E.total * 0.0006 },
+    { t: 'Arms sold by a hostile Meridian', v: hostile(S, 'mer') ? 0.3 : 0 },
+  ];
+}
 
 /** How your authority will change at the end of this year, and why. */
 export function authPress(S: G): Pressure[] {
