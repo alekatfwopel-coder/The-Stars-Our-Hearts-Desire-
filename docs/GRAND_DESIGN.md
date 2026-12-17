@@ -208,7 +208,7 @@ Between a core province and a foreign ally sits a **ladder of autonomy**: core w
 
 You are the state, not a ruler. Each empire has a **government type** with its own **power blocs** (for example, the Chancery, the navy and the old families in the Restoration; trading houses and dock guilds in the Free Ports; the great houses and the elders at the Antari Throne). Blocs support or oppose you, and their support feeds your **authority**, the second currency you spend to push past what others think they owe you.
 
-Leaders change through elections, successions or coups, and a new leader shifts what the blocs want. A revolution can even change your government type. The game goes on, because you are the state, not the person. *Today: authority exists as a number from 0 to 10, gained once a year for reasons the game shows; Meridian's council seat is the first bloc-like rule. The rest: phase 4.*
+Leaders change through elections, successions or coups, and a new leader shifts what the blocs want. A revolution can even change your government type. The game goes on, because you are the state, not the person. *Today: authority exists as a number from 0 to 100, gained once a year for reasons the game shows; Meridian's council seat is the first bloc-like rule. The rest: phase 4.*
 
 ### 5.7 Expansion: colony ships and hyperlanes
 
