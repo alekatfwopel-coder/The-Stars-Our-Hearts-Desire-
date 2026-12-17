@@ -143,7 +143,7 @@ export function econ(S: G): Econ {
     }
   }
   const rev: Record<RevKey, number> = { core: out[0] * 1.2, duty: 0, head: 0, mono: 0, arms: 0, tolls: toll.state, fees_mer: 0, fees_ost: 0, outposts: 0 };
-  const rm: Record<number, number> = {}, sk: Record<number, number> = {}, t = S.tariff / 100;
+  const rm: Record<number, number> = {}, sk: Record<number, number> = {}, rp: Econ['rp'] = {}, t = S.tariff / 100;
   for (const s of S.sys) {
     if (s.k === 'site') {
       if (s.dev) { rev.duty += (tv[s.id] / 2) * t; if (S.ind.ships === 'state') rev.mono += (tv[s.id] / 2) * 0.12; }
@@ -158,7 +158,10 @@ export function econ(S: G): Econ {
     const hd = s.k === 'col' && s.imp.head ? s.pop * 1.2 * coll(S, s, 'head') : 0;
     const f = skim(s), hx = hostile(S, 'mer') ? 0.85 : 1; // hostile Meridian runs contraband yards
     rev.duty += du * f; rev.mono += mo * f * hx; rev.arms += ar * f * hx; rev.head += hd * f;
-    if (s.k === 'col') { rm[s.id] = (du + (mo + ar) * hx + hd) * f; sk[s.id] = (du + (mo + ar) * hx + hd) * (1 - f); }
+    if (s.k === 'col') {
+      rm[s.id] = (du + (mo + ar) * hx + hd) * f; sk[s.id] = (du + (mo + ar) * hx + hd) * (1 - f);
+      rp[s.id] = { duty: du * f, mono: mo * hx * f, arms: ar * hx * f, head: hd * f };
+    }
   }
   const pop = live(S).reduce((a, c) => a + c.pop, 0) + sys(S, 0).pop;
   const ci = {} as Record<CoId, CoIncome>, paid = {} as Record<CoId, number>;
@@ -185,7 +188,7 @@ export function econ(S: G): Econ {
     advance: S.adv * 1.3, // charged in one lump at year end
   };
   const revT = Object.values(rev).reduce((a, b) => a + b, 0), costT = Object.values(cost).reduce((a, b) => a + b, 0);
-  return { out, tv, total, use, toll, rev, rm, sk, ci, paid, cost, revT, costT, net: revT - costT };
+  return { out, tv, total, use, toll, rev, rm, rp, sk, ci, paid, cost, revT, costT, net: revT - costT };
 }
 
 /** Why a colony's goodwill is moving, per year. The UI shows this list verbatim. */
@@ -237,6 +240,24 @@ export function coPress(S: G, co: CoId): Pressure[] {
   return L;
 }
 export const sumP = (L: Pressure[]) => L.reduce((a, x) => a + x.v, 0);
+
+/** How your authority will change at the end of this year, and why. */
+export function authPress(S: G): Pressure[] {
+  const lv = live(S), avg = lv.reduce((a, c) => a + c.gw, 0) / Math.max(1, lv.length), L: Pressure[] = [{ t: 'The ordinary business of government', v: 1 }];
+  if (avg >= 60) L.push({ t: 'Colonies are content (average goodwill 60 or more)', v: 1 });
+  const low = lv.filter((c) => c.gw < 25);
+  if (low.length) L.push({ t: `Unrest in ${low.map((c) => c.name).join(', ')}`, v: -1 });
+  if (S.flags.council) L.push({ t: "Meridian's seat on your council", v: -1 });
+  return L;
+}
+
+/** The interest rate on your debt, broken down (fractions per year). */
+export function ratePress(S: G): Pressure[] {
+  if (S.debt <= 0) return [];
+  const L: Pressure[] = [{ t: 'Base rate', v: 0.06 }, { t: 'How much you owe against your revenue', v: (0.03 * S.debt) / Math.max(60, S.lastRev) }];
+  if (S.co.mer.prem) L.push({ t: 'Penalty for refusing to repay', v: S.co.mer.prem });
+  return L;
+}
 
 /** Shortest distances using lanes only, for every pair. */
 export function laneDist(S: G): number[][] {

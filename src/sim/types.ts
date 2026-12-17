@@ -128,6 +128,7 @@ export interface Econ {
   toll: Record<Owner, number>;
   rev: Record<RevKey, number>;
   rm: Record<number, number>;
+  rp: Record<number, Record<'duty' | 'mono' | 'arms' | 'head', number>>; // what each colony remits, by source, after skimming
   sk: Record<number, number>;
   ci: Record<CoId, CoIncome>;  // each company's income, per year, before charter fees
   paid: Record<CoId, number>; // charter fees each company pays you, per year

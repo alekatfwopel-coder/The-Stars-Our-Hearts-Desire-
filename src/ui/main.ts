@@ -6,6 +6,7 @@ import * as V from './view';
 
 const SAVE_KEY = 'tsohd-save-v3';
 const SETTINGS_KEY = 'tsohd-settings-v1';
+const GUIDE_KEY = 'tsohd-guide-v1';
 const $ = (id: string) => document.getElementById(id)!;
 
 function load(): GameState {
@@ -18,8 +19,13 @@ function loadAuto(): Record<EventType, boolean> {
   try { return { ...d, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') }; } catch { return d; }
 }
 
+function loadGuide(): { seen: string[]; hints: boolean } {
+  try { const g = JSON.parse(localStorage.getItem(GUIDE_KEY) || '{}'); return { seen: Array.isArray(g.seen) ? g.seen : [], hints: g.hints !== false }; } catch { return { seen: [], hints: true }; }
+}
+function saveGuide() { try { localStorage.setItem(GUIDE_KEY, JSON.stringify({ seen: ui.seen, hints: ui.hints })); } catch { /* ignore */ } }
+
 let S = load();
-const ui: V.UI = { tab: 'pet', sel: 0, pick: null, pickTo: null, bids: null, hideOver: false, ask: false, paused: true, speed: 1, auto: loadAuto() };
+const ui: V.UI = { tab: 'pet', sel: 0, pick: null, pickTo: null, bids: null, hideOver: false, ask: false, paused: true, speed: 1, auto: loadAuto(), ...loadGuide(), scrollTo: null };
 let panelDirty = true, pointerDown = false, lastPanel = 0, lastMap = 0, lastSave = S.day;
 
 let toastTimer = 0;
@@ -47,6 +53,15 @@ function renderPanel(E = econ(S)) {
   md.hidden = !(S.over && !ui.hideOver);
   if (!md.hidden) md.innerHTML = V.overModal(S);
   panelDirty = false;
+  if (ui.scrollTo) { scrollPanel(ui.scrollTo); ui.scrollTo = null; }
+}
+/** Bring a card into view: inside the side panel when it scrolls on its own (wide screens), else the page. */
+function scrollPanel(id: string) {
+  const el = document.getElementById(id), pn = $('panel');
+  if (id === 'top') { pn.scrollTop = 0; return; }
+  if (!el) return;
+  if (pn.scrollHeight > pn.clientHeight + 1) pn.scrollTo({ top: pn.scrollTop + el.getBoundingClientRect().top - pn.getBoundingClientRect().top - 8, behavior: 'smooth' });
+  else el.scrollIntoView({ block: 'start', behavior: 'smooth' });
 }
 function renderAll() { renderPanel(renderTop()); }
 
@@ -84,9 +99,18 @@ const A: Record<string, (d: Data) => string | undefined | void> = {
   sel: (d) => {
     const i = +d.id!;
     if (ui.pick != null) { ui.pickTo = i === ui.pick ? null : i; return; }
+    if (ui.sel !== i || ui.tab !== 'sys') ui.scrollTo = 'top';
     ui.sel = i; ui.tab = 'sys';
   },
-  tab: (d) => { ui.tab = d.t as V.Tab; },
+  tab: (d) => { ui.tab = d.t as V.Tab; ui.scrollTo = d.f ?? 'top'; },
+  hintok: (d) => { ui.seen.push(d.h!); saveGuide(); },
+  hintgo: (d) => {
+    ui.seen.push(d.h!); saveGuide();
+    ui.tab = d.t as V.Tab; ui.scrollTo = d.f ?? 'top';
+    if (d.id) ui.sel = +d.id;
+  },
+  hintoff: () => { ui.hints = false; saveGuide(); return 'Hints are off. You can turn them back on under Log & settings.'; },
+  hintsagain: () => { ui.seen = []; ui.hints = true; saveGuide(); return 'Hints will appear again as they become relevant.'; },
   ind: (d) => {
     const k = d.k as IndKey;
     if (d.m === 'charter') { ui.bids = ui.bids === k ? null : k; return; } // show the companies' bids first
@@ -151,6 +175,7 @@ document.addEventListener('input', (e) => {
 document.addEventListener('change', (e) => {
   const el = e.target as HTMLInputElement;
   if (el.dataset?.in) { save(); panelDirty = true; }
+  if (el.dataset?.guide) { ui.hints = el.checked; saveGuide(); panelDirty = true; }
   if (el.dataset?.auto) {
     ui.auto[el.dataset.auto as EventType] = el.checked;
     try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(ui.auto)); } catch { /* ignore */ }
