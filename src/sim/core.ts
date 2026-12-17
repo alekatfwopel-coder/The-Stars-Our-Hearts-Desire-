@@ -38,8 +38,8 @@ export function note(S: G, t: string, k: Tone = 'info') {
   S.log.unshift({ day: S.day, t, k });
   if (S.log.length > 200) S.log.length = 200;
 }
-export function emit(S: G, type: EventType, t: string) {
-  S.events.push({ type, t });
+export function emit(S: G, type: EventType, t: string, ref?: number) {
+  S.events.push(ref == null ? { type, t } : { type, t, ref });
 }
 /** A remembered event that changes a colony's goodwill once. */
 export function led(S: G, c: Sys, t: string, v: number) {

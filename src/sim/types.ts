@@ -62,7 +62,7 @@ export interface Petition { id: number; type: string; p: PetitionParams; due: nu
 
 export interface LogEntry { day: number; t: string; k: Tone }
 export type EventType = 'petition' | 'raid' | 'unrest' | 'secession' | 'year' | 'info';
-export interface GameEvent { type: EventType; t: string }
+export interface GameEvent { type: EventType; t: string; ref?: number } // ref: the petition or system it is about
 
 /** A company's changing state. Its name and character live in data.ts (CO). */
 export interface Company {

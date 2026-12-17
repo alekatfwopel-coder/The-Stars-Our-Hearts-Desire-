@@ -198,9 +198,10 @@ export const PETITIONS: Record<string, (S: G, p: PetitionParams) => PetitionView
 
 export function addPetition(S: G, type: string, p: PetitionParams = {}) {
   if (S.pets.some((x) => x.type === type && x.p.k === p.k && x.p.c === p.c && x.p.co === p.co)) return;
-  S.pets.push({ id: S.pid++, type, p, due: S.day + PETITION_DAYS });
+  const id = S.pid++;
+  S.pets.push({ id, type, p, due: S.day + PETITION_DAYS });
   const v = PETITIONS[type](S, p);
-  emit(S, 'petition', `${v.who}: ${v.title}`);
+  emit(S, 'petition', `${v.who}: ${v.title}`, id);
 }
 
 export function answer(S: G, id: number, i: number) {

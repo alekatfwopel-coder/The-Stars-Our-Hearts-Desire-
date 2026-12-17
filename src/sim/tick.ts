@@ -58,11 +58,11 @@ function colonyStep(S: G, E: Econ, dt: number) {
       c.sec = true;
       c.rebels = r1(c.rebels + militia(S, c));
       note(S, `${c.name} has declared independence.`, 'bad');
-      emit(S, 'secession', `${c.name} has declared independence.`);
+      emit(S, 'secession', `${c.name} has declared independence.`, c.id);
     } else if (c.gw < 25 && !c.warned) {
       c.warned = true;
       note(S, `Unrest in ${c.name}: rebels are arming.`, 'bad');
-      emit(S, 'unrest', `Unrest in ${c.name}: rebels are arming.`);
+      emit(S, 'unrest', `Unrest in ${c.name}: rebels are arming.`, c.id);
     } else if (c.gw > 32) c.warned = false;
   }
 }
@@ -92,7 +92,7 @@ function pirateStep(S: G, E: Econ, dt: number) {
   else if (s.dev && s.dev !== 'state') coOp(S, s.dev, -4);
   const t = `Pirates raided ${s.name} in strength ${r1(raid)}. Output there falls ${Math.round(sev * 100)}%.`;
   note(S, t, 'bad');
-  emit(S, 'raid', t);
+  emit(S, 'raid', t, s.id);
 }
 
 function fleetStep(S: G) {
@@ -104,7 +104,7 @@ function fleetStep(S: G) {
     const d = dist(F, t), need = d / speed;
     if (need <= left) {
       F.x = t.x; F.y = t.y; F.at = next; F.path.shift(); left -= need;
-      if (!F.path.length) { note(S, `The fleet reached ${t.name}.`); emit(S, 'info', `The fleet reached ${t.name}.`); }
+      if (!F.path.length) { note(S, `The fleet reached ${t.name}.`); emit(S, 'info', `The fleet reached ${t.name}.`, t.id); }
     } else {
       F.x += ((t.x - F.x) * left) / need; F.y += ((t.y - F.y) * left) / need; left = 0;
     }
