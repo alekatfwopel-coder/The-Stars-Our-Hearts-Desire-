@@ -30,6 +30,7 @@ src/sim/    The simulation. Pure TypeScript, no DOM. All game rules live here.
 src/ui/     Rendering and input. Reads state, calls actions. No game rules.
   view.ts       Pure functions: (state, ui state) -> HTML/SVG strings.
   main.ts       Game loop, input, saving.
+  guide.ts      First-game hints: which one to show, from the state. Seen hints live in localStorage.
 scripts/    bots.ts (scripted players), balance.ts (balance report)
 tests/      Vitest invariants (determinism, save/load, no NaN, full games)
 docs/       DESIGN.md (pillars), GRAND_DESIGN.md (long-term plan and roadmap),

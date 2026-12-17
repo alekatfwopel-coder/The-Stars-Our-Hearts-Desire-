@@ -1,11 +1,12 @@
 // Rendering: pure functions from (game state, UI state) to HTML/SVG strings.
 // No game rules live here; anything the player can learn comes from src/sim.
 import {
-  CHARTER_YEARS, CO, COS, IND, IND_INFO, LOCK_YEARS, MODE_LABEL, changeCost, OBL, OBL_DESC, TRAIT, YEAR, armsFactor, armsTerms, assaultOdds, avail, bid, charterPay,
+  CHARTER_YEARS, CO, COS, authPress, ratePress, IND, IND_INFO, LOCK_YEARS, MODE_LABEL, changeCost, OBL, OBL_DESC, TRAIT, YEAR, armsFactor, armsTerms, assaultOdds, avail, bid, charterPay,
   chartersOf, coPower, coPress, cols, dayOfYear, eff, fleetAt, fleetEta, fleetStr, grantVal, holder, hostile, hullStr, imposed, laneCheck, lev,
   levyStr, mercStr, militia, negChance, pressures, rate, restoreOdds, sumP, sys, yearOf, PETITIONS,
   type CoId, type Econ, type EventType, type GameState, type IndKey, type Obl, type Pressure, type Sys,
 } from '../sim';
+import { nextHint } from './guide';
 
 export type Tab = 'pet' | 'pol' | 'sys' | 'log';
 export interface UI {
@@ -13,6 +14,8 @@ export interface UI {
   bids: IndKey | null; // the industry whose charter bids are open in the policy panel
   hideOver: boolean; ask: boolean; paused: boolean; speed: number;
   auto: Record<EventType, boolean>;
+  seen: string[]; hints: boolean; // first-game hints already dismissed, and whether to show them
+  scrollTo: string | null; // a card in the panel to scroll to after the next render ('top' for the top)
 }
 
 const r0 = Math.round, r1 = (v: number) => Math.round(v * 10) / 10, pct = (v: number) => Math.round(v * 100);
@@ -20,6 +23,7 @@ export const esc = (s: unknown) => String(s).replace(/[&<>"']/g, (c) => ({ '&': 
 const sg = (v: number) => (v < 0 ? '−' : '+') + Math.abs(r1(v));
 const days = (n: number) => (n === 1 ? '1 day' : `${n} days`);
 const rows = (L: Pressure[]) => L.map((x) => `<div class="row"><span>${esc(x.t)}</span><span class="${x.v >= 0 ? 'pos' : 'neg'}">${sg(x.v)}/yr</span></div>`).join('');
+const rowsF = (L: Pressure[], f: (v: number) => string) => L.map((x) => `<div class="row"><span>${esc(x.t)}</span><span>${f(x.v)}</span></div>`).join('');
 const dis = (b: boolean) => (b ? ' disabled' : '');
 
 const COLC: Record<number, [string, string]> = { 1: ['#d6edb9', '#5c8a43'], 2: ['#d2e8f7', '#4a7aa1'], 3: ['#f2d6ec', '#93598a'], 4: ['#f4dfc6', '#a3744a'] };
@@ -35,10 +39,9 @@ export function clock(S: GameState, ui: UI) {
   <div class="speeds" role="group" aria-label="Speed">${[1, 2, 4].map((s) => `<button data-a="speed" data-s="${s}" aria-pressed="${ui.speed === s}">${s}×</button>`).join('')}</div>`;
 }
 export function stats(S: GameState) {
-  return `<div class="st"><span>Budget left</span><b class="n">${avail(S)}</b><small>of ${S.budget} cr</small></div>
-  <div class="st"><span>Reserve</span><b class="n">${r0(S.reserve)}</b><small>saves at ${pct(eff(S))}%</small></div>
-  <div class="st"><span>Owed to Meridian</span><b class="n">${r0(S.debt)}</b><small>${S.debt ? pct(rate(S)) + '% a year' : 'none'}</small></div>
-  <div class="st"><span>Authority</span><b class="n">${S.auth}</b><small>of 10</small></div>`;
+  const st = (f: string, l: string, v: string | number, sm: string) => `<button class="st" data-a="tab" data-t="pol" data-f="${f}" title="Why?"><span>${l}</span><b class="n">${v}</b><small>${sm}</small></button>`;
+  return st('books', 'Budget left', avail(S), `of ${S.budget} cr`) + st('treasury', 'Reserve', r0(S.reserve), `saves at ${pct(eff(S))}%`)
+    + st('treasury', 'Owed to Meridian', r0(S.debt), S.debt ? pct(rate(S)) + '% a year' : 'none') + st('auth', 'Authority', S.auth, 'of 10');
 }
 
 /* ---------- map ---------- */
@@ -107,7 +110,7 @@ export function hint(S: GameState, ui: UI) {
 export function glance(S: GameState) {
   return cols(S).map((c) => `<button class="gl" data-a="sel" data-id="${c.id}"><span class="dim">${esc(c.name)} goodwill</span><b class="n">${c.sec ? 'Gone' : r0(c.gw)}</b><small class="${c.sec ? 'neg' : c.trend >= 0 ? 'pos' : 'neg'}">${c.sec ? 'Independent' : sg(c.trend) + ' a year'}</small></button>`).join('')
     + `<button class="gl" data-a="sel" data-id="9"><span class="dim">Pirate strength</span><b class="n">${r1(S.pir.str)}</b><small class="dim">${S.pir.str < 2 ? 'Too weak to raid' : 'Raiding'}</small></button>`
-    + COS.map((co) => `<button class="gl" data-a="tab" data-t="pol"><span class="dim">${CO[co].short} opinion</span><b class="n">${r0(S.co[co].op)}</b><small class="dim">Weight ${r0(coPower(S, co))}</small></button>`).join('');
+    + COS.map((co) => `<button class="gl" data-a="tab" data-t="pol" data-f="co-${co}"><span class="dim">${CO[co].short} opinion</span><b class="n">${r0(S.co[co].op)}</b><small class="dim">Weight ${r0(coPower(S, co))}</small></button>`).join('');
 }
 
 /* ---------- panel ---------- */
@@ -117,15 +120,20 @@ export function tabs(S: GameState, ui: UI) {
 }
 
 export function panel(S: GameState, ui: UI, E: Econ) {
-  return ui.tab === 'pet' ? desk(S) : ui.tab === 'pol' ? policy(S, ui, E) : ui.tab === 'sys' ? system(S, ui, E) : logTab(S, ui);
+  return guide(S, ui, E) + (ui.tab === 'pet' ? desk(S) : ui.tab === 'pol' ? policy(S, ui, E) : ui.tab === 'sys' ? system(S, ui, E) : logTab(S, ui));
+}
+
+/** The first-game hint whose moment has come, if any. */
+function guide(S: GameState, ui: UI, E: Econ) {
+  const h = ui.hints && !S.over ? nextHint(S, E, ui.seen) : null;
+  if (!h) return '';
+  const g = h.go;
+  return `<div class="card tip" role="note"><div class="who"><span>Hint</span></div><h3>${esc(h.title)}</h3><p>${esc(h.text)}</p>
+    <div class="btns"><button data-a="hintok" data-h="${h.id}">Got it</button>${g ? `<button data-a="hintgo" data-h="${h.id}" data-t="${g.tab}"${g.sel != null ? ` data-id="${g.sel}"` : ''}${g.scroll ? ` data-f="${g.scroll}"` : ''}>${esc(g.label)}</button>` : ''}<button data-a="hintoff">Turn hints off</button></div></div>`;
 }
 
 function desk(S: GameState) {
   let h = '';
-  if (S.day < 45) h += `<div class="card brief"><h3>You are the government, not the economy</h3>
-    <p>Colonies, two companies and private haulers run the Hearth cluster's economy for their own reasons. You set the rules: tariffs, tolls, and whether shipbuilding, hyperlanes and arms are state monopolies, open markets, or charters held by the Meridian Combine or House Ostrevan.</p>
-    <p>Each colony has a <b>compact</b> listing what it accepts that it owes you. Ask for more and its goodwill falls. Let goodwill sink and rebels arm; two colonies breaking away ends your government.</p>
-    <p>Time runs on its own; press <b>Space</b> or the pause button any time. Your budget renews every year. Unspent money goes to the reserve, which saves less efficiently the larger it grows. Petitions wait on this desk until their deadline. You have ${S.years} years.</p></div>`;
   h += S.pets.length ? S.pets.map((P) => {
     const v = PETITIONS[P.type](S, P.p), left = P.due - S.day;
     return `<div class="card"><div class="who ${v.k}"><span>${esc(v.who)}</span><span class="due${left < 30 ? ' soon' : ''}">${days(Math.max(0, left))} to answer</span></div><h3>${esc(v.title)}</h3><p>${esc(v.text)}</p>
@@ -194,6 +202,19 @@ function company(S: GameState, co: CoId) {
     <p class="small">${WEIGHT[co]}</p></div>`;
 }
 
+const SPEND: [string, string][] = [
+  ['Negotiating a clause into a colony\'s compact', '2'], ['Recalling a governor', '2'], ['Auditing a governor', '1 and 25 cr'],
+  ['Changing who runs an industry', '0 to 6'], ['Overriding some petitions', '1 or 2'],
+];
+function authority(S: GameState) {
+  const L = authPress(S), d = sumP(L);
+  return `<h3>Authority</h3><div class="big"><b>${S.auth}</b><span class="dim">of 10 · ${sg(d)} at the end of the year</span></div>
+    <div class="bar" style="margin:8px 0"><i style="width:${S.auth * 10}%;background:var(--st)"></i></div>
+    ${L.map((x) => `<div class="row"><span>${esc(x.t)}</span><span class="${x.v >= 0 ? 'pos' : 'neg'}">${sg(x.v)}</span></div>`).join('')}
+    <p class="small">Authority is political capital, gained once a year. It buys moves the colonies and companies would rather you didn't make. Anything above 10 is lost.</p>
+    ${SPEND.map(([t, c]) => `<div class="row"><span class="dim">${t}</span><span class="dim">${c}</span></div>`).join('')}`;
+}
+
 function policy(S: GameState, ui: UI, E: Econ) {
   const ind = (Object.keys(IND) as IndKey[]).map((k) => {
     const cd = (S.cooldown[k] ?? 0) - S.day, ch = S.charters[k];
@@ -210,14 +231,24 @@ function policy(S: GameState, ui: UI, E: Econ) {
     <div class="rl"><label for="tariff">Tariff on trade</label><b id="tariffV">${S.tariff}%</b></div><input type="range" id="tariff" data-in="tariff" min="0" max="30" step="1" value="${S.tariff}">
     <div class="rl"><label for="toll">Toll on state lanes</label><b id="tollV">${S.toll}%</b></div><input type="range" id="toll" data-in="toll" min="0" max="30" step="1" value="${S.toll}">
     <p class="small">Higher tolls earn more per hauler but slow trade along your lanes.</p></div>
+  <div class="card" id="auth">${authority(S)}</div>
   <div class="card" id="books">${books(E)}</div>
-  <div class="card"><h3>Treasury</h3>
+  <div class="card" id="treasury"><h3>Treasury</h3>
     <div class="row"><span>Reserve</span><span>${r0(S.reserve)} cr · new savings keep ${pct(eff(S))}%</span></div>
     <div class="row"><span>Owed to Meridian</span><span>${r0(S.debt)} cr${S.debt ? ` · ${pct(rate(S))}% a year` : ''}</span></div>
+    ${S.debt ? `<div class="sub-rows">${rowsF(ratePress(S), (v) => `${r1(v * 100)}%`)}</div>` : ''}
     <div class="row"><span>Advanced this year</span><span>${S.adv} cr · repay ${r0(S.adv * 1.3)}</span></div>
     <div class="btns"><button data-a="draw"${dis(S.reserve < 1)}>Draw 50 from reserve</button><button data-a="adv"${dis(S.adv >= 120)}>Advance 60 from next year</button><button data-a="loan">Borrow 100 from Meridian</button><button data-a="repay"${dis(S.debt < 1 || avail(S) < 1)}>Repay 50</button></div>
     <p class="small">An advance costs 78 out of next year's budget. A Meridian loan costs interest every year and gives Meridian leverage over you.</p></div>
-  ${COS.map((co) => company(S, co)).join('')}`;
+  ${COS.map((co) => `<div id="co-${co}">${company(S, co)}</div>`).join('')}`;
+}
+
+const RP: Record<string, string> = { duty: 'Trade duties', mono: 'Shipyard monopoly fees', arms: 'State arms sales', head: 'Head tax' };
+/** What a colony sends you, by source, and what its governor keeps once an audit has shown it. */
+function remits(c: Sys, E: Econ) {
+  const id = c.id, L = Object.entries(E.rp[id] || {}).filter((x) => x[1] >= 0.5).map(([k, v]) => ({ t: RP[k], v }));
+  if (c.gov.known && (E.sk[id] || 0) >= 0.5) L.push({ t: 'Kept by the governor', v: -E.sk[id] });
+  return L.length ? `<div class="sub-rows">${rowsF(L, (v) => `${v < 0 ? '−' : ''}${r0(Math.abs(v))} cr`)}</div>` : '';
 }
 
 function system(S: GameState, ui: UI, E: Econ) {
@@ -273,6 +304,7 @@ function system(S: GameState, ui: UI, E: Econ) {
     <div class="row"><span>Population · output</span><span>${r1(c.pop)}m · ${r0(E.out[c.id])}</span></div>
     <div class="row"><span>Trade</span><span>${r0(E.tv[c.id])}</span></div>
     <div class="row"><span>Remits to you</span><span>${r0(E.rm[c.id] || 0)} cr a year</span></div>
+    ${remits(c, E)}
     ${militia(S, c) ? `<div class="row"><span>Colonial militia</span><span>${r1(militia(S, c))}</span></div>` : ''}
     ${c.rebels > 0.05 || c.sec ? `<div class="row"><span>Rebels</span><span class="neg">${r1(c.rebels)}</span></div>` : ''}
     <div class="btns">${!c.sec ? `<button data-a="grant" data-id="${c.id}"${dis(avail(S) < 40)}>Send a grant (40 cr, goodwill +${grantVal(S, c)})</button>` : ''}${fleetBtn}${laneBtn}${c.sec && here ? `<button data-a="restore" data-id="${c.id}"${dis(cool)}>${cool ? 'Regrouping' : `Restore by force (${pct(restoreOdds(S, c.id))}% odds)`}</button>` : ''}</div></div>
@@ -290,7 +322,8 @@ function logTab(S: GameState, ui: UI) {
   const by = new Map<number, typeof S.log>();
   for (const e of S.log) { const y = Math.floor(e.day / YEAR) + 1; if (!by.has(y)) by.set(y, []); by.get(y)!.push(e); }
   return `<div class="card"><h3>Pause automatically when…</h3>${(Object.keys(AUTO_LABEL) as EventType[]).map((k) => `<label class="check"><input type="checkbox" data-auto="${k}"${ui.auto[k] ? ' checked' : ''}> ${AUTO_LABEL[k]}</label>`).join('')}
-    <div class="btns">${ui.ask ? '<button data-a="reset">Yes, start over</button><button data-a="noreset">Keep playing</button>' : '<button data-a="ask">Start a new game</button>'}</div></div>`
+    <label class="check"><input type="checkbox" data-guide="1"${ui.hints ? ' checked' : ''}> Show hints for a first game</label>
+    <div class="btns"><button data-a="hintsagain">Show all hints again</button>${ui.ask ? '<button data-a="reset">Yes, start over</button><button data-a="noreset">Keep playing</button>' : '<button data-a="ask">Start a new game</button>'}</div></div>`
     + ([...by.entries()].map(([y, L]) => `<div class="card brief"><h3>Year ${y}</h3>${L.map((e) => `<p class="${e.k}"><span class="dim">Day ${e.day % YEAR}</span> · ${esc(e.t)}</p>`).join('')}</div>`).join('') || '<p class="dim">Nothing has happened yet.</p>');
 }
 

@@ -54,7 +54,7 @@ button:focus-visible,input:focus-visible,.sys:focus-visible{outline:2px solid va
 /* side panel */
 .side{background:var(--pan);border:1px solid var(--line);border-radius:14px;display:flex;flex-direction:column}
 @media(min-width:981px){.side{position:sticky;top:12px;max-height:calc(100vh - 24px)}}
-.tabs{display:flex;gap:4px;padding:8px;border-bottom:1px solid var(--line);overflow-x:auto}
+.tabs{flex:none;display:flex;gap:4px;padding:8px;border-bottom:1px solid var(--line);overflow-x:auto}
 .tabs button{border:0;background:transparent;color:var(--dim);white-space:nowrap;flex:none}
 .tabs button[aria-selected=true]{background:var(--pan2);color:var(--ink)}
 #panel{padding:16px;overflow-y:auto}
@@ -100,3 +100,7 @@ input[type=range]{width:100%;accent-color:var(--st);min-height:44px}
 #toast.on{opacity:1}
 .modal{position:fixed;inset:0;background:#000b;display:grid;place-items:center;padding:16px;z-index:10}
 .modal .card{max-width:520px;width:100%}
+button.st{background:none;border:0;border-radius:8px;min-height:0;padding:2px 6px;margin:-2px -6px;text-align:left}
+button.st:hover{background:#ffffff0d}
+.sub-rows{margin:0 0 4px 12px;padding-left:10px;border-left:2px solid var(--line)}.sub-rows .row{font-size:14px;color:var(--dim)}
+.tip{border-color:var(--st)}.tip .btns{margin-top:8px}

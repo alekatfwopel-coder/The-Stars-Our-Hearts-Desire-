@@ -3,7 +3,7 @@
 // and petitions act monthly; the budget rolls over yearly.
 import { CO, COS, FLEET_SPEED, RENEW_NOTICE, YEAR } from './data';
 import {
-  armsFactor, bestLane, clamp, coOp, coPress, cols, dist, econ, emit, fleetAt, fleetStr, holder, hostile, innov, laneOf, led, lev, live,
+  armsFactor, authPress, bestLane, clamp, coOp, coPress, cols, dist, econ, emit, fleetAt, fleetStr, holder, hostile, innov, laneOf, led, lev,
   militia, note, pressures, score, sumP, sys, yearOf,
 } from './core';
 import { expirePetitions, addPetition, maybePetition } from './petitions';
@@ -142,8 +142,7 @@ function monthly(S: G, E: Econ) {
 }
 
 function yearEnd(S: G) {
-  const lv = live(S), avg = lv.reduce((a, c) => a + c.gw, 0) / Math.max(1, lv.length);
-  S.auth = clamp(S.auth + 1 + (avg >= 60 ? 1 : 0) - (lv.some((c) => c.gw < 25) ? 1 : 0) - (S.flags.council ? 1 : 0), 0, 10);
+  S.auth = clamp(S.auth + sumP(authPress(S)), 0, 10);
   const unspent = S.budget - S.spent;
   if (unspent > 0) {
     const dep = unspent * (1 / (1 + S.reserve / 300));

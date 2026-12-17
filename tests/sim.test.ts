@@ -1,7 +1,7 @@
 // Invariants for the simulation. Run with `npm test`.
 import { describe, expect, it } from 'vitest';
 import {
-  advance, answer, changeCost, charterIndustry, CHARTER_YEARS, econ, LOCK_YEARS, newGame, RENEW_NOTICE, setIndustry, YEAR, type GameState,
+  advance, answer, authPress, changeCost, charterIndustry, CHARTER_YEARS, econ, LOCK_YEARS, newGame, rate, ratePress, RENEW_NOTICE, setIndustry, sumP, YEAR, type GameState,
 } from '../src/sim';
 import { BOTS, playGame } from '../scripts/bots';
 
@@ -94,6 +94,20 @@ describe('simulation', () => {
     expect(S.auth).toBe(4);
     expect(kessa.ledger[0].t).toMatch(/closed the shipbuilding trade/); // Kessa never accepted monopolies
     expect(tarrow.ledger.length).toBe(0); // Tarrow did
+  });
+
+  it('breakdowns add up to the numbers the player sees', () => {
+    const S = newGame(4);
+    while (S.day < 6 * YEAR) { BOTS.charterer(S); advance(S, 30); S.events.length = 0; }
+    S.debt = 150; S.co.mer.prem = 0.03;
+    expect(sumP(ratePress(S))).toBeCloseTo(rate(S), 10);
+    const E = econ(S);
+    for (const c of S.sys.filter((x) => x.k === 'col')) {
+      expect(Object.values(E.rp[c.id]).reduce((a, b) => a + b, 0)).toBeCloseTo(E.rm[c.id], 10);
+    }
+    const before = S.auth, d = sumP(authPress(S));
+    advance(S, YEAR - (S.day % YEAR));
+    expect(S.auth).toBe(Math.max(0, Math.min(10, before + d)));
   });
 
   it('never produces NaN or Infinity in state', () => {
