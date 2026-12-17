@@ -4,7 +4,7 @@ This file is read by both **Claude Code** (through `CLAUDE.md`, which imports it
 
 ## What this project is
 
-*The Stars Our Hearts Desire* is a pausable real-time space strategy game about **governing, not running**, an economy. Read `docs/DESIGN.md` before making design decisions. In one line: independent actors (colonies, the Meridian Combine, haulers, pirates) act in their own interest, and the player shapes their incentives through rules, money and politics.
+*The Stars Our Hearts Desire* is a pausable real-time space strategy game about **governing, not running**, an economy. Read `docs/DESIGN.md` before making design decisions, and `docs/FOUNDING_CONVERSATION.md` for the full conversation the project came from: the owner's original pitch in his own words, the reasoning behind each decision, and what balance problems were found and fixed. In one line: independent actors (colonies, the Meridian Combine, haulers, pirates) act in their own interest, and the player shapes their incentives through rules, money and politics.
 
 ## Commands
 
@@ -32,7 +32,7 @@ src/ui/     Rendering and input. Reads state, calls actions. No game rules.
   main.ts       Game loop, input, saving.
 scripts/    bots.ts (scripted players), balance.ts (balance report)
 tests/      Vitest invariants (determinism, save/load, no NaN, full games)
-docs/       DESIGN.md: pillars and the reasoning behind them
+docs/       DESIGN.md (pillars), FOUNDING_CONVERSATION.md (full origin and history)
 ```
 
 ## Rules
