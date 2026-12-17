@@ -4,7 +4,7 @@ This file is read by both **Claude Code** (through `CLAUDE.md`, which imports it
 
 ## What this project is
 
-*The Stars Our Hearts Desire* is a pausable real-time space strategy game about **governing, not running**, an economy. Read `docs/DESIGN.md` before making design decisions, and `docs/FOUNDING_CONVERSATION.md` for the full conversation the project came from: the owner's original pitch in his own words, the reasoning behind each decision, and what balance problems were found and fixed. In one line: independent actors (colonies, the Meridian Combine, haulers, pirates) act in their own interest, and the player shapes their incentives through rules, money and politics.
+*The Stars Our Hearts Desire* is a pausable real-time space strategy game about **governing, not running**, an economy. Read `docs/DESIGN.md` before making design decisions, `docs/GRAND_DESIGN.md` for the long-term plan (the setting, the systems to come and the roadmap phases), and `docs/FOUNDING_CONVERSATION.md` for the full conversation the project came from: the owner's original pitch in his own words, the reasoning behind each decision, and what balance problems were found and fixed. In one line: independent actors (colonies, the Meridian Combine, haulers, pirates) act in their own interest, and the player shapes their incentives through rules, money and politics.
 
 ## Commands
 
@@ -32,7 +32,8 @@ src/ui/     Rendering and input. Reads state, calls actions. No game rules.
   main.ts       Game loop, input, saving.
 scripts/    bots.ts (scripted players), balance.ts (balance report)
 tests/      Vitest invariants (determinism, save/load, no NaN, full games)
-docs/       DESIGN.md (pillars), FOUNDING_CONVERSATION.md (full origin and history)
+docs/       DESIGN.md (pillars), GRAND_DESIGN.md (long-term plan and roadmap),
+            FOUNDING_CONVERSATION.md (full origin and history)
 ```
 
 ## Rules
@@ -53,6 +54,7 @@ docs/       DESIGN.md (pillars), FOUNDING_CONVERSATION.md (full origin and histo
 - Before starting, pull the latest `main`. If `main` has moved while you worked, rebase onto it and rerun `npm run check`.
 - Check open pull requests before starting, and avoid files another open PR is heavily changing.
 - Leave a short note in your PR description under **"For the other agent"** if you changed something they are likely to depend on (a type, a function signature, a balance number).
+- Before starting a feature, find its phase in the roadmap in `docs/GRAND_DESIGN.md` and name the phase in your PR description.
 - Ownership is by area, not by agent, unless the owner says otherwise in an issue. Claim an area by opening a draft PR early.
 
 ## Balance numbers
