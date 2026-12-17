@@ -120,11 +120,11 @@ export const PETITIONS: Record<string, (S: G, p: PetitionParams) => PetitionView
   tongue: (S) => {
     const v = sys(S, 3);
     return {
-      who: 'Velan assembly', k: 'col', title: 'The Velan tongue',
-      text: "The Velan assembly asks that the Velan tongue be heard in imperial courts. Tarrow's majority thinks it an indulgence.",
+      who: 'Antari assembly', k: 'col', title: 'The Antari tongue',
+      text: "The Antari assembly asks that the Antari tongue be heard in imperial courts. Tarrow's majority thinks it an indulgence.",
       opts: [
-        { l: 'Grant it', h: 'Velan goodwill +10 · Tarrow −3', f: () => { S.flags.tongue = 1; led(S, v, 'Our tongue is heard in imperial courts', 10); if (!sys(S, 1).sec) led(S, sys(S, 1), 'The centre indulged the Velan', -3); } },
-        { l: 'Refuse', h: 'Velan goodwill −6', f: () => led(S, v, 'Our tongue was refused in imperial courts', -6) },
+        { l: 'Grant it', h: 'Velan Reach goodwill +10 · Tarrow −3', f: () => { S.flags.tongue = 1; led(S, v, 'Our tongue is heard in imperial courts', 10); if (!sys(S, 1).sec) led(S, sys(S, 1), 'The centre indulged the Antar', -3); } },
+        { l: 'Refuse', h: 'Velan Reach goodwill −6', f: () => led(S, v, 'Our tongue was refused in imperial courts', -6) },
       ], d: 1,
     };
   },

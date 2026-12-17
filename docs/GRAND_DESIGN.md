@@ -1,0 +1,387 @@
+# Grand design
+
+The long-term plan for *The Stars Our Hearts Desire*: what the game is at its greatest ambition, the setting it happens in, the systems it needs, and the road from today's prototype to there.
+
+This is a guide, not a contract. When we learn that a course was unwise, we change this document through a pull request and record why in the decision log at the end. Section 10 lists questions still open for the owner.
+
+**How to use it**
+- **Owner:** this is the picture to react to. Anything marked *proposal* is Claude's suggestion and waits for your yes, no or changes.
+- **Agents (Claude Code and Codex):** before starting a feature, find its phase in the roadmap (section 8). Build what the current phase needs. Don't build ahead, but don't make choices that a later phase would have to undo; if you see such a conflict, say so in the PR. Name the phase in your PR description.
+- **Precedence:** `AGENTS.md` (how we work) wins over `docs/DESIGN.md` (the pillars, which hold at every scale), which wins over this document (where we're going). `docs/FOUNDING_CONVERSATION.md` is history.
+
+---
+
+## 1. The game in one page
+
+You are the government of one of the successor states of a fallen human hegemony. You share a region of about 80 star systems with seven other empires, four great races, ambitious companies, pirates and free worlds.
+
+You don't run your economy. Companies, colonies, haulers and governors do, for their own reasons. You set the rules they play by: which industries are state monopolies, which are chartered to a company and which are open to anyone; what you tax and what your colonies will accept paying; whom you borrow from and what they get for it.
+
+Over about two centuries of pausable real time you expand by colony ship and hyperlane, keep your colonies from drifting away, manage the companies you made powerful, survive your own politics, and deal with rival empires through trade, treaties and war. You win by becoming the new hegemon, by dominating the region's economy, or by standing tallest when the era ends.
+
+**What makes it different from other 4X and grand strategy games**
+1. **The actors aren't on your side.** Other games add AI governors and players switch them off because they're dumb. Here, independent actors pursuing their own interests are the game, and you can always see why they do what they do.
+2. **Monopolies are the defining choice.** Every important industry can be run by the state, chartered to a company or left open. Each setting makes money, power and trouble in different ways, and no setting is always best.
+3. **Legitimacy is negotiated.** Colonies, subject states and population groups each have their own idea of what they owe you. Asking for more than that costs you.
+
+## 2. Decisions so far
+
+| Question | Decision |
+|---|---|
+| Real time or turns? | Pausable real time. A year is one budget cycle. |
+| Who do you play against? | AI empires. Multiplayer later; the deterministic simulation keeps that door open. |
+| How big is the map? | A region of 40–80 systems. Every colony and company should matter. |
+| Tone | Grounded space opera. FTL and hyperlanes exist, but politics, trade and institutions drive the story. Aliens are strange, with understandable interests. |
+| Races | Four great races: humans (the greatest at the start), the Antar, the Khlalomn and the Haskari. Races have variants, and some variants, such as Integrated cyborgs, are shared across races. |
+| Empires | At least eight on the designed map, for replayability; some with one race, some with several. They differ at the start mainly in their monopolies. |
+| Why are humans greatest? | A splintered hegemony: humans displaced the Antar, the sector's ancient rulers, built the Hegemony, and saw it break into rival successor states. |
+| How does a game end? | About two centuries. Several ways to win early, otherwise the best standing at the end. |
+| How do you start? | A hand-made map of the fallen hegemony with pre-made empires first. Random maps and custom empires later. |
+| Who commands the fleets? | It depends on whose ships they are. Your state navy obeys you; levies, company fleets and mercenaries follow their own commanders. |
+| Who are you? | The state itself, across centuries. Leaders and governments change, and the type of government changes what you can do. |
+| Is this connected to the owner's other projects? | No. It is a standalone game. |
+| Platform | A browser game in TypeScript for now. A desktop version can wrap it later. |
+
+## 3. Pillars at full scale
+
+The seven pillars in `docs/DESIGN.md` hold at every scale: govern, don't run; monopolies are a choice with a price; legitimacy is negotiated; economic actors are political actors; governors have their own agendas; everything is legible; a budget, not a bank balance.
+
+Four more come with scale *(proposal)*:
+
+8. **The same rules for everyone.** AI empires, companies and the player act through the same actions in the same simulation. An AI empire with a state shipbuilding monopoly pays the same costs you would. This keeps the world fair and every actor's behaviour explainable.
+9. **Growth adds actors, not clicks.** In most 4X games a bigger empire means more micromanagement. Here a bigger empire means more governors, companies and colonies to manage *as actors*. The number of decisions you face stays about the same; they get bigger.
+10. **Everything remembers.** Colonies, companies, governors and empires keep ledgers of favours and grudges. The game also keeps a chronicle, so a finished game reads as a history.
+11. **Always playable.** Every phase of the roadmap ends with a complete, balanced game, smaller than the final one. We never spend months on a version nobody can play.
+
+---
+
+## 4. The setting
+
+### 4.1 Tone
+
+Grounded space opera. Ships cross the void slowly on their own drives, or fast along hyperlanes that someone built and someone maintains. There are no superweapons that settle everything; there are fleets, fuel, debts, charters and grievances. Aliens are truly different, in biology and in how their societies work, and those differences show up in the rules, not only the flavour text.
+
+### 4.2 History *(proposal; the races' names are the owner's, other names are placeholders)*
+
+**The Antari age.** For longer than humans have kept records, the sector belonged to **the Antar**. Their realm was old, ceremonious and slow, ruled by great houses whose genealogies run back thousands of years. They lit the first beacons and drew the first lanes, and a few of those beacons still burn.
+
+**The human conquest.** About four centuries before the game starts, human ships arrived. Humans bred faster, learned the Antari beacon craft, and in a century of wars, treaties and marriages of convenience displaced the Antar from rule. The Antar live three to four centuries, so their eldest still remember the first human ships from childhood. To them the conquest is not history; it is memory.
+
+**The Hegemony.** For three centuries the human **Hegemony**, ruled from **Hearth**, held the sector together with a lane network grown from the Antari one. Its power rested on monopolies: the state built and kept the lanes, built the warships, and licensed every colony. The Antar lived inside it as a subject people spread across many worlds; one fragment of their realm survived as a client kingdom. The Khlalomn and the Haskari traded and fought across its borders.
+
+**The Sundering.** The network was the Hegemony's strength and its undoing. The more lanes it ran, the more they cost to maintain, and the more the lane offices swelled with corruption, just as the game's own rule says. The Hegemony borrowed from the great banks and companies to pay for upkeep, then defaulted; one bank seized whole provinces as collateral. Unpaid beacons failed one by one. Regions went dark, and their governors, cut off from Hearth, began ruling in their own name. Historians call it the Sundering.
+
+**The start.** The game begins about a generation later. Two fallen empires now have heirs: Hearth claims everything the Hegemony ruled, and the Antari Throne claims everything the Hegemony took. The former provinces are states of their own, the companies that lent the Hegemony money are richer than some of its successors, and many lanes are still dark. Relighting them is one of the great prizes of the age.
+
+Why this setting fits the game:
+- The Hegemony fell for the reasons the game's rules make monopolies costly, so the history teaches the systems.
+- The human successor states differ mainly in how they answered "what killed the Hegemony?": some restored state control, some chartered companies, some opened everything, and one is a bank.
+- Two fallen empires give two kinds of claims, two kinds of nostalgia and plenty of reasons for war. The Antar carry the weight of an order older than anyone else's.
+
+### 4.3 The four great races *(proposal for the details)*
+
+Each alien race leans toward one way of running things, and humans, the adaptable ones, can go any way. This is a tendency, not a law: a race's empire can choose against its nature, at a political cost.
+
+| Race | What they are | Society | Leans toward | What they accept owing a ruler |
+|---|---|---|---|---|
+| **Humans** | Numerous, short-lived, fast-growing, endlessly adaptable. Built the Hegemony and still hold most of its worlds. | Every form: monarchies, republics, technocracies, company towns. | Nothing in particular. Their successor states chose differently. | Varies colony by colony. This is where the prototype's compacts come from. |
+| **Antar** (an Antari, Antari houses) | Ancient and long-lived (three to four centuries), slow-breeding. Ruled the sector before humans and were displaced by them. Now a people spread across many worlds, minorities in most. | Great houses as old as nations, which are family and firm at once. Precedence, ceremony, and records kept for millennia. | **Charters.** Handing an industry to a great house is how the Antar have always governed. | Trade duties and chartered monopolies, yes. Head taxes, levies and interference in house affairs, no. Anything that honours their precedence counts for more than it costs. |
+| **Khlalomn** | Colonial organisms. Individuals join **choirs** that think by slow consensus, carried by scent and touch. A choir needs physical presence, so distance splits it. | Each world's choir is total inside and sovereign outside. A Khlalomn empire is a league of choirs that must agree. | **The state**, within each choir. Across choirs, nothing is harder. | Everything, to their own choir. To anyone else, their own empire's centre included, only what the choir has agreed. |
+| **Haskari** | Large, solitary, long-lived. Each family holds its land and answers to no one it hasn't sworn to. | Webs of personal oaths. Breaking an oath is the worst thing a Haskari can do. | **Open markets.** Free traders, prospectors and the best mercenaries in the sector. | Military service and fixed dues, by oath. Trade duties and monopolies, never. |
+
+**Mechanical hooks** (small rules, so the races play differently, not only look different):
+- **Antar** remember longer: their ledger entries fade at half speed. Honours (titles, council seats, recognition of old claims) are worth more to them than to anyone. Antari minorities form trading networks between empires. Ruins and dark beacons across the map are Antari, and relighting one matters to every Antari in the sector.
+- **Khlalomn** worlds are actors in their own right: each choir is colony, governor and company at once. You can't order a choir; you persuade it, which takes longer than with any other people, and once it agrees it carries the decision out completely. Colonies too far from their parent choir form choirs of their own; lanes and communications keep choirs in touch, so their unity depends on the network.
+- **Haskari** treat compacts as oaths. Breaking one costs extra goodwill and is remembered on every Haskari world. Keeping faith for a long time earns trust the same way.
+- **Humans** grow fastest and take up new ways of life most readily, so their empires are the most varied and the most internally divided.
+
+**Why the Khlalomn belong in a game about centralization.** They look like the most centralized people in the game, but they are centralized only at the smallest scale. A choir is one mind, so it can't be divided; but two choirs are two minds, and no Khlalomn empire has ever been one choir. The higher you go, the less anyone can command anyone. The tension between centre and parts isn't missing from their game; it is at its sharpest:
+- **Playing them** means holding together a league of absolutes. Every world is perfectly loyal to itself. You govern by persuading choirs, which is slow, and every colony you found is a future choir with a will of its own. Expansion and unity pull against each other harder than for anyone else.
+- **Their private sector is the Strays**, Khlalomn who left their choirs and live as individuals. Opening markets lets the Strays trade, build and grow the economy, and every Stray is a Khlalomn the choirs have lost. The monopoly dial stays a real choice for them.
+- **The network is their nervous system.** Lanes and communications decide whether distant choirs stay in touch or drift apart, which makes those two sectors more important to them than to anyone else.
+- **As a minority in someone else's empire** they are the hardest people to govern: a choir can't be split, bought piece by piece or played off against itself. It bargains as one.
+
+The owner has accepted this design. If they feel too collective in play, the agreed fallback is to make choirs smaller, one per city instead of one per world, so even a single Khlalomn world has several choirs that disagree.
+
+### 4.4 Variants
+
+A population group has a race and can have variants. Some variants belong to one race. Others are **shared**: ways of life that humans invented and other races took up. A group can have at most one shared variant and one of its race's own, so an Integrated, Unhoused Antari is possible.
+
+**Shared variants** (any race):
+
+| Variant | What sets it apart |
+|---|---|
+| **Integrated** | Cyborg. Long working lives, low birth rate. Depend on spare parts, so they care fiercely about who controls fabrication and arms. Integrated Khlalomn can't join a choir, so they are always Strays. |
+| **Voidborn** | Born in habitats and ships; can't settle high-gravity worlds. Live by trade, and care most about lanes, tolls and free movement. |
+| **Adapted** | Reshaped for harsh worlds, by human gene work or old Antari biocraft. Can settle marginal planets. Frontier people with strong local loyalties. |
+
+**Variants of one race:**
+
+| Race | Variant | What sets it apart |
+|---|---|---|
+| Humans | none of their own | Their variety comes from the shared variants, which they invented. |
+| Antar | **Housed** | Members of a great house; act through it. |
+| | **Unhoused** | Cut off from their houses. Individualists who drift to open markets, mercenary work and piracy. |
+| Khlalomn | **Choired** | Part of a choir; act as one. |
+| | **Strays** | Left or lost their choir and live as individuals, often among other races. Prized as negotiators and go-betweens. |
+| Haskari | **Oathsworn** | Bound to their families' oaths. |
+| | **Free companies** | Bands that sell their oaths for pay: the sector's mercenaries. |
+
+What exists today: the prototype has one population number per colony and one Antari minority homeworld, Velan Reach, an old Antari seat inside the Restoration.
+
+### 4.5 The empires at the start *(proposal for the designed map)*
+
+Eight empires, for replayability, each distinguished above all by its monopolies. "Ships / lanes / arms" are the three industries that exist today; later sectors (section 5.1) get starting settings too. The empires differ in size as well, so some are harder starts than others.
+
+| Empire | Peoples | Government | Ships / lanes / arms | Its situation |
+|---|---|---|---|---|
+| **The Hearth Restoration** | Humans; Antari and Adapted minorities | Bureaucratic monarchy: the Chancery | State / state / state | The old capital. Largest and most prestigious, claims the whole Hegemony, inherited its debts and its brittle compacts. The prototype's cluster belongs here. |
+| **The Throne of Antar** | Antar only | Ancient monarchy with a council of elders | Charter / state / state | The last fragment of the Antari realm, a client kingdom under the Hegemony and free again. Small, poor and ancient; its beacons are the oldest still burning. Every Antari in the sector looks to it. A hard start. |
+| **The Antari Houses** | Antar (Housed and Unhoused); human minorities | Council of great houses electing a speaker | Charter / charter / charter | Former Hegemony provinces where the great houses took over when Hearth fell. Rich, patient and practical; reveres the Throne and has no wish to obey it. |
+| **The Kessa Free Ports** | Voidborn humans and Antari; Haskari traders | Merchant republic: an elected council of trading houses | Open / open / open | Small territory, enormous trade. Rich, poorly defended, full of smugglers. |
+| **The Integrate** | Integrated humans and Integrated Antari | Technocracy: a council of engineers | State / charter / state | Defined by a way of life, not a race. Holds the parts and fabrication every cyborg in the sector depends on. Disciplined and short of people. |
+| **The Vantor Concession** | Humans, Voidborn and Antari | Corporate board answering to shareholders | Open / state / charter | The provinces the Vantor Bank seized as collateral when the Hegemony defaulted. Efficient and rich; its colonies owe it what their contracts say and not a credit more. |
+| **The Khlalomn Choirs** | Khlalomn only | A league of choirs; the centre is a choir of envoys | State / state / state | Outside the old Hegemony. Each world unshakeable, the whole slow to agree; every new colony may become a choir of its own. |
+| **The Haskari Marches** | Haskari, Unhoused Antari, human outcasts | Confederation of oaths with a weak centre | Open / open / open | Loose, warlike, a haven for mercenaries and for those who fled the others. |
+
+Two single-race empires and six mixed. Humans are the majority in four empires and present in six, so they are the greatest race at the start. With eight empires the designed map sits near the top of the 40–80 range, at about 80 systems.
+
+### 4.6 Actors that aren't empires
+
+- **Companies.** The **Meridian Combine** (from the prototype) is the biggest and works across borders: chartered in one empire, banned in another, lending to both. Others rise during the game: Antari houses, Integrate fabricators, Free Port trading houses, mercenary companies. Companies compete with each other for charters and with governments for influence.
+- **Pirates.** Havens like **the Maw** grow with trade and with easy access to ships and arms.
+- **Free worlds.** Independent systems, mostly behind dark lanes, that can be persuaded, bought or conquered.
+- **Seceded colonies.** When a colony breaks away it becomes a small actor of its own, possibly an empire if it grows.
+
+---
+
+## 5. Systems at full ambition
+
+For each system: what it is in the finished game, what exists today, and the phase that builds it (section 8).
+
+### 5.1 Economy and the monopoly dial
+
+Private actors produce, carry and sell; you tax, regulate and choose who may do what. Each sector has three settings: **state monopoly**, **charter** (to a named company, on terms) or **open market**.
+
+| Sector | State monopoly | Charter | Open market | Status |
+|---|---|---|---|---|
+| Shipbuilding | Fees on every hull; dear ships, slow growth | A company builds and pays you a share | Cheap ships, fast growth, rebels get ships | Built |
+| Hyperlanes | You build and toll; upkeep grows with the network | A company builds where it pays | Anyone builds and tolls | Built |
+| Arms | Secure, costly, good quality | Cheaper, worse, and the maker lobbies for war | Cheap; militias, pirates and mercenaries arm | Built |
+| Colonization | Loyal colonies, slowly | Company or house colonies grow fast and form their own identity | A land rush with messy claims | Phase 3 |
+| Resource sites | State mines | Grants to companies | Prospectors | Partly built |
+| Private force | Only state forces exist | Licensed military companies | Anyone may hire mercenaries | Partly built (mercenaries) |
+| Communications (FTL relays) | Censorship and surveillance | A company sells information | News flows freely, including to rebels | Phase 4 |
+| Mint and credit | You issue money; risk of inflation | A chartered bank lends to you and gains leverage | Private banks and currencies | Phase 5 |
+| Fuel | You can strand a rebel fleet; widely resented | A company controls the depots | Cheap fuel for everyone | Phase 6 |
+| Emigration | You control who leaves | Companies recruit and ship settlers | People move freely and vote with their feet | Phase 4 |
+
+In the finished game a charter goes to a named company through bids, with terms (share, length, obligations). Charters expire and come up for renewal, and holders lobby, threaten or bribe to keep them.
+
+**Monopolies are hard to change.** Much of the game's texture comes from the different starting positions, not from flipping switches. Establishing a monopoly, state or chartered, takes great political effort. Abandoning one is easier, but it is a large sacrifice, because getting it back is so hard. Once changed, an industry stays as it is for years. The best moment to change course is when a charter runs out.
+
+### 5.2 Companies
+
+Several companies with their own cash, opinion of you, interests and political weight. They bid for charters, lend money, build lanes and sites, lobby, and, when shut out, turn to smuggling, arming pirates and funding your opposition. A company can operate in several empires, which makes it leverage for you and against you. *Today: one company, Meridian.*
+
+### 5.3 Budget and money
+
+A yearly budget; unspent money goes to a reserve that saves less efficiently as it grows; you can draw on next year's budget at a loss; debt is always owed to someone (a company, a bank, another empire) who gains leverage over you; default is a political crisis. Later: a mint, currency and inflation, if the mint sector is in play. *Today: all of this except other creditors and default.*
+
+### 5.4 Colonies, compacts and populations
+
+Each colony has a **compact**: what it accepts that it owes you. Demands inside it are cheap; outside it they cost goodwill and can start a rebellion. Compacts drift with gratitude and betrayal.
+
+At full scale:
+- **More obligations.** Today: trade duties, head tax, military levy, crown monopolies. To add: ideological loyalty (an official creed or language), financial aid in emergencies, appeals to your courts, garrisons, and who appoints the governor (you or the colony).
+- **Population groups.** Each world holds groups defined by race and variants, each with a size, a mood and its own wants. A world's goodwill comes from its groups. Groups migrate between worlds and empires. A group that is a minority everywhere but the majority on one world defends that world's compact hardest.
+
+*Today: compacts with four obligations, goodwill with causes, a ledger, one minority homeworld. Groups and new obligations: phase 2 and phase 4.*
+
+### 5.5 Governors and subject states
+
+Governors have traits (today: loyalist, mercantile, autonomist, corrupt) and, later, ambitions and careers: they want promotion, wealth or independence, and they remember how you treated them.
+
+Between a core province and a foreign ally sits a **ladder of autonomy**: core world, chartered colony, autonomous colony, protectorate, puppet state. Each rung is a compact template. Puppets resist less but still negotiate. Colonies climb and fall on the ladder through petitions, crises and force. *Phase 4.*
+
+### 5.6 Politics at home
+
+You are the state, not a ruler. Each empire has a **government type** with its own **power blocs** (for example, the Chancery, the navy and the old families in the Restoration; trading houses and dock guilds in the Free Ports; the great houses and the elders at the Antari Throne). Blocs support or oppose you, and their support feeds your **authority**, the second currency you spend to push past what others think they owe you.
+
+Leaders change through elections, successions or coups, and a new leader shifts what the blocs want. A revolution can even change your government type. The game goes on, because you are the state, not the person. *Today: authority exists as a number from 0 to 10; Meridian's council seat is the first bloc-like rule. The rest: phase 4.*
+
+### 5.7 Expansion: colony ships and hyperlanes
+
+The owner's original idea:
+- **Colony ships have cargo slots:** colonists, building materials, and hyperlane beacon kits.
+- Ships can fly anywhere within range off-lane, slowly. Lanes are much faster.
+- A colony ship that stops somewhere can found a colony, set a beacon, or both. Beacons drawn between systems make lanes, so the network grows like a railroad.
+- Lanes need upkeep. Unpaid lanes decay and go dark, the way the Hegemony's did. Dark lanes from the Sundering can be relit.
+- Running a big network costs more per lane, which is why the state can't easily own everything.
+- Who founded a colony shapes its compact: state colonies start loyal, company colonies start as company towns, free colonies start proud.
+
+*Today: lanes built by actors, tolls, network upkeep, fleet travel on and off lanes. Colony ships, beacons and dark lanes: phase 3.*
+
+### 5.8 Military
+
+Who commands depends on whose ships they are:
+- **State navy:** obeys you directly. Its quality depends on your arms setting.
+- **Colonial levies:** crews and ships under colonial captains. They defend home eagerly and fight far away reluctantly.
+- **Company fleets:** protect company interests. You can hire them; they may refuse to fight their own customers.
+- **Mercenaries:** loyal to their pay. Late pay, and they may switch sides.
+
+Fleets need fuel and supply along lanes. Battles resolve automatically and produce readable reports. Conquered worlds arrive with hostile compacts and long grudges, so conquest is a burden as well as a prize. An arms industry in private hands lobbies for war, because war means contracts.
+
+*Today: one state fleet, mercenaries, pirates, levies as strength. The rest: phase 6.*
+
+### 5.9 Rival empires and diplomacy
+
+AI empires run on the same rules as you. Treaties: trade pacts and tariffs, lane access and tolls, non-aggression, alliances, vassalage, and **federation**, a pooling of sovereignty that is the peaceful road to hegemony. Empires keep ledgers of favours and grudges like colonies do. Companies cross borders and draw empires into each other's affairs. *Phase 5.*
+
+### 5.10 Research and great projects
+
+Research follows the same dial:
+- **State labs:** you choose the direction; slow and secure.
+- **Corporate R&D:** fast in profitable directions; companies own what they find and charge you for it.
+- **Open science:** fast and cheap, and it spreads to everyone, rivals included.
+
+Technologies unlock sectors, ships and **great projects**, such as relighting a dark lane trunk or building a shipyard ring. Great projects are built by the state or by whoever holds the relevant charter, on their terms. The tree stays small; each technology should change a decision. *Phase 8.*
+
+### 5.11 Petitions, events and the chronicle
+
+Petitions, requests waiting on your desk with deadlines and concrete options, stay the heart of the minute-to-minute game. Crises come from what actors do, not from random dice. The chronicle records the game's history, and when the game ends it reads as the history of your era. *Today: petitions and a log. The chronicle: phase 7.*
+
+---
+
+## 6. Winning and losing
+
+A game covers about two centuries. *(Proposal for the details:)*
+
+**Ways to win**
+- **Hegemony.** Hold, or bind by federation or vassalage, the Hegemony's old core worlds and most of the region's population, and keep that for twenty years. Any empire can do it, human or not; an alien hegemon is a fine ending.
+- **Prosperity.** Your economy, including companies based in your empire, carries more than half of the region's trade for twenty years.
+- **Standing.** If no one has won when the era ends, the highest standing wins: prosperity, legitimacy, power and honoured debts.
+
+**Ways to lose**
+- Your state ceases to exist: conquered, absorbed into another, or broken until only the capital remains.
+- *Proposal:* a coup, revolution or company takeover is not the end. You play on as the new regime, under its new constraints. Today the prototype ends the game with "Company rule"; in the full game that becomes a regime you must climb out of.
+
+## 7. What the player does
+
+- **Minute to minute:** answer petitions, watch actors' moves and their reasons, react to crises, move the state navy, adjust tariffs and tolls.
+- **Year to year:** set the budget, award and renew charters, decide where colony ships go and what they carry, negotiate compacts, sign treaties, appoint and recall governors, court the power blocs.
+- **Across the game:** shift the empire between state, charter and open as war and peace change what control is worth; climb toward one of the victories; survive the companies and colonies you empowered on the way.
+
+The test for every new feature: does it give the player a decision about an actor who wants something, or does it give the player a chore? We build the first kind.
+
+---
+
+## 8. Roadmap
+
+Each phase ends with a complete, balanced, playable game. Phases are in order, but small items from later phases can come early when they're cheap and useful.
+
+| Phase | Name | The game at the end of it |
+|---|---|---|
+| 0 | Prototype | **Done.** One cluster, one empire, one company, three industries, pirates, 30 years. |
+| 1 | Prove the core | The same slice, fun and readable for a new player, with two companies bidding for charters. |
+| 2 | Foundations for scale | The same game on a data model that can hold many empires, races and a big map. |
+| 3 | Expansion and the lane network | Colony ships, beacons, dark lanes; a game grows from a few worlds to twenty or more. |
+| 4 | Politics at home | Government types, power blocs, leaders, more obligations, governors with ambitions, the ladder of autonomy. |
+| 5 | Neighbours | Rival AI empires in peace: borders, trade, treaties, companies crossing borders. The Antar as a full race. |
+| 6 | War | Fleets by ownership, supply, battles, occupation, peace treaties, conquered compacts. |
+| 7 | The Sundering | The full designed map: eight empires, four races and their variants, victories, two centuries, the chronicle. |
+| 8 | Research and great projects | State, corporate and open research; projects built by charter holders. |
+| 9 | New worlds | Random maps and custom empires. |
+| 10 | Together | Multiplayer, desktop build, art and sound, release. |
+
+### Phase 1: prove the core
+**Goal:** before building more, make sure the core is fun: managing actors who don't do what you want.
+- The owner plays full games and files what's confusing, boring or great as GitHub issues.
+- First-game guidance: hints delivered as petitions or notes, not a wall of text.
+- Legibility pass: every number traceable to its causes in one or two clicks.
+- **A second company**, so a charter is a choice between bidders. Charter terms (share, length) and renewals.
+- **Monopolies hard to change:** establishing one takes great political effort; abandoning one is easier but a large sacrifice (section 5.1).
+- Fix what the playtests find.
+
+**Done when:** the owner enjoys a full game and can say why things happened; the balance check passes with a new bot that plays the companies against each other.
+**Split:** one agent on the second company and charters, the other on guidance and the legibility pass. Different files, few conflicts.
+
+### Phase 2: foundations for scale
+**Goal:** change the data model once, now, so phases 3–10 don't each need a rewrite. Mostly invisible to the player.
+- `GameState` holds a list of **empires**; systems have an owner. The player is one empire among them.
+- Every action becomes a **command**, a plain object like `{ day, empire, type, args }` applied by the simulation. The player, bots and later AI empires all issue commands. This gives replays and save debugging for free, and multiplayer later.
+- **Population groups** (race, variants, size, mood) replace the single population number.
+- Content (races, variants, empires, maps) moves into data files.
+- A map that zooms and pans, ready for 60+ systems.
+- Saves migrate between versions instead of breaking.
+
+**Done when:** today's scenario plays the same on the new model; a test replays a whole game from its command log and gets an identical result; a 60-system test map runs smoothly at the top speed.
+**Split:** one agent owns the model change (it touches everything, so it must have a single owner). The other works on the map view and content files, against types agreed early in a draft PR.
+
+### Phase 3: expansion and the lane network
+Colony ships with cargo slots; founding colonies; beacons and player-drawn lanes; lane upkeep and dark lanes; colonization as a monopolisable sector; founding compacts that depend on who founded the colony.
+**Done when:** a game grows from a few worlds to twenty or more, and state, charter and open colonization are all viable in the balance check.
+
+### Phase 4: politics at home
+Two or three government types with power blocs; leaders, elections, successions and coups; authority reworked around blocs; new obligations (ideological loyalty, emergency aid, courts, governor appointment); governors with ambitions; the ladder of autonomy with puppets; population moods and migration; communications and emigration sectors.
+**Done when:** two government types play noticeably differently, and a colony can move up and down the ladder for reasons the player understood.
+
+### Phase 5: neighbours
+AI empires using the same rules and commands as the player, at peace: borders, trade between empires, tariffs and treaties, companies working across borders, the mint sector. The Antar arrive as a full race with their own empire.
+**Done when:** a map with three empires plays a century with AI empires whose choices are sensible and explained; AI empires with different monopoly settings are each viable.
+
+### Phase 6: war
+State navy, levies, company fleets and mercenaries with their own commanders; fuel and supply; battles with readable reports; occupation and garrisons; peace treaties; conquered compacts; war weariness; the arms lobby; the fuel sector.
+**Done when:** wars start for legible reasons and end in peace deals; conquered worlds are a burden as well as a prize; no single way of raising forces dominates.
+
+### Phase 7: the Sundering
+The full designed map of about 80 systems; the eight empires; all four races and their variants; texts and history; the victory conditions; the two-century span; the chronicle.
+**Done when:** you can play any of the eight empires to a win or a loss, and the balance check runs all eight as AIs.
+
+### Phases 8–10
+Research and great projects; random maps and custom empires (choose race, variants, government and starting monopolies); multiplayer over the command log, a desktop build, art, sound and release. These get detailed plans when phase 7 is near.
+
+---
+
+## 9. Technical direction
+
+What stays:
+- TypeScript and Vite, running in the browser. A desktop build later wraps the same code (for example with Tauri); no engine change needed.
+- The simulation stays pure and deterministic: no DOM, no `Math.random`, state as plain JSON. This is what makes replays, AI parity and multiplayer possible.
+- The balance check stays the referee, and grows with each phase: new bots for new strategies, and from phase 5, AI empires against each other.
+
+What comes:
+- **Commands** (phase 2). Every change to the game goes through a serializable command. The UI, the bots and the AI never write to state directly.
+- **Explainable AI** (phase 5). AI empires and companies choose by scoring their options with the same pressures and breakdowns the player sees, so every AI choice can be shown with its reasons. Today's `scripts/bots.ts` is the seed of this.
+- **Performance.** Daily ticks stay cheap at 80 systems if heavy decisions run monthly. If the interface stutters, the simulation moves to a web worker, and the map can move from SVG to canvas.
+- **Content as data.** Races, variants, empires, sectors and maps live in typed data files, so adding content doesn't mean touching rules.
+- **Save migration** from phase 2, once games are long enough that losing a save hurts.
+
+## 10. Open questions for the owner
+
+1. **Creeds and ideologies:** you mentioned ideological loyalty as something colonies may or may not owe. Should religions or ideologies be a full system, or just one obligation in the compact?
+2. **Playable empires:** can the player pick any of the eight, including the Khlalomn and the Haskari? (The plan assumes yes.)
+3. **Length:** two centuries at today's speed of one year a minute is about 3 hours 20 minutes at 1× and under an hour at 4×. Does that feel right for a full game?
+4. **Planets:** is a star system one world, as now, or should systems hold several planets and habitats?
+5. **Losing:** should a coup or company takeover let you play on as the new regime (the proposal in section 6)?
+6. **Ambitions for release:** a game for yourself and friends, a free web game, or something to sell one day? This mostly affects when we invest in art, sound and multiplayer.
+
+## 11. Decision log
+
+| Date | Decision | Why |
+|---|---|---|
+| 2026-12-17 | Play against AI empires; multiplayer later | Lets every phase stay playable alone; determinism keeps multiplayer possible. |
+| 2026-12-17 | A region of 40–80 systems, 3–6 empires | Big enough for war and diplomacy; small enough that each actor matters and stays readable. |
+| 2026-12-17 | Grounded space opera | Puts politics, trade and institutions at the centre, where the game's systems are. |
+| 2026-12-17 | At most four great races, humans greatest; variants within races | The owner's setting brief. |
+| 2026-12-17 | Humans as a splintered hegemony | Explains several human empires and why they differ; gives the hegemony victory and wars a reason. |
+| 2026-12-17 | About two centuries; hegemony, prosperity or standing wins | Long enough for empires to rise and fall; several ways to win keep peaceful play viable. |
+| 2026-12-17 | Designed map first, random maps later | A hand-made start is easier to balance and teaches the setting. |
+| 2026-12-17 | Command depends on whose ships | Carries "govern, don't run" into war. |
+| 2026-12-17 | You play the state, not a ruler | Keeps the focus on institutions; regime change becomes a twist rather than game over. |
+| 2026-12-17 | At least eight empires on the designed map | Replayability: more distinct starts, including harder small ones. |
+| 2026-12-17 | The Velan renamed the Antar: the sector's ancient rulers, displaced by humans | Gives the setting a fallen order older than the Hegemony, and the Antar an air of antiquity. |
+| 2026-12-17 | The Oru renamed the Khlalomn, kept on probation | The owner worried they are too collective for a game about centralization; section 4.3 makes the case. |
+| 2026-12-17 | Some variants are shared across races | An Antari can be Integrated, for example. Ways of life cross racial lines. |
+| 2026-12-17 | Keep the Khlalomn | The owner accepted the case in section 4.3. Fallback if they play too collective: one choir per city. |
+| 2026-12-17 | Monopolies are hard to change | Starting positions give the game its texture. Establishing a monopoly takes great political effort; abandoning one is easier but a large sacrifice. |

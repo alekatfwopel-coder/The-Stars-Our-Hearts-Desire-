@@ -84,7 +84,7 @@ export function newGame(seed = Date.now() % 2147483647): GameState {
       makeSystem({ id: 0, name: 'Hearth', k: 'cap', x: 500, y: 330, pop: 40, prod: 1, desc: 'Your capital. Its core taxes are always yours, and the navy is based here.' }),
       colony(1, 'Tarrow', 300, 215, 18, 0.9, 65, C(true, false, true, true), 'Ilse Varn', 'loyalist', false, 'Grain world settled by the first wave, proud of its loyalty.'),
       colony(2, 'Kessa Ring', 690, 195, 14, 1.2, 55, C(true, true, false, false), 'Oran Duque', 'mercantile', false, 'Mining habitat run by its merchant houses.'),
-      colony(3, 'Velan Reach', 330, 470, 12, 1, 45, C(true, false, false, false), 'Sava Hen', 'autonomist', true, 'Home of the Velan, a minority across the cluster and the majority here.'),
+      colony(3, 'Velan Reach', 330, 470, 12, 1, 45, C(true, false, false, false), 'Sava Hen', 'autonomist', true, 'An ancient Antari seat. The Antar ruled this sector before humans came; now they are a minority across the cluster and the majority only here.'),
       colony(4, 'Dunmore', 760, 445, 6, 1, 60, C(true, true, true, true), 'Pell Okoro', 'corrupt', false, 'A young frontier colony that still leans on the centre.'),
       makeSystem({ id: 5, name: 'Brisk', k: 'site', x: 560, y: 85, res: 'Ore' }),
       makeSystem({ id: 6, name: "Halden's Drift", k: 'site', x: 125, y: 335, res: 'Volatiles' }),

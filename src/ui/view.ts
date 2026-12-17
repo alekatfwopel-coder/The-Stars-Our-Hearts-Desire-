@@ -232,7 +232,7 @@ function system(S: GameState, ui: UI, E: Econ) {
     }
     return `<div class="obl"><div><b>${OBL[o]}</b> <span class="chip${inC ? ' ok' : ''}">${inC ? 'In compact' : 'Not in compact'}</span><div class="s">${imp ? (inC ? 'Imposed, accepted' : 'Imposed, resented') : 'Not imposed'}${o === 'duty' && c.free ? ' · free port' : ''}. ${OBL_DESC[o]}</div></div><div>${ctl}</div></div>`;
   }).join('');
-  return `<div class="card"><div class="who"><span>${c.sec ? 'Independent since rebellion' : c.min ? 'Colony · Velan homeworld' : 'Colony'}</span></div><h2>${esc(c.name)}</h2><p>${esc(c.desc)}</p>
+  return `<div class="card"><div class="who"><span>${c.sec ? 'Independent since rebellion' : c.min ? 'Colony · Antari homeworld' : 'Colony'}</span></div><h2>${esc(c.name)}</h2><p>${esc(c.desc)}</p>
     <div class="row"><span>Population · output</span><span>${r1(c.pop)}m · ${r0(E.out[c.id])}</span></div>
     <div class="row"><span>Trade</span><span>${r0(E.tv[c.id])}</span></div>
     <div class="row"><span>Remits to you</span><span>${r0(E.rm[c.id] || 0)} cr a year</span></div>

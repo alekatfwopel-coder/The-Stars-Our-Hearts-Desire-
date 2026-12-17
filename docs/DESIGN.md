@@ -24,11 +24,6 @@ This game makes that a feature. The economy is run by **independent actors makin
 
 Pausable real time. A year is 360 days and one budget cycle; at 1× speed a year takes a minute. Slow processes change daily, Meridian acts monthly, the budget renews yearly. The player chooses which events pause the game automatically.
 
-## Ideas not built yet
+## What comes next
 
-- **Hyperlanes built from colony-ship beacons**, like a railroad network; ships can travel off-lane but slowly. Lanes exist; colony ships and beacons don't yet.
-- **Colony ships and founding colonies**, possibly as another monopolisable industry (charter colonies vs state colonies).
-- **More monopolisable sectors**: FTL communications (information and censorship), emigration, the mint, fuel, private military contractors.
-- **Rival empires**: conquered planets arrive with hostile compacts.
-- **Research** routed through state labs vs corporate R&D.
-- **More companies**, so the player can play them against each other.
+The setting, the systems still to build and the order we build them in are in [GRAND_DESIGN.md](GRAND_DESIGN.md).
