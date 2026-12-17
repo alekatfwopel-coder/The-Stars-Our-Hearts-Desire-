@@ -24,9 +24,11 @@ console.log('bot'.padEnd(12), 'mean'.padStart(6), 'min'.padStart(6), 'max'.padSt
 for (const r of rows) console.log(r.bot.padEnd(12), String(r.mean).padStart(6), String(r.min).padStart(6), String(r.max).padStart(6), `  ${r.survived}/${SEEDS.length}`);
 
 const by = Object.fromEntries(rows.map((r) => [r.bot, r]));
-const viable = ['charterer', 'statist', 'liberal'].map((b) => by[b].mean).sort((a, b) => b - a);
+const VIABLE = ['charterer', 'statist', 'liberal', 'broker'];
+const viable = VIABLE.map((b) => by[b].mean).sort((a, b) => b - a);
 const problems: string[] = [];
 if (viable[0] > viable[1] * 1.35) problems.push(`One viable strategy dominates: best ${viable[0]} vs next ${viable[1]} (limit 1.35x).`);
+for (const b of VIABLE) if (by[b].survived < 4) problems.push(`The ${b} strategy should be viable, but it survived only ${by[b].survived} of ${SEEDS.length} games.`);
 if (by.passive.survived > 1) problems.push('Doing nothing should lose, but the passive bot survived.');
 if (by.greedy.mean > viable[viable.length - 1]) problems.push('Squeezing everyone should not beat a viable strategy.');
 

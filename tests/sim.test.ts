@@ -1,6 +1,8 @@
 // Invariants for the simulation. Run with `npm test`.
 import { describe, expect, it } from 'vitest';
-import { advance, econ, newGame, YEAR, type GameState } from '../src/sim';
+import {
+  advance, answer, charterIndustry, CHARTER_YEARS, econ, newGame, RENEW_NOTICE, setIndustry, YEAR, type GameState,
+} from '../src/sim';
 import { BOTS, playGame } from '../scripts/bots';
 
 function numbersAreFinite(v: unknown, path = 'S'): string[] {
@@ -39,6 +41,43 @@ describe('simulation', () => {
       expect(Number.isFinite(r.score)).toBe(true);
     });
   }
+
+  it('charters go to the company you choose and pay you its share', () => {
+    const S = newGame(3);
+    S.pets = [];
+    expect(charterIndustry(S, 'ships', 'ost')).toBeUndefined();
+    expect(S.charters.ships?.co).toBe('ost');
+    const E = econ(S);
+    expect(E.rev.fees_ost).toBeCloseTo(E.ci.ost.ships * 0.35);
+    expect(E.rev.fees_mer).toBe(0);
+  });
+
+  it('a charter comes up for renewal before it runs out, and renewing extends it', () => {
+    const S = newGame(4);
+    S.pets = [];
+    charterIndustry(S, 'arms', 'mer');
+    const until = S.charters.arms!.until;
+    expect(until).toBe(CHARTER_YEARS * YEAR);
+    advance(S, until - RENEW_NOTICE + 31);
+    const P = S.pets.find((p) => p.type === 'renew' && p.p.k === 'arms');
+    expect(P).toBeTruthy();
+    answer(S, P!.id, 0);
+    expect(S.charters.arms!.until).toBe(until + CHARTER_YEARS * YEAR);
+    expect(S.pets.some((p) => p.type === 'renew')).toBe(false);
+  });
+
+  it('revoking a charter clears it and its renewal petition', () => {
+    const S = newGame(6);
+    S.pets = []; S.auth = 10;
+    charterIndustry(S, 'lanes', 'ost');
+    expect(S.lanes.every((l) => l.o === 'ost')).toBe(true);
+    S.day = S.charters.lanes!.until - 100; S.cooldown = {};
+    advance(S, 30);
+    expect(setIndustry(S, 'lanes', 'state')).toBeUndefined();
+    expect(S.charters.lanes).toBeUndefined();
+    expect(S.lanes.every((l) => l.o === 'state')).toBe(true);
+    expect(S.pets.some((p) => p.type === 'renew')).toBe(false);
+  });
 
   it('never produces NaN or Infinity in state', () => {
     const S = newGame(5);

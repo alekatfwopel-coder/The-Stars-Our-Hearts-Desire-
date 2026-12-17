@@ -1,14 +1,14 @@
 // The clock. advance() moves the world forward in whole days. Slow processes
 // (goodwill, growth, pirate strength, money) change a little every day; Meridian
 // and petitions act monthly; the budget rolls over yearly.
-import { FLEET_SPEED, YEAR } from './data';
+import { CO, COS, FLEET_SPEED, RENEW_NOTICE, YEAR } from './data';
 import {
-  armsFactor, bestLane, clamp, cols, dist, econ, emit, fleetAt, fleetStr, hostile, innov, laneOf, led, lev, live, merOp,
-  merPress, militia, note, pressures, score, sumP, sys, yearOf,
+  armsFactor, bestLane, clamp, coOp, coPress, cols, dist, econ, emit, fleetAt, fleetStr, holder, hostile, innov, laneOf, led, lev, live,
+  militia, note, pressures, score, sumP, sys, yearOf,
 } from './core';
 import { expirePetitions, addPetition, maybePetition } from './petitions';
 import { rand } from './rng';
-import type { Econ, GameState as G } from './types';
+import type { Econ, GameState as G, IndKey } from './types';
 
 const r1 = (v: number) => Math.round(v * 10) / 10;
 
@@ -25,8 +25,10 @@ export function dailyStep(S: G) {
   const E = econ(S);
   S.acc.rev += E.revT * dt;
   S.acc.cost += (E.costT - E.cost.advance) * dt;
-  S.mer.cash += (Object.values(E.mi).reduce((a, b) => a + b, 0) - E.rev.fees) * dt;
-  merOp(S, sumP(merPress(S)) * dt);
+  for (const co of COS) {
+    S.co[co].cash += (Object.values(E.ci[co]).reduce((a, b) => a + b, 0) - E.paid[co]) * dt;
+    coOp(S, co, sumP(coPress(S, co)) * dt);
+  }
   const cap = sys(S, 0);
   cap.pop *= 1 + 0.008 * dt;
   cap.prod += 0.005 * innov(S) * dt;
@@ -40,7 +42,7 @@ export function dailyStep(S: G) {
 }
 
 function colonyStep(S: G, E: Econ, dt: number) {
-  const rebF = (S.ind.ships === 'open' ? 1.3 : 1) * ({ state: 1, charter: 1.1, open: 1.4 })[S.ind.arms];
+  const rebF = (S.ind.ships === 'open' ? 1.3 : 1) * (S.ind.arms === 'open' ? 1.4 : armsFactor(S)); // how easily rebels arm
   for (const c of cols(S)) {
     const o = E.out[c.id] || 1;
     c.pop *= 1 + (0.01 + (c.sec ? 0 : (c.gw - 50) / 3000)) * dt;
@@ -66,7 +68,7 @@ function colonyStep(S: G, E: Econ, dt: number) {
 }
 
 function pirateStep(S: G, E: Econ, dt: number) {
-  const P = S.pir, grow = 0.3 * armsFactor(S) + E.total * 0.0006 + (hostile(S) ? 0.3 : 0);
+  const P = S.pir, grow = 0.3 * armsFactor(S) + E.total * 0.0006 + (hostile(S, 'mer') ? 0.3 : 0);
   const maw = S.sys.find((s) => s.k === 'haven')!;
   if (fleetAt(S) === maw.id) { P.str += grow * 0.4 * dt; return; } // blockade
   P.str += grow * dt;
@@ -87,7 +89,7 @@ function pirateStep(S: G, E: Econ, dt: number) {
   s.raided = sev; s.lastRaid = S.day;
   if (here && S.fleet.ships.length) { S.fleet.ships.pop(); note(S, `The fleet at ${s.name} lost a warship to raiders.`, 'bad'); }
   if (s.k === 'col') led(S, s, 'Pirates raided us and the centre did not stop them', -Math.round(Math.min(12, 5 + raid / 4)));
-  else if (s.dev === 'mer') merOp(S, -4);
+  else if (s.dev && s.dev !== 'state') coOp(S, s.dev, -4);
   const t = `Pirates raided ${s.name} in strength ${r1(raid)}. Output there falls ${Math.round(sev * 100)}%.`;
   note(S, t, 'bad');
   emit(S, 'raid', t);
@@ -110,14 +112,25 @@ function fleetStep(S: G) {
 }
 
 function monthly(S: G, E: Econ) {
-  const m = S.mer;
-  if (S.ind.lanes !== 'state' && S.day % 90 === 0) {
-    const c = bestLane(S, 'mer', E);
-    if (c && m.cash >= c.cost + 30) { m.cash -= c.cost; S.lanes.push({ a: c.a, b: c.b, o: 'mer' }); note(S, `Meridian opened a lane: ${sys(S, c.a).name} – ${sys(S, c.b).name}.`); }
+  const m = S.co.mer;
+  // Companies build lanes when the market is open, or when they hold the lane charter.
+  for (const co of COS) {
+    const C = S.co[co];
+    if ((S.ind.lanes === 'open' || holder(S, 'lanes') === co) && S.day % CO[co].laneEvery === 0) {
+      const c = bestLane(S, co, E);
+      if (c && C.cash >= c.cost + 30) { C.cash -= c.cost; S.lanes.push({ a: c.a, b: c.b, o: co }); note(S, `${CO[co].short} opened a lane: ${sys(S, c.a).name} – ${sys(S, c.b).name}.`); }
+    }
   }
+  // A site reached by a lane gets developed: first by a company that owns a lane to it, otherwise by the richer one.
   const site = S.sys.find((s) => s.k === 'site' && !s.dev && S.lanes.some((l) => l.a === s.id || l.b === s.id));
-  if (site && m.cash >= 80) { m.cash -= 80; site.dev = 'mer'; note(S, `Meridian opened ${site.res.toLowerCase()} works at ${site.name}.`); }
-  if (S.ind.lanes === 'charter' && S.day % 180 === 0 && m.toll < 35 && (m.op < 30 || lev(S) > 1.2) && S.lanes.some((l) => l.o === 'mer')) {
+  if (site) {
+    const owns = (co: string) => (S.lanes.some((l) => l.o === co && (l.a === site.id || l.b === site.id)) ? 1 : 0);
+    const co = [...COS].sort((a, b) => owns(b) - owns(a) || S.co[b].cash - S.co[a].cash).find((c) => S.co[c].cash >= 80);
+    if (co) { S.co[co].cash -= 80; site.dev = co; note(S, `${CO[co].short} opened ${site.res.toLowerCase()} works at ${site.name}.`); }
+  }
+  // Charters coming to an end go on the desk.
+  for (const k of Object.keys(S.charters) as IndKey[]) if (S.charters[k]!.until - S.day <= RENEW_NOTICE) addPetition(S, 'renew', { k });
+  if (holder(S, 'lanes') === 'mer' && S.day % 180 === 0 && m.toll < 35 && (m.op < 30 || lev(S) > 1.2) && S.lanes.some((l) => l.o === 'mer')) {
     m.toll += 5;
     addPetition(S, 'tollhike');
   }
@@ -140,7 +153,7 @@ function yearEnd(S: G) {
   let nb = S.acc.rev - S.acc.cost - S.adv * 1.3;
   S.lastRev = S.acc.rev;
   if (nb < 0) { const d = Math.min(S.reserve, -nb); S.reserve -= d; nb += d; if (d > 0) note(S, `Costs exceeded revenue; ${Math.round(d)} cr drawn from the reserve.`, 'bad'); }
-  if (nb < 0) { S.debt += -nb; S.mer.cash += nb; note(S, `Emergency borrowing from Meridian: ${Math.round(-nb)} cr.`, 'bad'); nb = 0; }
+  if (nb < 0) { S.debt += -nb; S.co.mer.cash += nb; note(S, `Emergency borrowing from Meridian: ${Math.round(-nb)} cr.`, 'bad'); nb = 0; }
   note(S, `Year ${yearOf(S) - 1} closed. Revenue ${Math.round(S.acc.rev)} cr, costs ${Math.round(S.acc.cost)} cr. New budget: ${Math.round(nb)} cr.`);
   S.budget = Math.round(nb); S.spent = 0; S.adv = 0; S.acc = { rev: 0, cost: 0 };
   checkOver(S);

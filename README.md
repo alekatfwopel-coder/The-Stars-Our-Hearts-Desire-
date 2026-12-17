@@ -1,6 +1,6 @@
 # The Stars Our Hearts Desire
 
-A pausable real-time space government simulator. You are the central government of a small star cluster, but you don't run its economy: colonies, the Meridian Combine and private haulers do, for their own reasons. You set the rules (tariffs, tolls, whether shipbuilding, hyperlanes and arms are state monopolies, corporate charters or open markets), answer petitions, and keep semi-independent colonies from breaking away.
+A pausable real-time space government simulator. You are the central government of a small star cluster, but you don't run its economy: colonies, two rival companies and private haulers do, for their own reasons. You set the rules (tariffs, tolls, whether shipbuilding, hyperlanes and arms are state monopolies, charters held by one of the companies, or open markets), answer petitions, and keep semi-independent colonies from breaking away.
 
 See [docs/DESIGN.md](docs/DESIGN.md) for the design, and [AGENTS.md](AGENTS.md) for how the code is organised.
 

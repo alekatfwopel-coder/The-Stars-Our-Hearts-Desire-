@@ -40,7 +40,7 @@ docs/       DESIGN.md (pillars), FOUNDING_CONVERSATION.md (full origin and histo
 1. **Rules go in `src/sim`, never in `src/ui`.** If the UI needs a number, add a function to the sim that computes it.
 2. **Never use `Math.random`, `Date` or the DOM in `src/sim`.** Use `rand(S)` from `rng.ts`. The game must replay exactly from a seed. A test checks this.
 3. **Game state stays plain JSON.** No classes, Maps, Sets or functions in `GameState`. Saves are `JSON.stringify(S)`. If you change the shape of `GameState`, bump `v` in `types.ts` and the save key in `src/ui/main.ts`, or old saves will break.
-4. **Every number the player sees must show its causes.** If something changes goodwill, opinion, revenue or pirate strength, it must appear in a breakdown (`pressures()`, `merPress()`, `econ().rev` / `econ().cost`) with a plain-language label. This is a core design pillar, not polish.
+4. **Every number the player sees must show its causes.** If something changes goodwill, opinion, revenue or pirate strength, it must appear in a breakdown (`pressures()`, `coPress()`, `econ().rev` / `econ().cost`) with a plain-language label. This is a core design pillar, not polish.
 5. **Rates are per year.** Continuous changes are applied daily as `rate * (1 / YEAR)`. One-off events go through `led()` for colonies, so the colony remembers them.
 6. **Run `npm run check` before every PR.** If the balance check fails, do not loosen its thresholds to make it pass. Fix the balance, or explain in the PR why the rule itself is wrong and let the owner decide.
 7. **Keep PRs small and single-purpose.** One feature or fix per branch. Describe what changed for the player, not only for the code.

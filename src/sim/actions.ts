@@ -1,11 +1,11 @@
 // Everything the player can do. Each action checks its own rules and returns
 // a short message for the UI to show (an error or a confirmation), or undefined.
-import { ARMS, GOV_NAMES, IND, OBL, YEAR } from './data';
+import { CHARTER_YEARS, CO, COS, GOV_NAMES, IND, OBL, YEAR } from './data';
 import {
-  avail, clamp, dist, fleetRoute, fleetStr, grantText, grantVal, laneCost, laneOf, led, live, merOp, militia, negChance, note, sys,
+  armsTerms, avail, clamp, coOp, dist, fleetRoute, fleetStr, grantText, grantVal, holder, laneCost, laneOf, led, live, militia, negChance, note, sys,
 } from './core';
 import { rand, pickIndex } from './rng';
-import type { GameState as G, IndKey, Mode, Obl, Trait } from './types';
+import type { CoId, GameState as G, IndKey, Mode, Obl, Trait } from './types';
 
 export type Msg = string | undefined;
 
@@ -15,43 +15,130 @@ function spend(S: G, x: number): Msg {
   return undefined;
 }
 
-/** Change who runs an industry. `free` skips costs and limits (used by petitions). */
+/** What a company offers for an industry's charter right now, or why it won't bid. `extra` is added to the fee. */
+export function bid(S: G, k: IndKey, co: CoId, extra = 0): { co: CoId; fee: number; share: number; ok: boolean; why?: string } {
+  const I = CO[co], C = S.co[co], fee = I.fee + extra, b = { co, fee, share: I.share };
+  if (holder(S, k) === co) return { ...b, ok: false, why: `${I.short} already holds it.` };
+  if (C.op < 25) return { ...b, ok: false, why: `${I.short} will not take a charter while it distrusts you.` };
+  if (C.cash < fee) return { ...b, ok: false, why: `${I.short} cannot afford ${fee} cr right now.` };
+  return { ...b, ok: true };
+}
+
+/** A renewing holder pays half its usual fee. */
+export const renewFee = (co: CoId) => Math.round(CO[co].fee / 2);
+
+/** Give an industry's charter to a company for CHARTER_YEARS. No checks: the caller has made them. */
+export function award(S: G, k: IndKey, co: CoId, fee: number) {
+  const C = S.co[co];
+  S.budget += fee; C.cash -= fee;
+  if (k === 'lanes') {
+    const st = S.lanes.filter((l) => l.o === 'state');
+    if (st.length) { S.budget += st.length * 25; C.cash -= st.length * 25; st.forEach((l) => (l.o = co)); note(S, `Sold ${st.length} state lanes to ${CO[co].short} for ${st.length * 25} cr.`); }
+  }
+  S.charters[k] = { co, share: CO[co].share, until: S.day + CHARTER_YEARS * YEAR };
+  S.ind[k] = 'charter';
+  S.cooldown[k] = S.day + 180;
+}
+
+/**
+ * End the current charter on an industry. `to` is what replaces it: the state, an open market, or the rival company.
+ * Ending a charter early ('revoke') angers the holder far more than letting it run out ('expire').
+ */
+function endCharter(S: G, k: IndKey, to: Mode | CoId, how: 'revoke' | 'expire') {
+  const ch = S.charters[k];
+  if (!ch) return;
+  const co = ch.co, I = CO[co], nm = IND[k].toLowerCase(), early = how === 'revoke';
+  const hit = to === 'state' ? (early ? (co === 'mer' ? 30 : 35) : 10) : early ? (co === 'mer' ? 12 : 20) : to === 'open' ? 6 : 10;
+  coOp(S, co, -hit);
+  if (early && to === 'state' && co === 'mer') { S.co.mer.panicUntil = S.day + 3 * YEAR; note(S, `You nationalised Meridian's ${nm} charter. Investors panic.`, 'bad'); }
+  else if (early) note(S, `You revoked ${I.name}'s ${nm} charter ${Math.round((ch.until - S.day) / YEAR)} years early.`, 'bad');
+  if (early && co === 'ost') { const v = sys(S, I.home); if (!v.sec) led(S, v, 'The centre broke faith with House Ostrevan', -5); }
+  if (k === 'lanes' && (to === 'mer' || to === 'ost')) {
+    const L = S.lanes.filter((l) => l.o === co), x = L.length * 25;
+    if (L.length) { S.co[to].cash -= x; S.co[co].cash += x; L.forEach((l) => (l.o = to)); note(S, `${CO[to].short} bought ${L.length} lanes from ${I.short} for ${x} cr.`); }
+  }
+  delete S.charters[k];
+  S.pets = S.pets.filter((p) => !(p.type === 'renew' && p.p.k === k));
+}
+
+/** Make an industry a state monopoly or an open market. To charter it, use charterIndustry. `free` skips costs and limits. */
 export function setIndustry(S: G, k: IndKey, mode: Mode, free = false): Msg {
-  const cur = S.ind[k];
+  if (mode === 'charter') return 'Choose a company to hold the charter.';
+  const cur = S.ind[k], was = holder(S, k);
   if (cur === mode) return undefined;
-  const nat = mode === 'state' && (cur === 'charter' || (k === 'lanes' && S.lanes.some((l) => l.o === 'mer')));
+  const coLanes = k === 'lanes' && S.lanes.some((l) => l.o === 'mer' || l.o === 'ost');
+  const nat = mode === 'state' && (cur === 'charter' || coLanes);
   const cost = free ? 0 : nat ? (S.flags.council ? 5 : 3) : 1;
   if (!free) {
     if ((S.cooldown[k] ?? 0) > S.day) return `${IND[k]} changed recently; wait ${S.cooldown[k]! - S.day} days.`;
     if (S.auth < cost) return `That needs ${cost} authority.`;
-    if (mode === 'charter' && S.mer.op < 25) return 'Meridian will not take a charter while it distrusts you.';
-    if (mode === 'charter' && S.mer.cash < 40) return 'Meridian cannot afford the charter fee right now.';
   }
   S.auth -= cost;
   S.cooldown[k] = S.day + 180;
   const nm = IND[k].toLowerCase();
   if (cur === 'charter') {
-    if (mode === 'state') { merOp(S, -30); S.mer.panicUntil = S.day + 3 * YEAR; note(S, `You nationalised the ${nm} charter. Investors panic.`, 'bad'); }
-    else { merOp(S, -12); note(S, `You revoked Meridian's ${nm} charter and opened the market.`); }
+    endCharter(S, k, mode, 'revoke');
+    if (mode === 'open') note(S, `The ${nm} market is open to all.`);
   }
-  if (cur === 'open' && mode === 'state' && k !== 'lanes') merOp(S, -8);
-  if (mode === 'charter' && !free) { S.budget += 40; S.mer.cash -= 40; merOp(S, 6); note(S, `Meridian paid 40 cr for the ${nm} charter.`); }
-  if (k === 'lanes') {
-    if (mode === 'charter') {
-      const st = S.lanes.filter((l) => l.o === 'state');
-      if (st.length) { S.budget += st.length * 25; S.mer.cash -= st.length * 25; st.forEach((l) => (l.o = 'mer')); note(S, `Sold ${st.length} state lanes to Meridian for ${st.length * 25} cr.`); }
-    }
-    if (mode === 'state') {
-      const pv = S.lanes.filter((l) => l.o !== 'state');
-      if (pv.length) {
-        if (cur !== 'charter' && pv.some((l) => l.o === 'mer')) { merOp(S, -20); S.mer.panicUntil = S.day + 3 * YEAR; }
-        pv.forEach((l) => (l.o = 'state'));
-        note(S, `Seized ${pv.length} private lanes into the state network.`, 'bad');
+  if (cur === 'open' && mode === 'state' && k !== 'lanes') for (const co of COS) coOp(S, co, -8 * CO[co].care);
+  if (k === 'lanes' && mode === 'state') {
+    const pv = S.lanes.filter((l) => l.o !== 'state');
+    if (pv.length) {
+      for (const co of COS) {
+        if (co === was || !pv.some((l) => l.o === co)) continue; // the holder was already hit for losing its charter
+        coOp(S, co, -20);
+        if (co === 'mer') S.co.mer.panicUntil = S.day + 3 * YEAR;
       }
+      pv.forEach((l) => (l.o = 'state'));
+      note(S, `Seized ${pv.length} private lanes into the state network.`, 'bad');
     }
   }
   S.ind[k] = mode;
   return undefined;
+}
+
+/** Charter an industry to a company through the policy panel. Taking a charter from one company to give the other costs 2 authority. */
+export function charterIndustry(S: G, k: IndKey, co: CoId): Msg {
+  const b = bid(S, k, co);
+  if (!b.ok) return b.why;
+  if ((S.cooldown[k] ?? 0) > S.day) return `${IND[k]} changed recently; wait ${S.cooldown[k]! - S.day} days.`;
+  const cost = S.ind[k] === 'charter' ? 2 : 1;
+  if (S.auth < cost) return `That needs ${cost} authority.`;
+  S.auth -= cost;
+  if (S.ind[k] === 'charter') endCharter(S, k, co, 'revoke');
+  award(S, k, co, b.fee);
+  coOp(S, co, 6);
+  note(S, `${CO[co].name} paid ${b.fee} cr for the ${IND[k].toLowerCase()} charter, for ${CHARTER_YEARS} years.`);
+  return undefined;
+}
+
+/** What to do with a charter that is running out (answered through the renewal petition). */
+export function settleCharter(S: G, k: IndKey, choice: 'renew' | 'open' | 'state' | CoId) {
+  const ch = S.charters[k];
+  if (!ch) return;
+  const co = ch.co, I = CO[co], nm = IND[k].toLowerCase();
+  if (choice === 'renew') {
+    const fee = renewFee(co);
+    S.budget += fee; S.co[co].cash -= fee; ch.until += CHARTER_YEARS * YEAR;
+    coOp(S, co, 4);
+    note(S, `You renewed ${I.name}'s ${nm} charter for ${CHARTER_YEARS} years. It paid ${fee} cr.`);
+    return;
+  }
+  if (choice === 'open' || choice === 'state') {
+    const L = choice === 'state' && k === 'lanes' ? S.lanes.filter((l) => l.o === co) : [];
+    endCharter(S, k, choice, 'expire');
+    if (L.length) { S.spent += L.length * 25; S.co[co].cash += L.length * 25; L.forEach((l) => (l.o = 'state')); }
+    S.ind[k] = choice;
+    S.cooldown[k] = S.day + 180;
+    note(S, choice === 'open' ? `You let ${I.name}'s ${nm} charter lapse. The market is open to all.`
+      : `You took ${nm} into state hands as ${I.name}'s charter ran out${L.length ? `, buying its ${L.length} lanes for ${L.length * 25} cr` : ''}.`);
+    return;
+  }
+  const fee = bid(S, k, choice).fee;
+  endCharter(S, k, choice, 'expire');
+  award(S, k, choice, fee);
+  coOp(S, choice, 8);
+  note(S, `You gave the ${nm} charter to ${CO[choice].name} as ${I.name}'s ran out. It paid ${fee} cr.`);
 }
 
 export function setRate(S: G, which: 'tariff' | 'toll', v: number) {
@@ -59,8 +146,8 @@ export function setRate(S: G, which: 'tariff' | 'toll', v: number) {
 }
 
 export function laneCheck(S: G, a: number, b: number): { ok: boolean; cost: number; why?: string } {
-  const A = sys(S, a), B = sys(S, b), cost = laneCost(S, a, b);
-  if (S.ind.lanes === 'charter') return { ok: false, cost, why: 'Meridian holds the lane charter: only it may build.' };
+  const A = sys(S, a), B = sys(S, b), cost = laneCost(S, a, b), h = holder(S, 'lanes');
+  if (h) return { ok: false, cost, why: `${CO[h].short} holds the lane charter: only it may build.` };
   if (A.k === 'haven' || B.k === 'haven') return { ok: false, cost, why: 'No one will build a lane to the Maw.' };
   if (laneOf(S, a, b)) return { ok: false, cost, why: 'A lane already runs here.' };
   if (dist(A, B) > 420) return { ok: false, cost, why: 'Too far for a single beacon chain (420 max).' };
@@ -87,11 +174,11 @@ export function moveFleet(S: G, to: number): Msg {
 }
 
 export function commission(S: G): Msg {
-  const a = ARMS[S.ind.arms];
+  const a = armsTerms(S), h = holder(S, 'arms');
   const e = spend(S, a.c);
   if (e) return e;
   S.fleet.ships.push(a.q);
-  if (S.ind.arms === 'charter') S.mer.cash += 20;
+  if (h) S.co[h].cash += 20;
   return 'A warship joins the fleet.';
 }
 export function hireMercs(S: G): Msg {
@@ -215,19 +302,19 @@ export function takeAdvance(S: G): Msg {
   return '60 cr advanced. Next year repays 78.';
 }
 export function borrow(S: G, a: number) {
-  S.budget += a; S.debt += a; S.mer.cash -= a;
+  S.budget += a; S.debt += a; S.co.mer.cash -= a;
   note(S, `Borrowed ${a} cr from Meridian.`);
 }
 export function requestLoan(S: G): Msg {
-  if (S.mer.op < 30) return "Meridian won't lend while it distrusts you.";
-  if (S.mer.cash < 100) return 'Meridian lacks the cash right now.';
+  if (S.co.mer.op < 30) return "Meridian won't lend while it distrusts you.";
+  if (S.co.mer.cash < 100) return 'Meridian lacks the cash right now.';
   borrow(S, 100);
   return 'Borrowed 100 cr.';
 }
 export function repay(S: G): Msg {
   const x = Math.min(50, Math.round(S.debt), avail(S));
   if (x < 1) return undefined;
-  S.spent += x; S.debt -= x; S.mer.cash += x;
+  S.spent += x; S.debt -= x; S.co.mer.cash += x;
   if (S.debt < 1) S.debt = 0;
   return undefined;
 }
