@@ -1,19 +1,25 @@
 // Entry point: game loop, input handling and saving. Rendering lives in view.ts.
 import './style.css';
 import * as sim from '../sim';
-import { DAYS_PER_SECOND, econ, newGame, type CoId, type EventType, type GameState, type IndKey, type Mode, type Obl } from '../sim';
+import { DAYS_PER_SECOND, econ, migrate, newGame, type CoId, type Command, type EventType, type GameState, type IndKey, type Mode, type Obl } from '../sim';
 import * as V from './view';
 
-const SAVE_KEY = 'tsohd-save-v3';
+const SAVE_KEY = 'tsohd-save'; // saves carry their version and are migrated on load (src/sim/save.ts)
+const OLD_SAVE_KEYS = ['tsohd-save-v3'];
 const SETTINGS_KEY = 'tsohd-settings-v1';
 const GUIDE_KEY = 'tsohd-guide-v1';
 const $ = (id: string) => document.getElementById(id)!;
 
+const freshGame = () => newGame(Date.now() % 2147483647);
 function load(): GameState {
-  try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s && s.v === 3) return s; } catch { /* ignore */ }
-  return newGame();
+  for (const key of [SAVE_KEY, ...OLD_SAVE_KEYS]) {
+    try { const s = migrate(JSON.parse(localStorage.getItem(key) || 'null')); if (s) return s; } catch { /* ignore */ }
+  }
+  return freshGame();
 }
-function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch { /* ignore */ } }
+function save() {
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); for (const k of OLD_SAVE_KEYS) localStorage.removeItem(k); } catch { /* ignore */ }
+}
 function loadAuto(): Record<EventType, boolean> {
   const d: Record<EventType, boolean> = { petition: true, raid: true, unrest: true, secession: true, year: true, info: false };
   try { return { ...d, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') }; } catch { return d; }
@@ -25,6 +31,8 @@ function loadGuide(): { seen: string[]; hints: boolean } {
 function saveGuide() { try { localStorage.setItem(GUIDE_KEY, JSON.stringify({ seen: ui.seen, hints: ui.hints })); } catch { /* ignore */ } }
 
 let S = load();
+/** Every change to the game goes through a command, so it is recorded and the game can be replayed. */
+const cmd = (c: Command) => sim.run(S, c);
 const ui: V.UI = { tab: 'pet', sel: 0, pick: null, pickTo: null, bids: null, hideOver: false, ask: false, paused: true, speed: 1, auto: loadAuto(), ...loadGuide(), scrollTo: null };
 let panelDirty = true, pointerDown = false, lastPanel = 0, lastMap = 0, lastSave = S.day;
 
@@ -115,32 +123,32 @@ const A: Record<string, (d: Data) => string | undefined | void> = {
     const k = d.k as IndKey;
     if (d.m === 'charter') { ui.bids = ui.bids === k ? null : k; return; } // show the companies' bids first
     ui.bids = null;
-    return sim.setIndustry(S, k, d.m as Mode);
+    return cmd({ type: 'industry', k, mode: d.m as Mode });
   },
-  award: (d) => { const m = sim.charterIndustry(S, d.k as IndKey, d.co as CoId); if (!m) ui.bids = null; return m; },
+  award: (d) => { const m = cmd({ type: 'charter', k: d.k as IndKey, co: d.co as CoId }); if (!m) ui.bids = null; return m; },
   nobids: () => { ui.bids = null; },
-  ans: (d) => { sim.answer(S, +d.id!, +d.i!); },
-  fleet: (d) => sim.moveFleet(S, +d.id!),
+  ans: (d) => { cmd({ type: 'answer', id: +d.id!, i: +d.i! }); },
+  fleet: (d) => cmd({ type: 'fleet', to: +d.id! }),
   pick: (d) => { ui.pick = +d.id!; ui.pickTo = null; return 'Now tap the other end on the map.'; },
   cancelPick: () => { ui.pick = ui.pickTo = null; },
-  build: () => { const m = sim.buildLane(S, ui.pick!, ui.pickTo!); if (!m) { ui.sel = ui.pickTo!; ui.pick = ui.pickTo = null; } return m; },
-  ship: () => sim.commission(S),
-  mercs: () => sim.hireMercs(S),
-  develop: (d) => sim.develop(S, +d.id!),
-  grant: (d) => sim.grant(S, +d.id!),
-  imp: (d) => sim.toggleImposition(S, +d.id!, d.o as 'head' | 'levy'),
-  neg: (d) => sim.negotiate(S, +d.id!, d.o as Obl),
-  audit: (d) => sim.audit(S, +d.id!),
-  recall: (d) => sim.recall(S, +d.id!),
-  assault: () => sim.assault(S),
-  restore: (d) => sim.restore(S, +d.id!),
-  draw: () => sim.drawReserve(S),
-  adv: () => sim.takeAdvance(S),
-  loan: () => sim.requestLoan(S),
-  repay: () => sim.repay(S),
+  build: () => { const m = cmd({ type: 'lane', a: ui.pick!, b: ui.pickTo! }); if (!m) { ui.sel = ui.pickTo!; ui.pick = ui.pickTo = null; } return m; },
+  ship: () => cmd({ type: 'commission' }),
+  mercs: () => cmd({ type: 'mercs' }),
+  develop: (d) => cmd({ type: 'develop', id: +d.id! }),
+  grant: (d) => cmd({ type: 'grant', id: +d.id! }),
+  imp: (d) => cmd({ type: 'impose', id: +d.id!, o: d.o as 'head' | 'levy' }),
+  neg: (d) => cmd({ type: 'negotiate', id: +d.id!, o: d.o as Obl }),
+  audit: (d) => cmd({ type: 'audit', id: +d.id! }),
+  recall: (d) => cmd({ type: 'recall', id: +d.id! }),
+  assault: () => cmd({ type: 'assault' }),
+  restore: (d) => cmd({ type: 'restore', id: +d.id! }),
+  draw: () => cmd({ type: 'draw' }),
+  adv: () => cmd({ type: 'takeAdvance' }),
+  loan: () => cmd({ type: 'loan' }),
+  repay: () => cmd({ type: 'repay' }),
   ask: () => { ui.ask = true; },
   noreset: () => { ui.ask = false; },
-  reset: () => { S = newGame(); ui.bids = null; ui.ask = false; ui.hideOver = false; ui.paused = true; ui.tab = 'pet'; ui.sel = 0; lastSave = 0; },
+  reset: () => { S = freshGame(); ui.bids = null; ui.ask = false; ui.hideOver = false; ui.paused = true; ui.tab = 'pet'; ui.sel = 0; lastSave = 0; },
   view: () => { ui.hideOver = true; },
 };
 function act(el: HTMLElement) {
@@ -168,7 +176,7 @@ document.addEventListener('keydown', (e) => {
 document.addEventListener('input', (e) => {
   const el = e.target as HTMLInputElement, k = el.dataset?.in as 'tariff' | 'toll' | undefined;
   if (!k) return;
-  sim.setRate(S, k, +el.value);
+  if (+el.value !== S[k]) cmd({ type: 'rate', which: k, v: +el.value });
   $(k + 'V').textContent = S[k] + '%';
   renderTop();
 });

@@ -1,9 +1,12 @@
 // Invariants for the simulation. Run with `npm test`.
 import { describe, expect, it } from 'vitest';
 import {
-  advance, answer, authPress, changeCost, charterIndustry, CHARTER_YEARS, econ, LOCK_YEARS, newGame, rate, ratePress, RENEW_NOTICE, setIndustry, sumP, YEAR, type GameState,
+  advance, answer, authPress, changeCost, charterIndustry, CHARTER_YEARS, econ, LOCK_YEARS, migrate, newGame, rate, ratePress, RENEW_NOTICE, replay, run, SAVE_VERSION, setIndustry, sumP, YEAR, type GameState,
 } from '../src/sim';
 import { BOTS, playGame } from '../scripts/bots';
+
+/** State as JSON, without the parts a replay is allowed to differ in (part of a day, undrained UI events). */
+const core = (S: GameState) => JSON.stringify({ ...S, frac: 0, events: [] });
 
 function numbersAreFinite(v: unknown, path = 'S'): string[] {
   if (typeof v === 'number') return Number.isFinite(v) ? [] : [path];
@@ -25,6 +28,43 @@ describe('simulation', () => {
     const b: GameState = JSON.parse(JSON.stringify(a));
     advance(a, 3 * YEAR); advance(b, 3 * YEAR);
     expect(JSON.stringify(b)).toEqual(JSON.stringify(a));
+  });
+
+  it('replays a whole game exactly from its seed and command log', () => {
+    for (const [name, seed] of [['broker', 3], ['statist', 8], ['greedy', 2]] as const) {
+      const S = newGame(seed);
+      while (!S.over) { BOTS[name](S); advance(S, 30); S.events.length = 0; }
+      expect(S.cmds.length).toBeGreaterThan(20);
+      expect(core(replay(seed, S.cmds, S.day))).toEqual(core(S));
+    }
+  });
+
+  it('replays a game played in uneven steps, as the browser does', () => {
+    const S = newGame(11);
+    let k = 0;
+    while (S.day < 8 * YEAR) {
+      advance(S, 0.37 + (k++ % 7) * 0.61); // frames of different lengths
+      if (k % 53 === 0) BOTS.broker(S);
+      if (k % 97 === 0) run(S, { type: 'rate', which: 'toll', v: 8 + (k % 5) });
+      S.events.length = 0;
+    }
+    expect(core(replay(11, S.cmds, S.day))).toEqual(core(S));
+  });
+
+  it('migrates an old save so it can be played on', () => {
+    const S = newGame(5);
+    advance(S, YEAR + 40);
+    const old = JSON.parse(JSON.stringify(S));
+    delete old.seed; delete old.cmds; old.v = 3; // what a save from before the command log looked like
+    const M = migrate(old)!;
+    expect(M.v).toBe(SAVE_VERSION);
+    expect(M.seed).toBeNull();
+    expect(M.cmds).toEqual([]);
+    expect(run(M, { type: 'grant', id: 1 })).toBeUndefined();
+    advance(M, 2 * YEAR);
+    expect(numbersAreFinite(M)).toEqual([]);
+    expect(migrate({ v: 2 })).toBeNull();
+    expect(migrate('nonsense')).toBeNull();
   });
 
   it('starts with a sensible economy', () => {

@@ -1,0 +1,26 @@
+// Saves: a save is JSON.stringify(state). When the shape of GameState changes, `v` goes up by one and
+// a step is added to MIGRATIONS that turns a save of the previous version into the new one, so old
+// saves keep working instead of being thrown away.
+import type { GameState } from './types';
+
+export const SAVE_VERSION = 4;
+
+type Raw = Record<string, unknown> & { v: number };
+
+/** Steps from version n to n + 1, keyed by n. */
+const MIGRATIONS: Record<number, (s: Raw) => void> = {
+  // v4 added the command log. The old game's seed is unknown, so it can be played on but not replayed.
+  3: (s) => { s.seed = null; s.cmds = []; },
+};
+
+/** The oldest save version that can still be loaded. */
+export const OLDEST_SAVE = Math.min(SAVE_VERSION, ...Object.keys(MIGRATIONS).map(Number));
+
+/** Turn a parsed save of any supported version into current state, or null if it can't be read. */
+export function migrate(raw: unknown): GameState | null {
+  if (!raw || typeof raw !== 'object' || typeof (raw as Raw).v !== 'number') return null;
+  const s = raw as Raw;
+  if (s.v < OLDEST_SAVE || s.v > SAVE_VERSION) return null;
+  while (s.v < SAVE_VERSION) { MIGRATIONS[s.v](s); s.v += 1; }
+  return s as unknown as GameState;
+}

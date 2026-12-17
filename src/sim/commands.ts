@@ -1,0 +1,66 @@
+// Commands: every change a player makes to the game, as a plain object.
+// The UI and the bots never call actions directly; they call run(S, command). Each command is
+// recorded in S.cmds with the day it was given, so a game can be replayed exactly from its
+// seed and its command log (see replay). Later, AI empires and other players issue the same commands.
+import {
+  assault, audit, buildLane, charterIndustry, commission, develop, drawReserve, grant, hireMercs, moveFleet, negotiate, recall,
+  repay, requestLoan, restore, setIndustry, setRate, takeAdvance, toggleImposition, type Msg,
+} from './actions';
+import { newGame } from './data';
+import { answer } from './petitions';
+import { advance } from './tick';
+import type { CoId, GameState as G, IndKey, Mode, Obl } from './types';
+
+const HANDLERS = {
+  industry: (S: G, a: { k: IndKey; mode: Mode }) => setIndustry(S, a.k, a.mode),
+  charter: (S: G, a: { k: IndKey; co: CoId }) => charterIndustry(S, a.k, a.co),
+  answer: (S: G, a: { id: number; i: number }) => { answer(S, a.id, a.i); return undefined; },
+  rate: (S: G, a: { which: 'tariff' | 'toll'; v: number }) => { setRate(S, a.which, a.v); return undefined; },
+  lane: (S: G, a: { a: number; b: number }) => buildLane(S, a.a, a.b),
+  fleet: (S: G, a: { to: number }) => moveFleet(S, a.to),
+  commission: (S: G) => commission(S),
+  mercs: (S: G) => hireMercs(S),
+  develop: (S: G, a: { id: number }) => develop(S, a.id),
+  grant: (S: G, a: { id: number }) => grant(S, a.id),
+  impose: (S: G, a: { id: number; o: 'head' | 'levy' }) => toggleImposition(S, a.id, a.o),
+  negotiate: (S: G, a: { id: number; o: Obl }) => negotiate(S, a.id, a.o),
+  audit: (S: G, a: { id: number }) => audit(S, a.id),
+  recall: (S: G, a: { id: number }) => recall(S, a.id),
+  assault: (S: G) => assault(S),
+  restore: (S: G, a: { id: number }) => restore(S, a.id),
+  draw: (S: G) => drawReserve(S),
+  takeAdvance: (S: G) => takeAdvance(S),
+  loan: (S: G) => requestLoan(S),
+  repay: (S: G) => repay(S),
+} satisfies Record<string, (S: G, a: never) => Msg>;
+
+type H = typeof HANDLERS;
+export type CommandType = keyof H;
+type Args<K extends CommandType> = Parameters<H[K]> extends [G, infer A] ? A : unknown;
+/** A command, e.g. `{ type: 'grant', id: 2 }`. */
+export type Command = { [K in CommandType]: { type: K } & Args<K> }[CommandType];
+/** A command as recorded in the log: with the day it was given. */
+export type LoggedCommand = Command & { day: number };
+
+/** Apply a command and record it. Returns the action's message (an error or a confirmation), if any. */
+export function run(S: G, c: Command): Msg {
+  const last = S.cmds[S.cmds.length - 1];
+  // Dragging a slider sends many rate commands; on the same day only the last one matters.
+  if (c.type === 'rate' && last?.type === 'rate' && last.which === c.which && last.day === S.day) S.cmds.pop();
+  S.cmds.push({ ...c, day: S.day });
+  return (HANDLERS[c.type] as (S: G, a: Command) => Msg)(S, c);
+}
+
+/**
+ * Rebuild a game from its seed and command log, up to `until` (default: the last command's day).
+ * The result matches the original game exactly, except for `frac` (part of a day) and undrained `events`.
+ */
+export function replay(seed: number, cmds: LoggedCommand[], until?: number): G {
+  const S = newGame(seed);
+  for (const { day, ...c } of cmds) {
+    if (day > S.day) advance(S, day - S.day);
+    run(S, c as Command);
+  }
+  if (until != null && until > S.day) advance(S, until - S.day);
+  return S;
+}

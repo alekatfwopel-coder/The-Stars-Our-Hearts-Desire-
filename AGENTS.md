@@ -27,7 +27,9 @@ src/sim/    The simulation. Pure TypeScript, no DOM. All game rules live here.
   petitions.ts  Requests that wait on the player's desk.
   tick.ts       The clock: advance(S, days) -> daily, monthly and yearly steps.
   rng.ts        Seeded RNG. The only source of randomness in src/sim.
-src/ui/     Rendering and input. Reads state, calls actions. No game rules.
+  commands.ts   run(S, command): the one way to change the game. Logs every command; replay() rebuilds a game from it.
+  save.ts       Save versions and migrations from older saves.
+src/ui/     Rendering and input. Reads state, sends commands. No game rules.
   view.ts       Pure functions: (state, ui state) -> HTML/SVG strings.
   main.ts       Game loop, input, saving.
   guide.ts      First-game hints: which one to show, from the state. Seen hints live in localStorage.
@@ -40,13 +42,14 @@ docs/       DESIGN.md (pillars), FOUNDING_CONVERSATION.md (full origin and histo
 
 1. **Rules go in `src/sim`, never in `src/ui`.** If the UI needs a number, add a function to the sim that computes it.
 2. **Never use `Math.random`, `Date` or the DOM in `src/sim`.** Use `rand(S)` from `rng.ts`. The game must replay exactly from a seed. A test checks this.
-3. **Game state stays plain JSON.** No classes, Maps, Sets or functions in `GameState`. Saves are `JSON.stringify(S)`. If you change the shape of `GameState`, bump `v` in `types.ts` and the save key in `src/ui/main.ts`, or old saves will break.
+3. **Game state stays plain JSON.** No classes, Maps, Sets or functions in `GameState`. Saves are `JSON.stringify(S)`. If you change the shape of `GameState`, bump `v` in `types.ts` and `SAVE_VERSION` in `save.ts`, and add a step to `MIGRATIONS` there that upgrades a save of the previous version. Don't change the save key.
 4. **Every number the player sees must show its causes.** If something changes goodwill, opinion, revenue or pirate strength, it must appear in a breakdown (`pressures()`, `coPress()`, `econ().rev` / `econ().cost`) with a plain-language label. This is a core design pillar, not polish.
-5. **Rates are per year.** Continuous changes are applied daily as `rate * (1 / YEAR)`. One-off events go through `led()` for colonies, so the colony remembers them.
-6. **Run `npm run check` before every PR.** If the balance check fails, do not loosen its thresholds to make it pass. Fix the balance, or explain in the PR why the rule itself is wrong and let the owner decide.
-7. **Keep PRs small and single-purpose.** One feature or fix per branch. Describe what changed for the player, not only for the code.
-8. **Don't reformat files you aren't otherwise changing.** It creates merge conflicts for the other agent.
-9. **Write UI text in sentence case, plain words, no jargon.** Numbers get units ("cr", "a year", "days").
+5. **Change the game only through commands.** The UI and the bots call `run(S, { type, ... })`, never an action directly, so every game can be replayed from its seed and command log (a test checks this). A new player action needs a handler in `commands.ts`. Tests may call actions directly.
+6. **Rates are per year.** Continuous changes are applied daily as `rate * (1 / YEAR)`. One-off events go through `led()` for colonies, so the colony remembers them.
+7. **Run `npm run check` before every PR.** If the balance check fails, do not loosen its thresholds to make it pass. Fix the balance, or explain in the PR why the rule itself is wrong and let the owner decide.
+8. **Keep PRs small and single-purpose.** One feature or fix per branch. Describe what changed for the player, not only for the code.
+9. **Don't reformat files you aren't otherwise changing.** It creates merge conflicts for the other agent.
+10. **Write UI text in sentence case, plain words, no jargon.** Numbers get units ("cr", "a year", "days").
 
 ## Working alongside the other agent
 
