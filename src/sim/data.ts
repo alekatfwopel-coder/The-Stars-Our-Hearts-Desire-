@@ -1,5 +1,5 @@
 // Static content (names, texts) and the starting scenario.
-import type { GameState, IndKey, Mode, Obl, Sys, Trait } from './types';
+import type { CoId, GameState, IndKey, Mode, Obl, Sys, Trait } from './types';
 
 /** Days in a game year. One year is one budget cycle. */
 export const YEAR = 360;
@@ -16,21 +16,21 @@ export const OBL_DESC: Record<Obl, string> = {
   mono: 'In force while any industry is a state monopoly or a charter.',
 };
 export const IND: Record<IndKey, string> = { ships: 'Shipbuilding', lanes: 'Hyperlanes', arms: 'Arms' };
-export const MODE_LABEL: Record<Mode, string> = { state: 'State monopoly', charter: 'Meridian charter', open: 'Open market' };
+export const MODE_LABEL: Record<Mode, string> = { state: 'State monopoly', charter: 'Charter', open: 'Open market' };
 export const IND_INFO: Record<IndKey, Record<Mode, string>> = {
   ships: {
     state: 'You build every hull and take a fee on all trade carried. Hulls are dear, so trade runs at 75%; the yards cost 5% of trade to run, and the economy innovates slowly. Colonies that never accepted monopolies smuggle around it.',
-    charter: 'Meridian builds the hulls and pays you a quarter of its earnings. Trade runs at 95%. To colonies, a charter is still a monopoly, but they resent it half as much.',
+    charter: 'A company builds the hulls and pays you a share of what it earns from them. To colonies, a charter is still a monopoly, but they resent it half as much.',
     open: 'Anyone may build. Trade runs at 115%, the economy grows fastest, and you earn nothing directly. Rebels find ships far more easily.',
   },
   lanes: {
     state: 'Only you build lanes, and you set the toll. Each lane you run costs more to administer than the last.',
-    charter: 'Only Meridian builds lanes, toward whatever pays. It sets its own tolls and pays you a quarter.',
-    open: 'Anyone may build: you, Meridian and independent haulers. Private lanes charge their own tolls.',
+    charter: 'Only the charter holder builds lanes, toward whatever pays it. It sets its own tolls and pays you a share of them.',
+    open: 'Anyone may build: you, both companies and independent haulers. Private lanes charge their own tolls.',
   },
   arms: {
     state: 'Warships cost 70 at full quality. Arms sales are yours, minus the cost of running the arsenals. Pirates and rebels struggle to arm.',
-    charter: 'Meridian sells you warships at 50, built to its margin (80% quality), and lobbies for more. You get a quarter of its arms income.',
+    charter: 'The charter holder sells you warships and pays you a share of its arms income. Colonies arm small militias.',
     open: 'Warships cost 42 and mercenaries are for hire. Colonies arm their own militias, and so do pirates and rebels.',
   },
 };
@@ -48,7 +48,58 @@ export const AID_REASON: Record<number, string> = {
   3: 'a failed hydroponic harvest',
   4: 'a reactor fault under the main dome',
 };
-export const ARMS: Record<Mode, { c: number; q: number }> = { state: { c: 70, q: 1 }, charter: { c: 50, q: 0.8 }, open: { c: 42, q: 0.9 } };
+/** Warship cost and quality under state arsenals or an open market. Under a charter it depends on the holder (CO). */
+export const ARMS: Record<'state' | 'open', { c: number; q: number }> = { state: { c: 70, q: 1 }, open: { c: 42, q: 0.9 } };
+
+/** How long a charter runs before it comes up for renewal. */
+export const CHARTER_YEARS = 10;
+/** A renewal petition arrives this many days before a charter runs out. */
+export const RENEW_NOTICE = 180;
+
+/** The companies' fixed character. Their changing state is GameState.co. */
+export interface CoInfo {
+  name: string;
+  short: string;
+  desc: string;
+  home: number;                 // the colony whose politics it is tied to
+  fee: number;                  // what it pays up front for a charter it bids for
+  share: number;                // share of its charter earnings it offers you
+  base: [number, number];       // its own trading income: fixed + share of all trade
+  shipsCut: number;             // share of all trade it earns holding the shipbuilding charter
+  freight: number;              // trade efficiency while it holds the shipbuilding charter
+  innov: number;                // how fast the economy innovates while it holds the shipbuilding charter
+  arms: { c: number; q: number }; // warship cost and quality while it holds the arms charter
+  leak: number;                 // how readily its arms reach pirates and rebels (1 = not at all)
+  laneEvery: number;            // days between lanes it builds
+  settle: number;               // how fast its opinion returns to neutral (lower = longer memory)
+  care: number;                 // how much it minds high tariffs, state monopolies and charters given to its rival
+  run: Record<IndKey, string>;  // how it runs each industry, for the bids
+}
+export const CO: Record<CoId, CoInfo> = {
+  mer: {
+    name: 'Meridian Combine', short: 'Meridian', home: 2,
+    desc: 'The cluster\'s great human combine, based in Kessa Ring. It pays well up front, grows fast, and wants political power to match its money.',
+    fee: 40, share: 0.25, base: [8, 0.03], shipsCut: 0.1, freight: 0.95, innov: 1, arms: { c: 50, q: 0.8 }, leak: 1.1,
+    laneEvery: 90, settle: 0.1, care: 1,
+    run: {
+      ships: 'Trade runs at 95%. It takes a tenth of all trade in yard fees.',
+      lanes: 'Builds a lane every three months toward whatever pays, at its own tolls, and raises them when it can.',
+      arms: 'Sells you warships at 50 cr, built to its margin (80% quality), and lobbies for more. Some of its arms reach the pirates.',
+    },
+  },
+  ost: {
+    name: 'House Ostrevan', short: 'Ostrevan', home: 3,
+    desc: 'An Antari house older than the Hegemony, seated at Velan Reach. It pays less up front and more each year. Slow, careful, and it remembers everything.',
+    fee: 25, share: 0.35, base: [5, 0.015], shipsCut: 0.08, freight: 0.9, innov: 0.85, arms: { c: 62, q: 0.95 }, leak: 1,
+    laneEvery: 180, settle: 0.05, care: 0.5,
+    run: {
+      ships: 'Trade runs at 90%: the house builds sturdy hulls the old way, and the economy innovates a little more slowly.',
+      lanes: 'Builds a lane twice a year, favouring routes near Velan Reach, at low tolls it never raises.',
+      arms: 'Sells you warships at 62 cr at 95% quality, and keeps its arms out of pirate hands.',
+    },
+  },
+};
+export const COS = Object.keys(CO) as CoId[];
 /** Fleet speed in map units per year. */
 export const FLEET_SPEED = { lane: 1600, off: 700 };
 
@@ -77,9 +128,9 @@ const C = (duty: boolean, head: boolean, levy: boolean, mono: boolean) => ({ dut
 
 export function newGame(seed = Date.now() % 2147483647): GameState {
   return {
-    v: 2, rng: seed | 0, day: 0, frac: 0, years: 30,
+    v: 3, rng: seed | 0, day: 0, frac: 0, years: 30,
     budget: 160, spent: 0, reserve: 0, debt: 0, adv: 0, auth: 3, tariff: 10, toll: 10,
-    ind: { ships: 'state', lanes: 'state', arms: 'state' }, cooldown: {}, foughtUntil: 0, flags: {},
+    ind: { ships: 'state', lanes: 'state', arms: 'state' }, charters: {}, cooldown: {}, foughtUntil: 0, flags: {},
     sys: [
       makeSystem({ id: 0, name: 'Hearth', k: 'cap', x: 500, y: 330, pop: 40, prod: 1, desc: 'Your capital. Its core taxes are always yours, and the navy is based here.' }),
       colony(1, 'Tarrow', 300, 215, 18, 0.9, 65, C(true, false, true, true), 'Ilse Varn', 'loyalist', false, 'Grain world settled by the first wave, proud of its loyalty.'),
@@ -96,9 +147,12 @@ export function newGame(seed = Date.now() % 2147483647): GameState {
     fleet: { at: 0, path: [], x: 500, y: 330, ships: [1, 1, 1] },
     mercs: { str: 0, until: 0 },
     pir: { str: 3 },
-    mer: { cash: 120, op: 50, toll: 12, panicUntil: 0, prem: 0 },
+    co: {
+      mer: { cash: 120, op: 50, toll: 12, panicUntil: 0, prem: 0 },
+      ost: { cash: 80, op: 50, toll: 8, panicUntil: 0, prem: 0 },
+    },
     pets: [
-      { id: 1, type: 'charter', p: { k: 'ships' }, due: PETITION_DAYS },
+      { id: 1, type: 'charter', p: { k: 'ships', co: 'mer' }, due: PETITION_DAYS },
       { id: 2, type: 'tongue', p: {}, due: PETITION_DAYS },
     ],
     pid: 3, log: [], events: [], acc: { rev: 0, cost: 0 }, lastRev: 160, over: null,

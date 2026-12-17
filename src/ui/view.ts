@@ -1,15 +1,16 @@
 // Rendering: pure functions from (game state, UI state) to HTML/SVG strings.
 // No game rules live here; anything the player can learn comes from src/sim.
 import {
-  ARMS, IND, IND_INFO, MODE_LABEL, OBL, OBL_DESC, TRAIT, YEAR, armsFactor, assaultOdds, avail, cols, dayOfYear, eff, fleetAt, fleetEta,
-  fleetStr, grantVal, hostile, hullStr, imposed, laneCheck, lev, levyStr, mercStr, merPower, merPress, militia, negChance, pressures,
-  rate, restoreOdds, sumP, sys, yearOf, PETITIONS,
-  type Econ, type EventType, type GameState, type IndKey, type Obl, type Pressure, type Sys,
+  CHARTER_YEARS, CO, COS, IND, IND_INFO, MODE_LABEL, OBL, OBL_DESC, TRAIT, YEAR, armsFactor, armsTerms, assaultOdds, avail, bid, charterPay,
+  chartersOf, coPower, coPress, cols, dayOfYear, eff, fleetAt, fleetEta, fleetStr, grantVal, holder, hostile, hullStr, imposed, laneCheck, lev,
+  levyStr, mercStr, militia, negChance, pressures, rate, restoreOdds, sumP, sys, yearOf, PETITIONS,
+  type CoId, type Econ, type EventType, type GameState, type IndKey, type Obl, type Pressure, type Sys,
 } from '../sim';
 
 export type Tab = 'pet' | 'pol' | 'sys' | 'log';
 export interface UI {
   tab: Tab; sel: number; pick: number | null; pickTo: number | null;
+  bids: IndKey | null; // the industry whose charter bids are open in the policy panel
   hideOver: boolean; ask: boolean; paused: boolean; speed: number;
   auto: Record<EventType, boolean>;
 }
@@ -73,7 +74,7 @@ export function map(S: GameState, ui: UI, E: Econ) {
         : `<circle r="${R2}" fill="none" stroke="#ffffff22" stroke-width="3"/><circle class="${cl}" r="${R2}" fill="none" stroke-width="3.5" stroke-dasharray="${((C * s.gw) / 100).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90)" stroke-linecap="round"/>`;
       g += `<circle r="${r}" fill="url(#g${s.id})"/><path d="M${-r * 0.7},${-r * 0.2} q${r * 0.7},${r * 0.35} ${r * 1.4},0" fill="none" stroke="#ffffff" stroke-opacity=".18" stroke-width="2"/>`;
     } else if (s.k === 'site') {
-      const f = s.dev === 'state' ? '#f1e6cc' : s.dev === 'mer' ? '#3cc3cb' : 'url(#gsite)';
+      const f = s.dev === 'state' ? 'var(--st)' : s.dev ? `var(--${s.dev})` : 'url(#gsite)';
       g = `<rect x="${-r}" y="${-r}" width="${r * 2}" height="${r * 2}" rx="2" transform="rotate(45)" fill="${f}" stroke="#0d1418" stroke-width="2"/>${s.dev ? '<circle r="3" fill="#0d1418"/>' : ''}`;
     } else {
       const pts: string[] = [];
@@ -84,7 +85,7 @@ export function map(S: GameState, ui: UI, E: Econ) {
     if (ui.sel === s.id && ui.tab === 'sys') g += `<circle r="${r + 17}" fill="none" stroke="#f1e6cc" stroke-width="1.5" stroke-dasharray="6 5"/>`;
     if (ui.pick === s.id) g += `<circle r="${r + 17}" fill="none" stroke="#3cc3cb" stroke-width="2.5"/>`;
     const sub = s.k === 'cap' ? 'Capital' : s.k === 'col' ? (s.sec ? 'Independent' : `Goodwill ${r0(s.gw)}`)
-      : s.k === 'site' ? s.res + (s.dev === 'mer' ? ' · Meridian' : s.dev === 'state' ? ' · state' : '') : `Pirates ${r1(S.pir.str)}`;
+      : s.k === 'site' ? s.res + (s.dev === 'state' ? ' · state' : s.dev ? ' · ' + CO[s.dev].short : '') : `Pirates ${r1(S.pir.str)}`;
     W.push(`<g class="sys" data-a="sel" data-id="${s.id}" transform="translate(${s.x},${s.y})" tabindex="0" role="button" aria-label="${esc(s.name)}">${g}<circle class="hit" r="38"/><text class="lbl" y="${r + 28}" text-anchor="middle">${esc(s.name)}</text><text class="sub" y="${r + 49}" text-anchor="middle">${esc(sub)}</text></g>`);
   }
   let fx = F.x, fy = F.y;
@@ -100,13 +101,13 @@ export function hint(S: GameState, ui: UI) {
     const b = sys(S, ui.pickTo), c = laneCheck(S, ui.pick, ui.pickTo);
     return `<span><b>${esc(a.name)} – ${esc(b.name)}</b>: ${c.ok ? `${c.cost} cr` : esc(c.why)}</span>${c.ok ? `<button data-a="build">Build for ${c.cost} cr</button>` : ''}<button data-a="cancelPick">Cancel</button>`;
   }
-  return `<span>Lanes: <b class="k-state">state</b> · <b class="k-mer">Meridian</b> · <b class="k-ind">independent</b>. Thicker means more traffic. Ring = goodwill. <b class="k-pir">Red zone</b> = pirate reach. Space pauses.</span>`;
+  return `<span>Lanes: <b class="k-state">state</b> · <b class="k-mer">Meridian</b> · <b class="k-ost">Ostrevan</b> · <b class="k-ind">independent</b>. Thicker means more traffic. Ring = goodwill. <b class="k-pir">Red zone</b> = pirate reach. Space pauses.</span>`;
 }
 
 export function glance(S: GameState) {
   return cols(S).map((c) => `<button class="gl" data-a="sel" data-id="${c.id}"><span class="dim">${esc(c.name)} goodwill</span><b class="n">${c.sec ? 'Gone' : r0(c.gw)}</b><small class="${c.sec ? 'neg' : c.trend >= 0 ? 'pos' : 'neg'}">${c.sec ? 'Independent' : sg(c.trend) + ' a year'}</small></button>`).join('')
     + `<button class="gl" data-a="sel" data-id="9"><span class="dim">Pirate strength</span><b class="n">${r1(S.pir.str)}</b><small class="dim">${S.pir.str < 2 ? 'Too weak to raid' : 'Raiding'}</small></button>`
-    + `<button class="gl" data-a="tab" data-t="pol"><span class="dim">Meridian opinion</span><b class="n">${r0(S.mer.op)}</b><small class="dim">Weight ${r0(merPower(S))}</small></button>`;
+    + COS.map((co) => `<button class="gl" data-a="tab" data-t="pol"><span class="dim">${CO[co].short} opinion</span><b class="n">${r0(S.co[co].op)}</b><small class="dim">Weight ${r0(coPower(S, co))}</small></button>`).join('');
 }
 
 /* ---------- panel ---------- */
@@ -116,13 +117,13 @@ export function tabs(S: GameState, ui: UI) {
 }
 
 export function panel(S: GameState, ui: UI, E: Econ) {
-  return ui.tab === 'pet' ? desk(S) : ui.tab === 'pol' ? policy(S, E) : ui.tab === 'sys' ? system(S, ui, E) : logTab(S, ui);
+  return ui.tab === 'pet' ? desk(S) : ui.tab === 'pol' ? policy(S, ui, E) : ui.tab === 'sys' ? system(S, ui, E) : logTab(S, ui);
 }
 
 function desk(S: GameState) {
   let h = '';
   if (S.day < 45) h += `<div class="card brief"><h3>You are the government, not the economy</h3>
-    <p>Colonies, the Meridian Combine and private haulers run the Hearth cluster's economy for their own reasons. You set the rules: tariffs, tolls, and whether shipbuilding, hyperlanes and arms are state monopolies, Meridian charters or open markets.</p>
+    <p>Colonies, two companies and private haulers run the Hearth cluster's economy for their own reasons. You set the rules: tariffs, tolls, and whether shipbuilding, hyperlanes and arms are state monopolies, open markets, or charters held by the Meridian Combine or House Ostrevan.</p>
     <p>Each colony has a <b>compact</b> listing what it accepts that it owes you. Ask for more and its goodwill falls. Let goodwill sink and rebels arm; two colonies breaking away ends your government.</p>
     <p>Time runs on its own; press <b>Space</b> or the pause button any time. Your budget renews every year. Unspent money goes to the reserve, which saves less efficiently the larger it grows. Petitions wait on this desk until their deadline. You have ${S.years} years.</p></div>`;
   h += S.pets.length ? S.pets.map((P) => {
@@ -136,7 +137,7 @@ function desk(S: GameState) {
   return h;
 }
 
-const RL: Record<string, string> = { core: 'Core taxes at Hearth', duty: 'Trade duties', head: 'Head tax', mono: 'Shipyard monopoly fees', arms: 'State arms sales', tolls: 'State lane tolls', fees: 'Charter fees from Meridian', outposts: 'State outposts' };
+const RL: Record<string, string> = { core: 'Core taxes at Hearth', duty: 'Trade duties', head: 'Head tax', mono: 'Shipyard monopoly fees', arms: 'State arms sales', tolls: 'State lane tolls', fees_mer: 'Charter fees from Meridian', fees_ost: 'Charter fees from House Ostrevan', outposts: 'State outposts' };
 const CL: Record<string, string> = { fleet: 'Fleet upkeep', lanes: 'Lane administration', yards: 'Running state shipyards', arsenal: 'Running state arsenals', interest: 'Interest to Meridian', advance: 'Repaying advances (at year end)' };
 export function books(E: Econ) {
   const rv = Object.entries(E.rev).filter((x) => x[1] >= 0.5), cs = Object.entries(E.cost).filter((x) => x[1] >= 0.5);
@@ -148,18 +149,60 @@ export function books(E: Econ) {
     <div class="row" style="margin-top:6px"><span><b>Net per year</b></span><span><b>${r0(E.net)} cr</b></span></div>`;
 }
 
-function policy(S: GameState, E: Econ) {
+/** The two companies' bids for an industry's charter. */
+function bids(S: GameState, k: IndKey) {
+  const ch = S.charters[k], nm = IND[k].toLowerCase();
+  return `<div class="bids"><p class="small" style="margin-top:0">Who should hold the ${nm} charter for the next ${CHARTER_YEARS} years? ${ch ? `Taking it from ${CO[ch.co].short} before it runs out costs 2 authority and angers it.` : 'Chartering costs 1 authority.'}</p>
+    ${COS.map((co) => {
+      const b = bid(S, k, co);
+      return `<div class="bid"><div class="who ${co}"><span>${CO[co].name}</span>${b.ok ? `<span>${b.fee} cr now · ${pct(b.share)}% a year</span>` : ''}</div><p class="small">${esc(CO[co].run[k])}</p>
+        <button data-a="award" data-k="${k}" data-co="${co}"${dis(!b.ok)}>${b.ok ? `Charter it to ${CO[co].short}` : esc(b.why)}</button></div>`;
+    }).join('')}
+    <div class="btns"><button data-a="nobids">Cancel</button></div></div>`;
+}
+
+/** The last year a charter running out on `day` is in force. */
+const thru = (day: number) => Math.floor((day - 1) / YEAR) + 1;
+const MOOD: Record<CoId, { hostile: string; cold: string; warm: string }> = {
+  mer: {
+    hostile: 'Hostile. It runs contraband yards that cut your monopoly income by 15%, sells arms to the Maw, hikes tolls where it can and funds the opposition in Kessa Ring.',
+    cold: 'Cold. It funds the opposition in Kessa Ring and hikes tolls where it can.',
+    warm: 'Friendly. It wants more charters and will lend freely.',
+  },
+  ost: {
+    hostile: 'Hostile. It funds the autonomists in Velan Reach and will not bid for your charters.',
+    cold: 'Cold. It funds the autonomists in Velan Reach and will not bid for your charters.',
+    warm: 'Friendly. It wants more charters and honour for its house.',
+  },
+};
+const WEIGHT: Record<CoId, string> = {
+  mer: 'Weight comes from charters, cash, lanes and works. At 70 Meridian starts making demands; at 110 it wants a seat on your council.',
+  ost: 'Weight comes from charters, cash, lanes and works. At 60 the house asks your court to honour its ancient precedence.',
+};
+function company(S: GameState, co: CoId) {
+  const C = S.co[co], I = CO[co], held = chartersOf(S, co);
+  const mood = hostile(S, co) ? MOOD[co].hostile : C.op < 25 ? MOOD[co].cold : C.op > 70 ? MOOD[co].warm : 'Businesslike.';
+  return `<div class="card"><div class="who ${co}"><span>${I.name}</span></div><p class="small" style="margin-top:0">${esc(I.desc)}</p>
+    <div class="big"><b>${r0(C.op)}</b><span class="dim">opinion of you</span></div><div class="bar" style="margin:8px 0"><i style="width:${C.op}%;background:var(--${co})"></i></div>
+    <p class="small">${mood}</p>${rows(coPress(S, co))}
+    <div class="row"><span>Cash</span><span>${r0(C.cash)} cr</span></div>
+    <div class="row"><span>Charters held</span><span>${held.length ? held.map((k) => `${IND[k]} (through year ${thru(S.charters[k]!.until)})`).join(', ') : 'None'}</span></div>
+    <div class="row"><span>Lanes owned · toll</span><span>${S.lanes.filter((l) => l.o === co).length} · ${C.toll}%</span></div>
+    <div class="row"><span>Works at outposts</span><span>${S.sys.filter((s) => s.dev === co).length}</span></div>
+    ${co === 'mer' ? `<div class="row"><span>Leverage over you</span><span>${S.debt ? lev(S).toFixed(1) + '×' : 'None'}</span></div>` : ''}
+    <div class="row"><span>Political weight</span><span>${r0(coPower(S, co))}${co === 'mer' && S.flags.council ? ' · sits on your council' : ''}${co === 'ost' && S.flags.precedence ? ' · precedence honoured' : ''}</span></div>
+    <p class="small">${WEIGHT[co]}</p></div>`;
+}
+
+function policy(S: GameState, ui: UI, E: Econ) {
   const ind = (Object.keys(IND) as IndKey[]).map((k) => {
-    const cd = (S.cooldown[k] ?? 0) - S.day;
+    const cd = (S.cooldown[k] ?? 0) - S.day, ch = S.charters[k];
+    const held = ch ? `<p class="small"><b class="k-${ch.co}">${CO[ch.co].name}</b> holds it through year ${thru(ch.until)} (${days(ch.until - S.day)} left) and pays you ${pct(ch.share)}% of what it earns from it: ${r0(charterPay(S, E, k))} cr a year. ${esc(CO[ch.co].run[k])}</p>` : '';
     return `<div class="ind"><div class="h"><b>${IND[k]}</b><span class="small" style="margin:0">${cd > 0 ? `Can change again in ${days(cd)}` : ''}</span></div>
       <div class="seg" role="group" aria-label="${IND[k]}">${(['state', 'charter', 'open'] as const).map((m) => `<button data-a="ind" data-k="${k}" data-m="${m}" aria-pressed="${S.ind[k] === m}">${MODE_LABEL[m]}</button>`).join('')}</div>
-      <p class="small">${IND_INFO[k][S.ind[k]]}</p></div>`;
+      <p class="small">${IND_INFO[k][S.ind[k]]}</p>${held}${ui.bids === k ? bids(S, k) : ''}</div>`;
   }).join('');
-  const m = S.mer;
-  const mood = hostile(S) ? 'Hostile. It runs contraband yards that cut your monopoly income by 15%, sells arms to the Maw, hikes tolls where it can and funds the opposition in Kessa Ring.'
-    : m.op < 25 ? 'Cold. It funds the opposition in Kessa Ring and hikes tolls where it can.' : m.op > 70 ? 'Friendly. It wants more charters and will lend freely.' : 'Businesslike.';
-  const ch = (Object.keys(S.ind) as IndKey[]).filter((k) => S.ind[k] === 'charter').map((k) => IND[k]);
-  return `<div class="card"><h3>Who runs what</h3><p class="small" style="margin-top:0">Changing an industry costs 1 authority. Nationalising a charter costs ${S.flags.council ? 5 : 3}.</p>${ind}</div>
+  return `<div class="card"><h3>Who runs what</h3><p class="small" style="margin-top:0">Changing an industry costs 1 authority. Nationalising a charter costs ${S.flags.council ? 5 : 3}. Charters run ${CHARTER_YEARS} years; when one runs out you can renew it, give it to the other company or end it, without spending authority.</p>${ind}</div>
   <div class="card"><h3>Rates</h3>
     <div class="rl"><label for="tariff">Tariff on trade</label><b id="tariffV">${S.tariff}%</b></div><input type="range" id="tariff" data-in="tariff" min="0" max="30" step="1" value="${S.tariff}">
     <div class="rl"><label for="toll">Toll on state lanes</label><b id="tollV">${S.toll}%</b></div><input type="range" id="toll" data-in="toll" min="0" max="30" step="1" value="${S.toll}">
@@ -171,16 +214,7 @@ function policy(S: GameState, E: Econ) {
     <div class="row"><span>Advanced this year</span><span>${S.adv} cr · repay ${r0(S.adv * 1.3)}</span></div>
     <div class="btns"><button data-a="draw"${dis(S.reserve < 1)}>Draw 50 from reserve</button><button data-a="adv"${dis(S.adv >= 120)}>Advance 60 from next year</button><button data-a="loan">Borrow 100 from Meridian</button><button data-a="repay"${dis(S.debt < 1 || avail(S) < 1)}>Repay 50</button></div>
     <p class="small">An advance costs 78 out of next year's budget. A Meridian loan costs interest every year and gives Meridian leverage over you.</p></div>
-  <div class="card"><div class="who mer"><span>Meridian Combine</span></div><h3>The cluster's great company</h3>
-    <div class="big"><b>${r0(m.op)}</b><span class="dim">opinion of you</span></div><div class="bar" style="margin:8px 0"><i style="width:${m.op}%;background:var(--mer)"></i></div>
-    <p class="small">${mood}</p>${rows(merPress(S))}
-    <div class="row"><span>Cash</span><span>${r0(m.cash)} cr</span></div>
-    <div class="row"><span>Charters held</span><span>${ch.length ? ch.join(', ') : 'None'}</span></div>
-    <div class="row"><span>Lanes owned · toll</span><span>${S.lanes.filter((l) => l.o === 'mer').length} · ${m.toll}%</span></div>
-    <div class="row"><span>Works at outposts</span><span>${S.sys.filter((s) => s.dev === 'mer').length}</span></div>
-    <div class="row"><span>Leverage over you</span><span>${S.debt ? lev(S).toFixed(1) + '×' : 'None'}</span></div>
-    <div class="row"><span>Political weight</span><span>${r0(merPower(S))}${S.flags.council ? ' · sits on your council' : ''}</span></div>
-    <p class="small">Weight comes from charters, cash, lanes and works. At 70 Meridian starts making demands; at 110 it wants a seat on your council.</p></div>`;
+  ${COS.map((co) => company(S, co)).join('')}`;
 }
 
 function system(S: GameState, ui: UI, E: Econ) {
@@ -188,10 +222,10 @@ function system(S: GameState, ui: UI, E: Econ) {
   const fleetBtn = here ? '<button disabled>The fleet is here</button>'
     : heading ? `<button disabled>Fleet arriving in ${days(fleetEta(S, s.id))}</button>`
     : `<button data-a="fleet" data-id="${s.id}">Send the fleet (${days(fleetEta(S, s.id))})</button>`;
-  const laneBtn = s.k !== 'haven' ? `<button data-a="pick" data-id="${s.id}"${dis(S.ind.lanes === 'charter')}>Build a lane from here</button>` : '';
+  const laneBtn = s.k !== 'haven' ? `<button data-a="pick" data-id="${s.id}"${dis(!!holder(S, 'lanes'))}>Build a lane from here</button>` : '';
   const cool = S.day < S.foughtUntil;
   if (s.k === 'cap') {
-    const a = ARMS[S.ind.arms];
+    const a = armsTerms(S);
     return `<div class="card"><div class="who"><span>Capital</span></div><h2>${esc(s.name)}</h2><p>${esc(s.desc)}</p>
       <div class="row"><span>Population</span><span>${r1(s.pop)}m</span></div><div class="row"><span>Output</span><span>${r0(E.out[0])}</span></div>
       <div class="row"><span>Trade through Hearth</span><span>${r0(E.tv[0])}</span></div><div class="btns">${laneBtn}${fleetBtn}</div></div>
@@ -204,13 +238,13 @@ function system(S: GameState, ui: UI, E: Econ) {
       <p class="small">Each warship costs 5 cr a year. Under the current arms policy a new hull has ${pct(a.q)}% quality.</p></div>`;
   }
   if (s.k === 'haven') {
-    const p = S.pir.str, g = 0.3 * armsFactor(S) + E.total * 0.0006 + (hostile(S) ? 0.3 : 0);
+    const p = S.pir.str, g = 0.3 * armsFactor(S) + E.total * 0.0006 + (hostile(S, 'mer') ? 0.3 : 0), ah = holder(S, 'arms');
     return `<div class="card"><div class="who k-pir"><span>Pirate haven</span></div><h2>${esc(s.name)}</h2><p>${esc(s.desc)}</p>
       <div class="big"><b>${r1(p)}</b><span class="dim">pirate strength</span></div>
       <div class="row"><span>Growth</span><span>${sg(g)} a year</span></div>
       <div class="row"><span>Feeding on trade</span><span>${sg(E.total * 0.0006)}</span></div>
-      ${hostile(S) ? '<div class="row"><span>Arms sold by a hostile Meridian</span><span>+0.3</span></div>' : ''}
-      <div class="row"><span>Arms reaching them</span><span>${armsFactor(S) === 1 ? 'Little (state arms)' : armsFactor(S) < 1.5 ? 'Some (charter)' : 'Plenty (open market)'}</span></div>
+      ${hostile(S, 'mer') ? '<div class="row"><span>Arms sold by a hostile Meridian</span><span>+0.3</span></div>' : ''}
+      <div class="row"><span>Arms reaching them</span><span>${S.ind.arms === 'state' ? 'Little (state arms)' : S.ind.arms === 'open' ? 'Plenty (open market)' : `${armsFactor(S) > 1 ? 'Some' : 'Little'} (${CO[ah!].short} charter)`}</span></div>
       <div class="row"><span>Raids</span><span>${p < 2 ? 'Too weak to raid' : `About one every two years, at strength ${r1(p * 0.5)}`}</span></div>
       <p class="small">They raid rich targets close to the Maw. A fleet parked here blockades them: no raids, and growth slows to 40%.</p>
       <div class="btns">${fleetBtn}${here ? `<button data-a="assault"${dis(cool || p < 2)}>${p < 2 ? 'Nothing to storm' : cool ? 'Regrouping' : `Assault the Maw (${pct(assaultOdds(S))}% odds)`}</button>` : ''}</div></div>`;
@@ -218,7 +252,7 @@ function system(S: GameState, ui: UI, E: Econ) {
   if (s.k === 'site') {
     const conn = S.lanes.some((l) => l.a === s.id || l.b === s.id);
     return `<div class="card"><div class="who"><span>Unclaimed system · ${esc(s.res)}</span></div><h2>${esc(s.name)}</h2>
-      <p>${s.dev === 'mer' ? 'Meridian runs works here. Its output trades through your cluster and pays duties.' : s.dev === 'state' ? 'A state outpost. It pays you 12 cr a year directly, and its output trades.' : conn ? 'Connected by a lane, so it can be developed. Meridian will do it if it has the cash; you can do it first.' : 'Nobody will develop it until a lane reaches it.'}</p>
+      <p>${s.dev && s.dev !== 'state' ? `${CO[s.dev].name} runs works here. Its output trades through your cluster and pays duties.` : s.dev === 'state' ? 'A state outpost. It pays you 12 cr a year directly, and its output trades.' : conn ? 'Connected by a lane, so it can be developed. A company will do it if it has the cash; you can do it first.' : 'Nobody will develop it until a lane reaches it.'}</p>
       ${s.dev ? `<div class="row"><span>Output</span><span>${r0(E.out[s.id])}</span></div><div class="row"><span>Trade</span><span>${r0(E.tv[s.id])}</span></div>` : ''}
       <div class="btns">${!s.dev ? `<button data-a="develop" data-id="${s.id}"${dis(!conn || avail(S) < 110)}>Found a state outpost (110 cr)</button>` : ''}${laneBtn}${fleetBtn}</div></div>`;
   }

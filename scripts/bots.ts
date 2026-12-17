@@ -2,15 +2,15 @@
 // month of game time. They are deliberately simple: the point is to catch a
 // single strategy becoming dominant, not to play well.
 import {
-  answer, assault, avail, buildLane, commission, grant, moveFleet, newGame, advance, score, setIndustry, setRate,
-  YEAR, type GameState,
+  answer, assault, avail, bid, buildLane, charterIndustry, chartersOf, commission, grant, moveFleet, newGame, advance, rival, score, setIndustry,
+  setRate, YEAR, type CoId, type GameState, type IndKey, type Petition,
 } from '../src/sim';
 
 export type Bot = (S: GameState) => void;
 
 const lowest = (S: GameState) => S.sys.filter((s) => s.k === 'col' && !s.sec).sort((a, b) => a.gw - b.gw)[0];
-const answerAll = (S: GameState, pick: (type: string) => number) => {
-  for (const P of [...S.pets]) answer(S, P.id, pick(P.type));
+const answerAll = (S: GameState, pick: (type: string, P: Petition) => number) => {
+  for (const P of [...S.pets]) answer(S, P.id, pick(P.type, P));
 };
 
 export const BOTS: Record<string, Bot> = {
@@ -27,7 +27,7 @@ export const BOTS: Record<string, Bot> = {
 
   /** Keeps every monopoly, builds its own lanes, refuses Meridian, hunts pirates. */
   statist: (S) => {
-    answerAll(S, (t) => (['charter', 'loan', 'freeport', 'council', 'tariffcut'].includes(t) ? 1 : 0));
+    answerAll(S, (t) => (['charter', 'loan', 'freeport', 'council', 'tariffcut', 'precedence'].includes(t) ? 1 : 0));
     for (const [a, b] of [[0, 3], [0, 4], [3, 6], [0, 5], [4, 8]]) {
       if (!S.lanes.some((l) => (l.a === a && l.b === b) || (l.a === b && l.b === a))) { buildLane(S, a, b); break; }
     }
@@ -41,11 +41,32 @@ export const BOTS: Record<string, Bot> = {
     }
   },
 
-  /** Opens every market early and answers yes. */
+  /** Opens every market early, keeps them open (declines charter offers), and otherwise answers yes. */
   liberal: (S) => {
     if (S.day < YEAR) { setIndustry(S, 'ships', 'open'); setIndustry(S, 'arms', 'open'); setIndustry(S, 'lanes', 'open'); }
-    answerAll(S, (t) => (t === 'loan' && S.debt > 100) || (t === 'lobby' && S.fleet.ships.length >= 6) ? 1 : 0);
+    answerAll(S, (t) => (t === 'charter' ? 1 : t === 'renew' ? 2 : (t === 'loan' && S.debt > 100) || (t === 'lobby' && S.fleet.ships.length >= 6) ? 1 : 0));
     if (avail(S) >= 42 && S.fleet.ships.length < 6) commission(S);
+  },
+
+  /**
+   * Plays the two companies against each other: splits the charters between them, gives a charter that comes up
+   * for renewal to the rival when the holder has more than its share, and refuses Meridian's political demands.
+   */
+  broker: (S) => {
+    const n = (co: CoId) => chartersOf(S, co).length;
+    answerAll(S, (t, P) => {
+      if (t === 'charter') return n(P.p.co ?? 'mer') <= n(rival(P.p.co ?? 'mer')) ? 0 : 1;
+      if (t === 'renew') {
+        const k = P.p.k as IndKey, co = S.charters[k]?.co;
+        return co && n(co) > n(rival(co)) && bid(S, k, rival(co)).ok ? 1 : 0;
+      }
+      if (t === 'council' || t === 'tariffcut') return 1;
+      return (t === 'loan' && S.debt > 100) || (t === 'lobby' && S.fleet.ships.length >= 8) ? 1 : 0;
+    });
+    if (S.day < YEAR) { charterIndustry(S, 'ships', 'mer'); charterIndustry(S, 'arms', 'ost'); }
+    const low = lowest(S);
+    if (low && low.gw < 45 && avail(S) >= 40) grant(S, low.id);
+    if (avail(S) >= 70 && S.fleet.ships.length < 8) commission(S);
   },
 
   /** Squeezes everyone: high tariff, head tax and levy everywhere, refuses relief. Should lose or score badly. */

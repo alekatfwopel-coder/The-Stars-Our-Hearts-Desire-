@@ -1,15 +1,15 @@
 // Entry point: game loop, input handling and saving. Rendering lives in view.ts.
 import './style.css';
 import * as sim from '../sim';
-import { DAYS_PER_SECOND, econ, newGame, type EventType, type GameState, type IndKey, type Mode, type Obl } from '../sim';
+import { DAYS_PER_SECOND, econ, newGame, type CoId, type EventType, type GameState, type IndKey, type Mode, type Obl } from '../sim';
 import * as V from './view';
 
-const SAVE_KEY = 'tsohd-save-v2';
+const SAVE_KEY = 'tsohd-save-v3';
 const SETTINGS_KEY = 'tsohd-settings-v1';
 const $ = (id: string) => document.getElementById(id)!;
 
 function load(): GameState {
-  try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s && s.v === 2) return s; } catch { /* ignore */ }
+  try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s && s.v === 3) return s; } catch { /* ignore */ }
   return newGame();
 }
 function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch { /* ignore */ } }
@@ -19,7 +19,7 @@ function loadAuto(): Record<EventType, boolean> {
 }
 
 let S = load();
-const ui: V.UI = { tab: 'pet', sel: 0, pick: null, pickTo: null, hideOver: false, ask: false, paused: true, speed: 1, auto: loadAuto() };
+const ui: V.UI = { tab: 'pet', sel: 0, pick: null, pickTo: null, bids: null, hideOver: false, ask: false, paused: true, speed: 1, auto: loadAuto() };
 let panelDirty = true, pointerDown = false, lastPanel = 0, lastMap = 0, lastSave = S.day;
 
 let toastTimer = 0;
@@ -87,7 +87,14 @@ const A: Record<string, (d: Data) => string | undefined | void> = {
     ui.sel = i; ui.tab = 'sys';
   },
   tab: (d) => { ui.tab = d.t as V.Tab; },
-  ind: (d) => sim.setIndustry(S, d.k as IndKey, d.m as Mode),
+  ind: (d) => {
+    const k = d.k as IndKey;
+    if (d.m === 'charter') { ui.bids = ui.bids === k ? null : k; return; } // show the companies' bids first
+    ui.bids = null;
+    return sim.setIndustry(S, k, d.m as Mode);
+  },
+  award: (d) => { const m = sim.charterIndustry(S, d.k as IndKey, d.co as CoId); if (!m) ui.bids = null; return m; },
+  nobids: () => { ui.bids = null; },
   ans: (d) => { sim.answer(S, +d.id!, +d.i!); },
   fleet: (d) => sim.moveFleet(S, +d.id!),
   pick: (d) => { ui.pick = +d.id!; ui.pickTo = null; return 'Now tap the other end on the map.'; },
@@ -109,7 +116,7 @@ const A: Record<string, (d: Data) => string | undefined | void> = {
   repay: () => sim.repay(S),
   ask: () => { ui.ask = true; },
   noreset: () => { ui.ask = false; },
-  reset: () => { S = newGame(); ui.ask = false; ui.hideOver = false; ui.paused = true; ui.tab = 'pet'; ui.sel = 0; lastSave = 0; },
+  reset: () => { S = newGame(); ui.bids = null; ui.ask = false; ui.hideOver = false; ui.paused = true; ui.tab = 'pet'; ui.sel = 0; lastSave = 0; },
   view: () => { ui.hideOver = true; },
 };
 function act(el: HTMLElement) {

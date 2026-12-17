@@ -4,7 +4,9 @@
 export type Obl = 'duty' | 'head' | 'levy' | 'mono';
 export type IndKey = 'ships' | 'lanes' | 'arms';
 export type Mode = 'state' | 'charter' | 'open';
-export type Owner = 'state' | 'mer' | 'ind';
+/** The companies. Meridian is a human combine; Ostrevan is an old Antari house. */
+export type CoId = 'mer' | 'ost';
+export type Owner = 'state' | CoId | 'ind';
 export type Trait = 'loyalist' | 'mercantile' | 'autonomist' | 'corrupt';
 export type Tone = 'info' | 'good' | 'bad';
 export type SysKind = 'cap' | 'col' | 'site' | 'haven';
@@ -41,7 +43,7 @@ export interface Sys {
   ledger: LedgerEntry[];
   // sites
   res: string;
-  dev: null | 'state' | 'mer';
+  dev: null | 'state' | CoId;
 }
 
 export interface Lane { a: number; b: number; o: Owner }
@@ -54,14 +56,28 @@ export interface Fleet {
   ships: number[];   // quality of each warship
 }
 
-export interface PetitionParams { c?: number; o?: Obl; k?: IndKey }
+export interface PetitionParams { c?: number; o?: Obl; k?: IndKey; co?: CoId }
 export interface Petition { id: number; type: string; p: PetitionParams; due: number }
 
 export interface LogEntry { day: number; t: string; k: Tone }
 export type EventType = 'petition' | 'raid' | 'unrest' | 'secession' | 'year' | 'info';
 export interface GameEvent { type: EventType; t: string }
 
-export interface Meridian { cash: number; op: number; toll: number; panicUntil: number; prem: number }
+/** A company's changing state. Its name and character live in data.ts (CO). */
+export interface Company {
+  cash: number;
+  op: number;          // opinion of you, 0..100
+  toll: number;        // percent, on the lanes it owns
+  panicUntil: number;  // day its investors stop panicking after a nationalisation
+  prem: number;        // extra interest it charges after you refused to repay (Meridian lends)
+}
+
+/** Who holds an industry's charter, and on what terms. Exists exactly when ind[k] is 'charter'. */
+export interface Charter {
+  co: CoId;
+  share: number;       // fraction of the holder's earnings from the industry paid to you
+  until: number;       // day the charter runs out
+}
 
 export interface Over {
   t: string;
@@ -70,7 +86,7 @@ export interface Over {
 }
 
 export interface GameState {
-  v: 2;
+  v: 3;
   rng: number;               // seeded RNG state (see rng.ts)
   day: number;               // whole days elapsed; a year is YEAR days
   frac: number;              // fractional day carried between frames
@@ -84,6 +100,7 @@ export interface GameState {
   tariff: number;            // percent
   toll: number;              // percent, on state lanes
   ind: Record<IndKey, Mode>;
+  charters: Partial<Record<IndKey, Charter>>;
   cooldown: Partial<Record<IndKey, number>>; // day each industry can change again
   foughtUntil: number;       // day the fleet can fight again
   flags: Record<string, number>;
@@ -92,7 +109,7 @@ export interface GameState {
   fleet: Fleet;
   mercs: { str: number; until: number };
   pir: { str: number };
-  mer: Meridian;
+  co: Record<CoId, Company>;
   pets: Petition[];
   pid: number;
   log: LogEntry[];
@@ -112,12 +129,14 @@ export interface Econ {
   rev: Record<RevKey, number>;
   rm: Record<number, number>;
   sk: Record<number, number>;
-  mi: Record<'base' | 'ships' | 'arms' | 'tolls' | 'works', number>;
+  ci: Record<CoId, CoIncome>;  // each company's income, per year, before charter fees
+  paid: Record<CoId, number>; // charter fees each company pays you, per year
   cost: Record<CostKey, number>;
   revT: number;
   costT: number;
   net: number;
 }
-export type RevKey = 'core' | 'duty' | 'head' | 'mono' | 'arms' | 'tolls' | 'fees' | 'outposts';
+export type CoIncome = Record<'base' | 'ships' | 'arms' | 'tolls' | 'works', number>;
+export type RevKey = 'core' | 'duty' | 'head' | 'mono' | 'arms' | 'tolls' | 'fees_mer' | 'fees_ost' | 'outposts';
 export type CostKey = 'fleet' | 'lanes' | 'yards' | 'arsenal' | 'interest' | 'advance';
 export interface Pressure { t: string; v: number }
