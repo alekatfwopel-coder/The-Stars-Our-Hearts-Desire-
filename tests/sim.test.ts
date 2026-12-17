@@ -1,7 +1,7 @@
 // Invariants for the simulation. Run with `npm test`.
 import { describe, expect, it } from 'vitest';
 import {
-  advance, answer, charterIndustry, CHARTER_YEARS, econ, newGame, RENEW_NOTICE, setIndustry, YEAR, type GameState,
+  advance, answer, changeCost, charterIndustry, CHARTER_YEARS, econ, LOCK_YEARS, newGame, RENEW_NOTICE, setIndustry, YEAR, type GameState,
 } from '../src/sim';
 import { BOTS, playGame } from '../scripts/bots';
 
@@ -77,6 +77,23 @@ describe('simulation', () => {
     expect(S.charters.lanes).toBeUndefined();
     expect(S.lanes.every((l) => l.o === 'state')).toBe(true);
     expect(S.pets.some((p) => p.type === 'renew')).toBe(false);
+  });
+
+  it('monopolies are hard to establish, cheaper to give up, and stay put for years', () => {
+    const S = newGame(8);
+    S.pets = [];
+    expect(changeCost(S, 'ships', 'open')).toBe(2);
+    expect(setIndustry(S, 'ships', 'open')).toBeUndefined();
+    expect(S.auth).toBe(1);
+    expect(setIndustry(S, 'ships', 'state')).toMatch(/stays as it is/);
+    S.day += LOCK_YEARS * YEAR; S.auth = 10;
+    expect(changeCost(S, 'ships', 'state')).toBe(6);
+    expect(changeCost(S, 'ships', 'mer')).toBe(4);
+    const tarrow = S.sys[1], kessa = S.sys[2];
+    setIndustry(S, 'ships', 'state');
+    expect(S.auth).toBe(4);
+    expect(kessa.ledger[0].t).toMatch(/closed the shipbuilding trade/); // Kessa never accepted monopolies
+    expect(tarrow.ledger.length).toBe(0); // Tarrow did
   });
 
   it('never produces NaN or Infinity in state', () => {

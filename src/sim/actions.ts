@@ -1,6 +1,6 @@
 // Everything the player can do. Each action checks its own rules and returns
 // a short message for the UI to show (an error or a confirmation), or undefined.
-import { CHARTER_YEARS, CO, COS, GOV_NAMES, IND, OBL, YEAR } from './data';
+import { CHARTER_YEARS, CO, COS, GOV_NAMES, IND, LOCK_YEARS, OBL, YEAR } from './data';
 import {
   armsTerms, avail, clamp, coOp, dist, fleetRoute, fleetStr, grantText, grantVal, holder, laneCost, laneOf, led, live, militia, negChance, note, sys,
 } from './core';
@@ -24,6 +24,35 @@ export function bid(S: G, k: IndKey, co: CoId, extra = 0): { co: CoId; fee: numb
   return { ...b, ok: true };
 }
 
+/**
+ * Authority it takes to change who runs an industry. Monopolies are meant to be hard to change:
+ * establishing one (state or chartered) takes great political effort; giving one up is cheaper,
+ * but hard to undo. `atExpiry`: a charter is running out, so no contract is broken.
+ */
+export function changeCost(S: G, k: IndKey, to: Mode | CoId, atExpiry = false): number {
+  const cur = S.ind[k], m = to === 'state' || to === 'open' ? to : 'charter';
+  if (m === cur && m !== 'charter') return 0;
+  if (cur === 'open') return m === 'state' ? 6 : 4;            // establishing a monopoly
+  if (cur === 'state') return 2;                              // giving up the state monopoly
+  if (m === 'state') return (atExpiry ? 4 : 6) + (S.flags.council ? 2 : 0); // nationalising
+  return atExpiry ? 0 : 2;                                    // ending or moving a charter
+}
+
+/** Why the industry can't be changed that way right now, or undefined if it can. */
+export function changeBlock(S: G, k: IndKey, to: Mode | CoId, atExpiry = false): Msg {
+  const wait = (S.cooldown[k] ?? 0) - S.day, cost = changeCost(S, k, to, atExpiry);
+  if (!atExpiry && wait > 0) return `${IND[k]} was changed recently; it stays as it is for ${Math.ceil(wait / YEAR) > 1 ? `${Math.ceil(wait / YEAR)} more years` : `${wait} more days`}.`;
+  if (S.auth < cost) return `That needs ${cost} authority; you have ${S.auth}.`;
+  return undefined;
+}
+
+/** Closing an open market makes colonies that never accepted monopolies resent it, and shuts out whoever traded there. */
+function closeMarket(S: G, k: IndKey, to: 'state' | CoId) {
+  const nm = IND[k].toLowerCase(), who = to === 'state' ? 'the state' : CO[to].short;
+  for (const c of live(S)) if (!c.compact.mono) led(S, c, `The centre closed the ${nm} trade to all but ${who}`, -4);
+  for (const co of COS) if (co !== to) coOp(S, co, -8 * CO[co].care);
+}
+
 /** A renewing holder pays half its usual fee. */
 export const renewFee = (co: CoId) => Math.round(CO[co].fee / 2);
 
@@ -37,7 +66,7 @@ export function award(S: G, k: IndKey, co: CoId, fee: number) {
   }
   S.charters[k] = { co, share: CO[co].share, until: S.day + CHARTER_YEARS * YEAR };
   S.ind[k] = 'charter';
-  S.cooldown[k] = S.day + 180;
+  S.cooldown[k] = S.day + LOCK_YEARS * YEAR;
 }
 
 /**
@@ -66,21 +95,17 @@ export function setIndustry(S: G, k: IndKey, mode: Mode, free = false): Msg {
   if (mode === 'charter') return 'Choose a company to hold the charter.';
   const cur = S.ind[k], was = holder(S, k);
   if (cur === mode) return undefined;
-  const coLanes = k === 'lanes' && S.lanes.some((l) => l.o === 'mer' || l.o === 'ost');
-  const nat = mode === 'state' && (cur === 'charter' || coLanes);
-  const cost = free ? 0 : nat ? (S.flags.council ? 5 : 3) : 1;
-  if (!free) {
-    if ((S.cooldown[k] ?? 0) > S.day) return `${IND[k]} changed recently; wait ${S.cooldown[k]! - S.day} days.`;
-    if (S.auth < cost) return `That needs ${cost} authority.`;
-  }
+  const cost = free ? 0 : changeCost(S, k, mode);
+  if (!free) { const b = changeBlock(S, k, mode); if (b) return b; }
   S.auth -= cost;
-  S.cooldown[k] = S.day + 180;
+  S.cooldown[k] = S.day + LOCK_YEARS * YEAR;
   const nm = IND[k].toLowerCase();
   if (cur === 'charter') {
     endCharter(S, k, mode, 'revoke');
     if (mode === 'open') note(S, `The ${nm} market is open to all.`);
   }
-  if (cur === 'open' && mode === 'state' && k !== 'lanes') for (const co of COS) coOp(S, co, -8 * CO[co].care);
+  if (cur === 'state') note(S, `You gave up the state ${nm} monopoly${mode === 'open' ? '; the market is open to all' : ''}. Winning it back would take great political effort.`);
+  if (cur === 'open' && mode === 'state') { closeMarket(S, k, 'state'); note(S, `You made ${nm} a state monopoly.`); }
   if (k === 'lanes' && mode === 'state') {
     const pv = S.lanes.filter((l) => l.o !== 'state');
     if (pv.length) {
@@ -97,15 +122,15 @@ export function setIndustry(S: G, k: IndKey, mode: Mode, free = false): Msg {
   return undefined;
 }
 
-/** Charter an industry to a company through the policy panel. Taking a charter from one company to give the other costs 2 authority. */
-export function charterIndustry(S: G, k: IndKey, co: CoId): Msg {
-  const b = bid(S, k, co);
+/** Charter an industry to a company, from the policy panel or a company's offer. `extra` is added to the company's usual fee. */
+export function charterIndustry(S: G, k: IndKey, co: CoId, extra = 0): Msg {
+  const b = bid(S, k, co, extra), cur = S.ind[k];
   if (!b.ok) return b.why;
-  if ((S.cooldown[k] ?? 0) > S.day) return `${IND[k]} changed recently; wait ${S.cooldown[k]! - S.day} days.`;
-  const cost = S.ind[k] === 'charter' ? 2 : 1;
-  if (S.auth < cost) return `That needs ${cost} authority.`;
-  S.auth -= cost;
-  if (S.ind[k] === 'charter') endCharter(S, k, co, 'revoke');
+  const block = changeBlock(S, k, co);
+  if (block) return block;
+  S.auth -= changeCost(S, k, co);
+  if (cur === 'charter') endCharter(S, k, co, 'revoke');
+  if (cur === 'open') closeMarket(S, k, co);
   award(S, k, co, b.fee);
   coOp(S, co, 6);
   note(S, `${CO[co].name} paid ${b.fee} cr for the ${IND[k].toLowerCase()} charter, for ${CHARTER_YEARS} years.`);
@@ -126,10 +151,11 @@ export function settleCharter(S: G, k: IndKey, choice: 'renew' | 'open' | 'state
   }
   if (choice === 'open' || choice === 'state') {
     const L = choice === 'state' && k === 'lanes' ? S.lanes.filter((l) => l.o === co) : [];
+    S.auth -= changeCost(S, k, choice, true);
     endCharter(S, k, choice, 'expire');
     if (L.length) { S.spent += L.length * 25; S.co[co].cash += L.length * 25; L.forEach((l) => (l.o = 'state')); }
     S.ind[k] = choice;
-    S.cooldown[k] = S.day + 180;
+    S.cooldown[k] = S.day + LOCK_YEARS * YEAR;
     note(S, choice === 'open' ? `You let ${I.name}'s ${nm} charter lapse. The market is open to all.`
       : `You took ${nm} into state hands as ${I.name}'s charter ran out${L.length ? `, buying its ${L.length} lanes for ${L.length * 25} cr` : ''}.`);
     return;
