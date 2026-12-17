@@ -55,11 +55,12 @@ describe('simulation', () => {
     const S = newGame(5);
     advance(S, YEAR + 40);
     const old = JSON.parse(JSON.stringify(S));
-    delete old.seed; delete old.cmds; old.v = 3; // what a save from before the command log looked like
+    delete old.seed; delete old.cmds; old.v = 3; old.auth = 4; // what a save from before the command log looked like
     const M = migrate(old)!;
     expect(M.v).toBe(SAVE_VERSION);
     expect(M.seed).toBeNull();
     expect(M.cmds).toEqual([]);
+    expect(M.auth).toBe(40); // authority went from out of 10 to out of 100
     expect(run(M, { type: 'grant', id: 1 })).toBeUndefined();
     advance(M, 2 * YEAR);
     expect(numbersAreFinite(M)).toEqual([]);
@@ -108,7 +109,7 @@ describe('simulation', () => {
 
   it('revoking a charter clears it and its renewal petition', () => {
     const S = newGame(6);
-    S.pets = []; S.auth = 10;
+    S.pets = []; S.auth = 100;
     charterIndustry(S, 'lanes', 'ost');
     expect(S.lanes.every((l) => l.o === 'ost')).toBe(true);
     S.day = S.charters.lanes!.until - 100; S.cooldown = {};
@@ -122,16 +123,16 @@ describe('simulation', () => {
   it('monopolies are hard to establish, cheaper to give up, and stay put for years', () => {
     const S = newGame(8);
     S.pets = [];
-    expect(changeCost(S, 'ships', 'open')).toBe(2);
+    expect(changeCost(S, 'ships', 'open')).toBe(20);
     expect(setIndustry(S, 'ships', 'open')).toBeUndefined();
-    expect(S.auth).toBe(1);
+    expect(S.auth).toBe(10);
     expect(setIndustry(S, 'ships', 'state')).toMatch(/stays as it is/);
-    S.day += LOCK_YEARS * YEAR; S.auth = 10;
-    expect(changeCost(S, 'ships', 'state')).toBe(6);
-    expect(changeCost(S, 'ships', 'mer')).toBe(4);
+    S.day += LOCK_YEARS * YEAR; S.auth = 100;
+    expect(changeCost(S, 'ships', 'state')).toBe(60);
+    expect(changeCost(S, 'ships', 'mer')).toBe(40);
     const tarrow = S.sys[1], kessa = S.sys[2];
     setIndustry(S, 'ships', 'state');
-    expect(S.auth).toBe(4);
+    expect(S.auth).toBe(40);
     expect(kessa.ledger[0].t).toMatch(/closed the shipbuilding trade/); // Kessa never accepted monopolies
     expect(tarrow.ledger.length).toBe(0); // Tarrow did
   });
@@ -147,7 +148,7 @@ describe('simulation', () => {
     }
     const before = S.auth, d = sumP(authPress(S));
     advance(S, YEAR - (S.day % YEAR));
-    expect(S.auth).toBe(Math.max(0, Math.min(10, before + d)));
+    expect(S.auth).toBe(Math.max(0, Math.min(100, before + d)));
   });
 
   it('never produces NaN or Infinity in state', () => {

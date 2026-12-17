@@ -243,11 +243,11 @@ export const sumP = (L: Pressure[]) => L.reduce((a, x) => a + x.v, 0);
 
 /** How your authority will change at the end of this year, and why. */
 export function authPress(S: G): Pressure[] {
-  const lv = live(S), avg = lv.reduce((a, c) => a + c.gw, 0) / Math.max(1, lv.length), L: Pressure[] = [{ t: 'The ordinary business of government', v: 1 }];
-  if (avg >= 60) L.push({ t: 'Colonies are content (average goodwill 60 or more)', v: 1 });
+  const lv = live(S), avg = lv.reduce((a, c) => a + c.gw, 0) / Math.max(1, lv.length), L: Pressure[] = [{ t: 'The ordinary business of government', v: 10 }];
+  if (avg >= 60) L.push({ t: 'Colonies are content (average goodwill 60 or more)', v: 10 });
   const low = lv.filter((c) => c.gw < 25);
-  if (low.length) L.push({ t: `Unrest in ${low.map((c) => c.name).join(', ')}`, v: -1 });
-  if (S.flags.council) L.push({ t: "Meridian's seat on your council", v: -1 });
+  if (low.length) L.push({ t: `Unrest in ${low.map((c) => c.name).join(', ')}`, v: -10 });
+  if (S.flags.council) L.push({ t: "Meridian's seat on your council", v: -10 });
   return L;
 }
 

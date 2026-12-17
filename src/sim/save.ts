@@ -3,7 +3,7 @@
 // saves keep working instead of being thrown away.
 import type { GameState } from './types';
 
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 
 type Raw = Record<string, unknown> & { v: number };
 
@@ -11,6 +11,8 @@ type Raw = Record<string, unknown> & { v: number };
 const MIGRATIONS: Record<number, (s: Raw) => void> = {
   // v4 added the command log. The old game's seed is unknown, so it can be played on but not replayed.
   3: (s) => { s.seed = null; s.cmds = []; },
+  // v5 counts authority out of 100 instead of 10.
+  4: (s) => { s.auth = (s.auth as number) * 10; },
 };
 
 /** The oldest save version that can still be loaded. */

@@ -107,7 +107,7 @@ export const PETITIONS: Record<string, (S: G, p: PetitionParams) => PetitionView
       text: `${c.name}'s assembly votes to strike the ${n} from its compact, saying the centre has broken faith.`,
       opts: [
         { l: 'Accept the vote', h: 'Compact shrinks · goodwill +5', f: () => { c.compact[o] = false; led(S, c, `Struck the ${n} from the compact`, 5); } },
-        { l: 'Refuse to recognise it', h: '−2 authority · goodwill −8', ok: S.auth >= 2, f: () => { S.auth -= 2; led(S, c, `The centre overrode our vote on the ${n}`, -8); } },
+        { l: 'Refuse to recognise it', h: '−20 authority · goodwill −8', ok: S.auth >= 20, f: () => { S.auth -= 20; led(S, c, `The centre overrode our vote on the ${n}`, -8); } },
       ], d: 0,
     };
   },
@@ -116,7 +116,7 @@ export const PETITIONS: Record<string, (S: G, p: PetitionParams) => PetitionView
     text: `Meridian has raised tolls on its lanes to ${S.co.mer.toll}%. Trade along them will slow.`,
     opts: [
       { l: 'Accept it', h: 'No change', f: () => {} },
-      { l: 'Lean on them', h: '−1 authority · toll −5 · Meridian opinion −8', ok: S.auth >= 1, f: () => { S.auth--; S.co.mer.toll -= 5; coOp(S, 'mer', -8); } },
+      { l: 'Lean on them', h: '−10 authority · toll −5 · Meridian opinion −8', ok: S.auth >= 10, f: () => { S.auth -= 10; S.co.mer.toll -= 5; coOp(S, 'mer', -8); } },
     ], d: 0,
   }),
   lobby: (S) => ({
@@ -146,7 +146,7 @@ export const PETITIONS: Record<string, (S: G, p: PetitionParams) => PetitionView
       opts: [
         { l: `Pay ${x} cr`, h: `−${x} cr · debt −${x}`, ok: avail(S) >= x, f: () => { S.spent += x; S.debt -= x; S.co.mer.cash += x; } },
         ...(ks.length ? [{ l: `Hand over the ${IND[ks[0]].toLowerCase()} charter`, h: `Debt −${x} · ${IND[ks[0]].toLowerCase()} becomes Meridian's`, f: () => { award(S, ks[0], 'mer', 0); S.debt -= x; coOp(S, 'mer', 5); note(S, `Meridian took the ${IND[ks[0]].toLowerCase()} charter in place of repayment.`); } }] : []),
-        { l: 'Refuse', h: '−2 authority · interest +3% · Meridian −10', f: () => { S.auth = Math.max(0, S.auth - 2); S.co.mer.prem += 0.03; coOp(S, 'mer', -10); } },
+        { l: 'Refuse', h: '−20 authority · interest +3% · Meridian −10', f: () => { S.auth = Math.max(0, S.auth - 20); S.co.mer.prem += 0.03; coOp(S, 'mer', -10); } },
       ], d: -1,
     };
   },
@@ -189,7 +189,7 @@ export const PETITIONS: Record<string, (S: G, p: PetitionParams) => PetitionView
       who: CO.mer.name, k: 'mer', title: 'A seat at the table',
       text: 'Meridian now carries much of the cluster on its books. It asks for a permanent seat on your governing council.',
       opts: [
-        { l: 'Give Meridian a seat', h: 'Meridian opinion +20 · you gain 1 less authority a year · nationalising costs 5', f: () => { S.flags.council = 1; coOp(S, 'mer', 20); note(S, 'Meridian now sits on your governing council.', 'bad'); } },
+        { l: 'Give Meridian a seat', h: 'Meridian opinion +20 · you gain 10 less authority a year · taking an industry from a company costs 20 more', f: () => { S.flags.council = 1; coOp(S, 'mer', 20); note(S, 'Meridian now sits on your governing council.', 'bad'); } },
         { l: 'Refuse', h: strong ? 'Meridian −15 · every colony −3' : 'Meridian opinion −15', f: () => { coOp(S, 'mer', -15); if (strong) for (const c of live(S)) led(S, c, "Meridian's papers turned on the centre", -3); } },
       ], d: 1,
     };

@@ -62,9 +62,9 @@ const RULES: Rule[] = [
     text: "Unspent budget goes to the reserve, which saves less efficiently the larger it grows. Grants, warships and outposts may serve you better. Next year's budget is what your revenue brings in, minus costs.",
     go: { label: 'See the books', tab: 'pol', scroll: 'books' },
   } : null),
-  (S) => (S.auth >= 5 ? {
+  (S) => (S.auth >= 50 ? {
     id: 'auth', title: 'You have authority to spend',
-    text: 'Authority grows each year and buys political moves: negotiating compacts, recalling governors, changing who runs an industry. It is capped at 10, so unused authority is wasted.',
+    text: 'Authority grows each year and buys political moves: negotiating compacts, recalling governors, changing who runs an industry. It is capped at 100, so unused authority is wasted.',
     go: { label: 'See your authority', tab: 'pol', scroll: 'auth' },
   } : null),
   (S) => {

@@ -1,6 +1,6 @@
 // Everything the player can do. Each action checks its own rules and returns
 // a short message for the UI to show (an error or a confirmation), or undefined.
-import { CHARTER_YEARS, CO, COS, GOV_NAMES, IND, LOCK_YEARS, OBL, YEAR } from './data';
+import { AUTH_COST, CHARTER_YEARS, CO, COS, GOV_NAMES, IND, LOCK_YEARS, OBL, YEAR } from './data';
 import {
   armsTerms, avail, clamp, coOp, dist, fleetRoute, fleetStr, grantText, grantVal, holder, laneCost, laneOf, led, live, militia, negChance, note, sys,
 } from './core';
@@ -32,10 +32,10 @@ export function bid(S: G, k: IndKey, co: CoId, extra = 0): { co: CoId; fee: numb
 export function changeCost(S: G, k: IndKey, to: Mode | CoId, atExpiry = false): number {
   const cur = S.ind[k], m = to === 'state' || to === 'open' ? to : 'charter';
   if (m === cur && m !== 'charter') return 0;
-  if (cur === 'open') return m === 'state' ? 6 : 4;            // establishing a monopoly
-  if (cur === 'state') return 2;                              // giving up the state monopoly
-  if (m === 'state') return (atExpiry ? 4 : 6) + (S.flags.council ? 2 : 0); // nationalising
-  return atExpiry ? 0 : 2;                                    // ending or moving a charter
+  if (cur === 'open') return m === 'state' ? 60 : 40;           // establishing a monopoly
+  if (cur === 'state') return 20;                             // giving up the state monopoly
+  if (m === 'state') return (atExpiry ? 40 : 60) + (S.flags.council ? 20 : 0); // nationalising
+  return atExpiry ? 0 : 20;                                   // ending or moving a charter
 }
 
 /** Why the industry can't be changed that way right now, or undefined if it can. */
@@ -240,8 +240,8 @@ export function toggleImposition(S: G, id: number, o: 'head' | 'levy'): Msg {
 }
 export function negotiate(S: G, id: number, o: Obl): Msg {
   const c = sys(S, id), n = OBL[o].toLowerCase();
-  if (S.auth < 2) return 'Negotiating needs 2 authority.';
-  S.auth -= 2;
+  if (S.auth < AUTH_COST.negotiate) return `Negotiating needs ${AUTH_COST.negotiate} authority.`;
+  S.auth -= AUTH_COST.negotiate;
   if (rand(S) < negChance(S, c)) {
     c.compact[o] = true;
     led(S, c, `Agreed to add the ${n} to the compact`, 1);
@@ -254,10 +254,10 @@ export function negotiate(S: G, id: number, o: Obl): Msg {
 }
 export function audit(S: G, id: number): Msg {
   const c = sys(S, id);
-  if (S.auth < 1) return 'An audit needs 1 authority.';
+  if (S.auth < AUTH_COST.audit) return `An audit needs ${AUTH_COST.audit} authority.`;
   const e = spend(S, 25);
   if (e) return e;
-  S.auth--;
+  S.auth -= AUTH_COST.audit;
   c.gov.known = true;
   if (c.gov.trait === 'corrupt') {
     note(S, `Audit of ${c.name}: Governor ${c.gov.name} has been keeping a quarter of the colony's remittances.`, 'bad');
@@ -267,8 +267,8 @@ export function audit(S: G, id: number): Msg {
 }
 export function recall(S: G, id: number): Msg {
   const c = sys(S, id);
-  if (S.auth < 2) return 'Recalling a governor needs 2 authority.';
-  S.auth -= 2;
+  if (S.auth < AUTH_COST.recall) return `Recalling a governor needs ${AUTH_COST.recall} authority.`;
+  S.auth -= AUTH_COST.recall;
   const old = c.gov, popular = old.trait === 'autonomist' && c.min;
   const traits = (['loyalist', 'mercantile', 'autonomist', 'corrupt'] as Trait[]).filter((t) => t !== old.trait);
   const t = traits[pickIndex(S, traits.length)];

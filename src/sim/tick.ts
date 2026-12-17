@@ -1,7 +1,7 @@
 // The clock. advance() moves the world forward in whole days. Slow processes
 // (goodwill, growth, pirate strength, money) change a little every day; Meridian
 // and petitions act monthly; the budget rolls over yearly.
-import { CO, COS, FLEET_SPEED, RENEW_NOTICE, YEAR } from './data';
+import { CO, COS, FLEET_SPEED, RENEW_NOTICE, YEAR, AUTH_MAX } from './data';
 import {
   armsFactor, authPress, bestLane, clamp, coOp, coPress, cols, dist, econ, emit, fleetAt, fleetStr, holder, hostile, innov, laneOf, led, lev,
   militia, note, pressures, score, sumP, sys, yearOf,
@@ -142,7 +142,7 @@ function monthly(S: G, E: Econ) {
 }
 
 function yearEnd(S: G) {
-  S.auth = clamp(S.auth + sumP(authPress(S)), 0, 10);
+  S.auth = clamp(S.auth + sumP(authPress(S)), 0, AUTH_MAX);
   const unspent = S.budget - S.spent;
   if (unspent > 0) {
     const dep = unspent * (1 / (1 + S.reserve / 300));
