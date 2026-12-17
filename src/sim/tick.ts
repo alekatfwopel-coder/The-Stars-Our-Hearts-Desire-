@@ -1,0 +1,155 @@
+// The clock. advance() moves the world forward in whole days. Slow processes
+// (goodwill, growth, pirate strength, money) change a little every day; Meridian
+// and petitions act monthly; the budget rolls over yearly.
+import { FLEET_SPEED, YEAR } from './data';
+import {
+  armsFactor, bestLane, clamp, cols, dist, econ, emit, fleetAt, fleetStr, hostile, innov, laneOf, led, lev, live, merOp,
+  merPress, militia, note, pressures, score, sumP, sys, yearOf,
+} from './core';
+import { expirePetitions, addPetition, maybePetition } from './petitions';
+import { rand } from './rng';
+import type { Econ, GameState as G } from './types';
+
+const r1 = (v: number) => Math.round(v * 10) / 10;
+
+/** Advance the game by `days` (may be fractional; the remainder carries over). */
+export function advance(S: G, days: number) {
+  if (S.over) return;
+  S.frac += days;
+  while (S.frac >= 1 && !S.over) { S.frac -= 1; dailyStep(S); }
+}
+
+export function dailyStep(S: G) {
+  const dt = 1 / YEAR;
+  S.day += 1;
+  const E = econ(S);
+  S.acc.rev += E.revT * dt;
+  S.acc.cost += (E.costT - E.cost.advance) * dt;
+  S.mer.cash += (Object.values(E.mi).reduce((a, b) => a + b, 0) - E.rev.fees) * dt;
+  merOp(S, sumP(merPress(S)) * dt);
+  const cap = sys(S, 0);
+  cap.pop *= 1 + 0.008 * dt;
+  cap.prod += 0.005 * innov(S) * dt;
+  colonyStep(S, E, dt);
+  pirateStep(S, E, dt);
+  fleetStep(S);
+  for (const s of S.sys) if (s.raided > 0) s.raided = Math.max(0, s.raided - dt * 2);
+  expirePetitions(S);
+  if (S.day % 30 === 0) monthly(S, E);
+  if (S.day % YEAR === 0) yearEnd(S);
+}
+
+function colonyStep(S: G, E: Econ, dt: number) {
+  const rebF = (S.ind.ships === 'open' ? 1.3 : 1) * ({ state: 1, charter: 1.1, open: 1.4 })[S.ind.arms];
+  for (const c of cols(S)) {
+    const o = E.out[c.id] || 1;
+    c.pop *= 1 + (0.01 + (c.sec ? 0 : (c.gw - 50) / 3000)) * dt;
+    c.prod += Math.min(0.015, (E.tv[c.id] / o) * 0.0015) * innov(S) * dt;
+    if (c.sec) continue;
+    const d = sumP(pressures(S, c, E));
+    c.trend = d;
+    c.gw = clamp(c.gw + d * dt, 0, 100);
+    if (c.gw < 30) c.rebels += ((30 - c.gw) / 10) * rebF * dt;
+    else c.rebels = Math.max(0, c.rebels - 0.5 * dt);
+    const guard = fleetAt(S) === c.id ? fleetStr(S) : 0;
+    if (c.gw <= 10 && c.rebels + militia(S, c) * 0.5 > guard + 3) {
+      c.sec = true;
+      c.rebels = r1(c.rebels + militia(S, c));
+      note(S, `${c.name} has declared independence.`, 'bad');
+      emit(S, 'secession', `${c.name} has declared independence.`);
+    } else if (c.gw < 25 && !c.warned) {
+      c.warned = true;
+      note(S, `Unrest in ${c.name}: rebels are arming.`, 'bad');
+      emit(S, 'unrest', `Unrest in ${c.name}: rebels are arming.`);
+    } else if (c.gw > 32) c.warned = false;
+  }
+}
+
+function pirateStep(S: G, E: Econ, dt: number) {
+  const P = S.pir, grow = 0.3 * armsFactor(S) + E.total * 0.0006 + (hostile(S) ? 0.3 : 0);
+  const maw = S.sys.find((s) => s.k === 'haven')!;
+  if (fleetAt(S) === maw.id) { P.str += grow * 0.4 * dt; return; } // blockade
+  P.str += grow * dt;
+  if (P.str < 2 || rand(S) > 0.55 * dt) return; // ~0.55 raids a year
+  const T = S.sys.filter((s) => (s.k === 'col' && !s.sec) || (s.k === 'site' && s.dev));
+  if (!T.length) return;
+  const w = T.map((s) => E.out[s.id] / (dist(s, maw) / 200) ** 2), tot = w.reduce((a, b) => a + b, 0);
+  let r = rand(S) * tot, i = 0;
+  while (i < T.length - 1 && r > w[i]) { r -= w[i]; i++; }
+  const s = T[i], raid = P.str * 0.5, here = fleetAt(S) === s.id, def = (here ? fleetStr(S) : 0) + (s.k === 'col' ? militia(S, s) : 0);
+  if (def >= raid) {
+    P.str = Math.max(1, P.str - 0.6);
+    if (s.k === 'col') led(S, s, here ? 'The navy drove off pirate raiders' : 'Our militia drove off pirate raiders', here ? 5 : 2);
+    note(S, `Pirates struck at ${s.name} and were driven off.`, 'good');
+    return;
+  }
+  const sev = Math.min(0.4, 0.1 + raid / 40);
+  s.raided = sev; s.lastRaid = S.day;
+  if (here && S.fleet.ships.length) { S.fleet.ships.pop(); note(S, `The fleet at ${s.name} lost a warship to raiders.`, 'bad'); }
+  if (s.k === 'col') led(S, s, 'Pirates raided us and the centre did not stop them', -Math.round(Math.min(12, 5 + raid / 4)));
+  else if (s.dev === 'mer') merOp(S, -4);
+  const t = `Pirates raided ${s.name} in strength ${r1(raid)}. Output there falls ${Math.round(sev * 100)}%.`;
+  note(S, t, 'bad');
+  emit(S, 'raid', t);
+}
+
+function fleetStep(S: G) {
+  const F = S.fleet;
+  let left = 1; // days of travel this step
+  while (left > 0 && F.path.length) {
+    const next = F.path[0], t = sys(S, next);
+    const speed = (laneOf(S, F.at, next) ? FLEET_SPEED.lane : FLEET_SPEED.off) / YEAR;
+    const d = dist(F, t), need = d / speed;
+    if (need <= left) {
+      F.x = t.x; F.y = t.y; F.at = next; F.path.shift(); left -= need;
+      if (!F.path.length) { note(S, `The fleet reached ${t.name}.`); emit(S, 'info', `The fleet reached ${t.name}.`); }
+    } else {
+      F.x += ((t.x - F.x) * left) / need; F.y += ((t.y - F.y) * left) / need; left = 0;
+    }
+  }
+}
+
+function monthly(S: G, E: Econ) {
+  const m = S.mer;
+  if (S.ind.lanes !== 'state' && S.day % 90 === 0) {
+    const c = bestLane(S, 'mer', E);
+    if (c && m.cash >= c.cost + 30) { m.cash -= c.cost; S.lanes.push({ a: c.a, b: c.b, o: 'mer' }); note(S, `Meridian opened a lane: ${sys(S, c.a).name} – ${sys(S, c.b).name}.`); }
+  }
+  const site = S.sys.find((s) => s.k === 'site' && !s.dev && S.lanes.some((l) => l.a === s.id || l.b === s.id));
+  if (site && m.cash >= 80) { m.cash -= 80; site.dev = 'mer'; note(S, `Meridian opened ${site.res.toLowerCase()} works at ${site.name}.`); }
+  if (S.ind.lanes === 'charter' && S.day % 180 === 0 && m.toll < 35 && (m.op < 30 || lev(S) > 1.2) && S.lanes.some((l) => l.o === 'mer')) {
+    m.toll += 5;
+    addPetition(S, 'tollhike');
+  }
+  if (S.ind.lanes === 'open' && rand(S) < 0.5 / 12) {
+    const c = bestLane(S, 'ind', E);
+    if (c) { S.lanes.push({ a: c.a, b: c.b, o: 'ind' }); note(S, `Independent haulers opened a lane: ${sys(S, c.a).name} – ${sys(S, c.b).name}.`); }
+  }
+  maybePetition(S);
+}
+
+function yearEnd(S: G) {
+  const lv = live(S), avg = lv.reduce((a, c) => a + c.gw, 0) / Math.max(1, lv.length);
+  S.auth = clamp(S.auth + 1 + (avg >= 60 ? 1 : 0) - (lv.some((c) => c.gw < 25) ? 1 : 0) - (S.flags.council ? 1 : 0), 0, 10);
+  const unspent = S.budget - S.spent;
+  if (unspent > 0) {
+    const dep = unspent * (1 / (1 + S.reserve / 300));
+    S.reserve += dep;
+    if (unspent >= 5) note(S, `${Math.round(unspent)} cr went unspent; ${Math.round(dep)} reached the reserve.`);
+  }
+  let nb = S.acc.rev - S.acc.cost - S.adv * 1.3;
+  S.lastRev = S.acc.rev;
+  if (nb < 0) { const d = Math.min(S.reserve, -nb); S.reserve -= d; nb += d; if (d > 0) note(S, `Costs exceeded revenue; ${Math.round(d)} cr drawn from the reserve.`, 'bad'); }
+  if (nb < 0) { S.debt += -nb; S.mer.cash += nb; note(S, `Emergency borrowing from Meridian: ${Math.round(-nb)} cr.`, 'bad'); nb = 0; }
+  note(S, `Year ${yearOf(S) - 1} closed. Revenue ${Math.round(S.acc.rev)} cr, costs ${Math.round(S.acc.cost)} cr. New budget: ${Math.round(nb)} cr.`);
+  S.budget = Math.round(nb); S.spent = 0; S.adv = 0; S.acc = { rev: 0, cost: 0 };
+  checkOver(S);
+  emit(S, 'year', `Year ${yearOf(S)} begins. Budget: ${S.budget} cr.`);
+}
+
+export function checkOver(S: G) {
+  const sec = cols(S).filter((c) => c.sec).length, st = score(S);
+  if (sec >= 2) S.over = { t: 'The cluster breaks apart', x: 'Two colonies have gone their own way. The Hearth government survives, but it no longer governs a cluster.', st };
+  else if (S.debt > 300 && S.debt > 4 * S.lastRev) S.over = { t: 'Company rule', x: 'Your debts to Meridian now dwarf your revenue. Its board takes over the treasury "temporarily". You keep your title.', st };
+  else if (S.day >= S.years * YEAR) S.over = { t: `${S.years} years governed`, x: `You held the cluster together for ${S.years} years. Here is the state you hand to your successor.`, st };
+}

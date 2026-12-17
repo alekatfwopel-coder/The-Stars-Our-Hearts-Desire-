@@ -1,0 +1,267 @@
+// Rendering: pure functions from (game state, UI state) to HTML/SVG strings.
+// No game rules live here; anything the player can learn comes from src/sim.
+import {
+  ARMS, IND, IND_INFO, MODE_LABEL, OBL, OBL_DESC, TRAIT, YEAR, armsFactor, assaultOdds, avail, cols, dayOfYear, eff, fleetAt, fleetEta,
+  fleetStr, grantVal, hostile, hullStr, imposed, laneCheck, lev, levyStr, mercStr, merPower, merPress, militia, negChance, pressures,
+  rate, restoreOdds, sumP, sys, yearOf, PETITIONS,
+  type Econ, type EventType, type GameState, type IndKey, type Obl, type Pressure, type Sys,
+} from '../sim';
+
+export type Tab = 'pet' | 'pol' | 'sys' | 'log';
+export interface UI {
+  tab: Tab; sel: number; pick: number | null; pickTo: number | null;
+  hideOver: boolean; ask: boolean; paused: boolean; speed: number;
+  auto: Record<EventType, boolean>;
+}
+
+const r0 = Math.round, r1 = (v: number) => Math.round(v * 10) / 10, pct = (v: number) => Math.round(v * 100);
+export const esc = (s: unknown) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+const sg = (v: number) => (v < 0 ? '−' : '+') + Math.abs(r1(v));
+const days = (n: number) => (n === 1 ? '1 day' : `${n} days`);
+const rows = (L: Pressure[]) => L.map((x) => `<div class="row"><span>${esc(x.t)}</span><span class="${x.v >= 0 ? 'pos' : 'neg'}">${sg(x.v)}/yr</span></div>`).join('');
+const dis = (b: boolean) => (b ? ' disabled' : '');
+
+const COLC: Record<number, [string, string]> = { 1: ['#d6edb9', '#5c8a43'], 2: ['#d2e8f7', '#4a7aa1'], 3: ['#f2d6ec', '#93598a'], 4: ['#f4dfc6', '#a3744a'] };
+const STARS = (() => { let s = 11; const r = () => (s = (s * 16807) % 2147483647) / 2147483647; return Array.from({ length: 160 }, () => [r() * 1000, r() * 650, r() * 1.4 + 0.3, r() * 0.55 + 0.2]); })();
+const grad = (id: string, a: string, b: string) => `<radialGradient id="${id}" cx=".35" cy=".32" r=".75"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></radialGradient>`;
+const rad = (s: Sys) => (s.k === 'cap' ? 21 : s.k === 'col' ? Math.min(19, 9 + s.pop / 3) : s.k === 'site' ? 9 : 17);
+
+/* ---------- header ---------- */
+export function clock(S: GameState, ui: UI) {
+  const d = dayOfYear(S);
+  return `<div class="date"><b>Year ${Math.min(yearOf(S), S.years)}</b> <small>Day ${d} of ${YEAR} · budget renews in ${YEAR - d} days</small><div class="yearbar"><i style="width:${(d / YEAR) * 100}%"></i></div></div>
+  <button class="play" data-a="pause"${dis(!!S.over)}>${ui.paused ? 'Resume' : 'Pause'}</button>
+  <div class="speeds" role="group" aria-label="Speed">${[1, 2, 4].map((s) => `<button data-a="speed" data-s="${s}" aria-pressed="${ui.speed === s}">${s}×</button>`).join('')}</div>`;
+}
+export function stats(S: GameState) {
+  return `<div class="st"><span>Budget left</span><b class="n">${avail(S)}</b><small>of ${S.budget} cr</small></div>
+  <div class="st"><span>Reserve</span><b class="n">${r0(S.reserve)}</b><small>saves at ${pct(eff(S))}%</small></div>
+  <div class="st"><span>Owed to Meridian</span><b class="n">${r0(S.debt)}</b><small>${S.debt ? pct(rate(S)) + '% a year' : 'none'}</small></div>
+  <div class="st"><span>Authority</span><b class="n">${S.auth}</b><small>of 10</small></div>`;
+}
+
+/* ---------- map ---------- */
+export function map(S: GameState, ui: UI, E: Econ) {
+  const W: string[] = [];
+  W.push(`<defs>${grad('gcap', '#fff8e6', '#b59f73')}${Object.entries(COLC).map(([i, c]) => grad('g' + i, c[0], c[1])).join('')}${grad('gsite', '#c3ccd3', '#59636b')}
+  <radialGradient id="neb"><stop offset="0" stop-color="#3b6c7c" stop-opacity=".38"/><stop offset="1" stop-color="#3b6c7c" stop-opacity="0"/></radialGradient>
+  <radialGradient id="neb2"><stop offset="0" stop-color="#7a3d52" stop-opacity=".34"/><stop offset="1" stop-color="#7a3d52" stop-opacity="0"/></radialGradient></defs>`);
+  W.push('<ellipse cx="300" cy="300" rx="380" ry="220" fill="url(#neb)"/><ellipse cx="880" cy="560" rx="260" ry="170" fill="url(#neb2)"/>');
+  W.push(STARS.map((s) => `<circle cx="${s[0].toFixed(1)}" cy="${s[1].toFixed(1)}" r="${s[2].toFixed(2)}" fill="#fff" opacity="${s[3].toFixed(2)}"/>`).join(''));
+  const M = S.sys.find((s) => s.k === 'haven')!;
+  W.push(`<circle cx="${M.x}" cy="${M.y}" r="260" fill="#ff5964" fill-opacity="${Math.min(0.12, 0.02 + S.pir.str / 150).toFixed(3)}" stroke="#ff5964" stroke-opacity=".35" stroke-dasharray="4 9"/>`);
+  for (const l of S.lanes) {
+    const a = sys(S, l.a), b = sys(S, l.b), u = E.use[Math.min(l.a, l.b) + '-' + Math.max(l.a, l.b)] || 0;
+    W.push(`<line class="ln ln-${l.o}" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke-width="${(2 + Math.min(7, u / 35)).toFixed(1)}" opacity=".85"/>`);
+  }
+  if (ui.pick != null && ui.pickTo != null) {
+    const a = sys(S, ui.pick), b = sys(S, ui.pickTo);
+    W.push(`<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#3cc3cb" stroke-width="3" stroke-dasharray="8 8"/>`);
+  }
+  const F = S.fleet;
+  if (F.path.length) {
+    const pts = [[F.x, F.y], ...F.path.map((i) => [sys(S, i).x, sys(S, i).y])];
+    W.push(`<polyline points="${pts.map((p) => p.join(',')).join(' ')}" fill="none" stroke="#f1e6cc" stroke-opacity=".6" stroke-width="2" stroke-dasharray="3 7"/>`);
+  }
+  for (const s of S.sys) {
+    const r = rad(s);
+    let g = '';
+    if (s.k === 'cap') g = `<ellipse rx="${r + 12}" ry="${(r + 12) * 0.32}" fill="none" stroke="#f1e6cc" stroke-opacity=".55" stroke-width="2" transform="rotate(-18)"/><circle r="${r}" fill="url(#gcap)"/><path d="M${-(r + 12)},0 A${r + 12},${(r + 12) * 0.32} 0 0 0 ${r + 12},0" fill="none" stroke="#f1e6cc" stroke-width="2" transform="rotate(-18)"/>`;
+    else if (s.k === 'col') {
+      const R2 = r + 6, C = 2 * Math.PI * R2, cl = s.gw >= 55 ? 'gw-hi' : s.gw >= 30 ? 'gw-mid' : 'gw-lo';
+      g = s.sec ? `<circle r="${R2}" fill="none" stroke="#ff5964" stroke-width="2.5" stroke-dasharray="5 5"/>`
+        : `<circle r="${R2}" fill="none" stroke="#ffffff22" stroke-width="3"/><circle class="${cl}" r="${R2}" fill="none" stroke-width="3.5" stroke-dasharray="${((C * s.gw) / 100).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90)" stroke-linecap="round"/>`;
+      g += `<circle r="${r}" fill="url(#g${s.id})"/><path d="M${-r * 0.7},${-r * 0.2} q${r * 0.7},${r * 0.35} ${r * 1.4},0" fill="none" stroke="#ffffff" stroke-opacity=".18" stroke-width="2"/>`;
+    } else if (s.k === 'site') {
+      const f = s.dev === 'state' ? '#f1e6cc' : s.dev === 'mer' ? '#3cc3cb' : 'url(#gsite)';
+      g = `<rect x="${-r}" y="${-r}" width="${r * 2}" height="${r * 2}" rx="2" transform="rotate(45)" fill="${f}" stroke="#0d1418" stroke-width="2"/>${s.dev ? '<circle r="3" fill="#0d1418"/>' : ''}`;
+    } else {
+      const pts: string[] = [];
+      for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2, rr = i % 2 ? r * 0.55 : r * 1.1; pts.push((Math.cos(a) * rr).toFixed(1) + ',' + (Math.sin(a) * rr).toFixed(1)); }
+      g = `<polygon points="${pts.join(' ')}" fill="#ff5964" stroke="#3a0d12" stroke-width="2"/><circle r="${r * 0.35}" fill="#2a0a0e"/>`;
+    }
+    if (s.raided > 0) g += `<circle r="${r + 12}" fill="none" stroke="#ff5964" stroke-width="2.5" stroke-dasharray="2 5" opacity="${Math.min(1, 0.3 + s.raided * 2).toFixed(2)}"/>`;
+    if (ui.sel === s.id && ui.tab === 'sys') g += `<circle r="${r + 17}" fill="none" stroke="#f1e6cc" stroke-width="1.5" stroke-dasharray="6 5"/>`;
+    if (ui.pick === s.id) g += `<circle r="${r + 17}" fill="none" stroke="#3cc3cb" stroke-width="2.5"/>`;
+    const sub = s.k === 'cap' ? 'Capital' : s.k === 'col' ? (s.sec ? 'Independent' : `Goodwill ${r0(s.gw)}`)
+      : s.k === 'site' ? s.res + (s.dev === 'mer' ? ' · Meridian' : s.dev === 'state' ? ' · state' : '') : `Pirates ${r1(S.pir.str)}`;
+    W.push(`<g class="sys" data-a="sel" data-id="${s.id}" transform="translate(${s.x},${s.y})" tabindex="0" role="button" aria-label="${esc(s.name)}">${g}<circle class="hit" r="38"/><text class="lbl" y="${r + 28}" text-anchor="middle">${esc(s.name)}</text><text class="sub" y="${r + 49}" text-anchor="middle">${esc(sub)}</text></g>`);
+  }
+  let fx = F.x, fy = F.y;
+  if (!F.path.length) { const a = sys(S, F.at), r = rad(a); fx = a.x + r + 20; fy = a.y - r - 10; }
+  W.push(`<g transform="translate(${fx.toFixed(1)},${fy.toFixed(1)})" pointer-events="none"><path d="M-11,9 L0,-13 L11,9 L0,3 Z" fill="#f1e6cc" stroke="#0d1418" stroke-width="2"/><text class="sub" x="16" y="7" style="fill:#f1e6cc">Navy ${r1(fleetStr(S))}</text></g>`);
+  return W.join('');
+}
+
+export function hint(S: GameState, ui: UI) {
+  if (ui.pick != null) {
+    const a = sys(S, ui.pick);
+    if (ui.pickTo == null) return `<span>Lane from <b>${esc(a.name)}</b>: tap the other end on the map.</span><button data-a="cancelPick">Cancel</button>`;
+    const b = sys(S, ui.pickTo), c = laneCheck(S, ui.pick, ui.pickTo);
+    return `<span><b>${esc(a.name)} – ${esc(b.name)}</b>: ${c.ok ? `${c.cost} cr` : esc(c.why)}</span>${c.ok ? `<button data-a="build">Build for ${c.cost} cr</button>` : ''}<button data-a="cancelPick">Cancel</button>`;
+  }
+  return `<span>Lanes: <b class="k-state">state</b> · <b class="k-mer">Meridian</b> · <b class="k-ind">independent</b>. Thicker means more traffic. Ring = goodwill. <b class="k-pir">Red zone</b> = pirate reach. Space pauses.</span>`;
+}
+
+export function glance(S: GameState) {
+  return cols(S).map((c) => `<button class="gl" data-a="sel" data-id="${c.id}"><span class="dim">${esc(c.name)} goodwill</span><b class="n">${c.sec ? 'Gone' : r0(c.gw)}</b><small class="${c.sec ? 'neg' : c.trend >= 0 ? 'pos' : 'neg'}">${c.sec ? 'Independent' : sg(c.trend) + ' a year'}</small></button>`).join('')
+    + `<button class="gl" data-a="sel" data-id="9"><span class="dim">Pirate strength</span><b class="n">${r1(S.pir.str)}</b><small class="dim">${S.pir.str < 2 ? 'Too weak to raid' : 'Raiding'}</small></button>`
+    + `<button class="gl" data-a="tab" data-t="pol"><span class="dim">Meridian opinion</span><b class="n">${r0(S.mer.op)}</b><small class="dim">Weight ${r0(merPower(S))}</small></button>`;
+}
+
+/* ---------- panel ---------- */
+export function tabs(S: GameState, ui: UI) {
+  const t: [Tab, string][] = [['pet', `Desk${S.pets.length ? ` (${S.pets.length})` : ''}`], ['pol', 'Policy'], ['sys', sys(S, ui.sel).name], ['log', 'Log & settings']];
+  return t.map(([k, l]) => `<button data-a="tab" data-t="${k}" aria-selected="${ui.tab === k}">${esc(l)}</button>`).join('');
+}
+
+export function panel(S: GameState, ui: UI, E: Econ) {
+  return ui.tab === 'pet' ? desk(S) : ui.tab === 'pol' ? policy(S, E) : ui.tab === 'sys' ? system(S, ui, E) : logTab(S, ui);
+}
+
+function desk(S: GameState) {
+  let h = '';
+  if (S.day < 45) h += `<div class="card brief"><h3>You are the government, not the economy</h3>
+    <p>Colonies, the Meridian Combine and private haulers run the Hearth cluster's economy for their own reasons. You set the rules: tariffs, tolls, and whether shipbuilding, hyperlanes and arms are state monopolies, Meridian charters or open markets.</p>
+    <p>Each colony has a <b>compact</b> listing what it accepts that it owes you. Ask for more and its goodwill falls. Let goodwill sink and rebels arm; two colonies breaking away ends your government.</p>
+    <p>Time runs on its own; press <b>Space</b> or the pause button any time. Your budget renews every year. Unspent money goes to the reserve, which saves less efficiently the larger it grows. Petitions wait on this desk until their deadline. You have ${S.years} years.</p></div>`;
+  h += S.pets.length ? S.pets.map((P) => {
+    const v = PETITIONS[P.type](S, P.p), left = P.due - S.day;
+    return `<div class="card"><div class="who ${v.k}"><span>${esc(v.who)}</span><span class="due${left < 30 ? ' soon' : ''}">${days(Math.max(0, left))} to answer</span></div><h3>${esc(v.title)}</h3><p>${esc(v.text)}</p>
+      <div class="opts">${v.opts.map((o, i) => `<button data-a="ans" data-id="${P.id}" data-i="${i}"${dis(o.ok === false)}>${esc(o.l)}<small>${esc(o.h)}</small></button>`).join('')}</div></div>`;
+  }).join('') : '<p class="dim">No petitions on your desk.</p>';
+  if (S.pets.length) h += '<p class="small">If a deadline passes, the cautious option is taken for you.</p>';
+  const news = S.log.slice(0, 8);
+  if (news.length) h += `<div class="card brief"><h3>Latest</h3>${news.map((e) => `<p class="${e.k}"><span class="dim">Y${Math.floor(e.day / YEAR) + 1} d${e.day % YEAR}</span> · ${esc(e.t)}</p>`).join('')}</div>`;
+  return h;
+}
+
+const RL: Record<string, string> = { core: 'Core taxes at Hearth', duty: 'Trade duties', head: 'Head tax', mono: 'Shipyard monopoly fees', arms: 'State arms sales', tolls: 'State lane tolls', fees: 'Charter fees from Meridian', outposts: 'State outposts' };
+const CL: Record<string, string> = { fleet: 'Fleet upkeep', lanes: 'Lane administration', yards: 'Running state shipyards', arsenal: 'Running state arsenals', interest: 'Interest to Meridian', advance: 'Repaying advances (at year end)' };
+export function books(E: Econ) {
+  const rv = Object.entries(E.rev).filter((x) => x[1] >= 0.5), cs = Object.entries(E.cost).filter((x) => x[1] >= 0.5);
+  const mx = Math.max(1, ...rv.map((x) => x[1]), ...cs.map((x) => x[1]));
+  const br = (l: string, v: number, c: string) => `<div class="r"><span>${l}</span><div class="bar"><i class="${c}" style="width:${((v / mx) * 100).toFixed(1)}%"></i></div><span>${r0(v)}</span></div>`;
+  return `<h3>The books, per year</h3><p class="small" style="margin-top:0">At today's rates. Next year's budget is what actually comes in.</p>
+    <div class="bars">${rv.map(([k, v]) => br(RL[k], v, '')).join('')}</div>
+    <div class="bars" style="margin-top:8px">${cs.map(([k, v]) => br(CL[k], v, 'c')).join('')}</div>
+    <div class="row" style="margin-top:6px"><span><b>Net per year</b></span><span><b>${r0(E.net)} cr</b></span></div>`;
+}
+
+function policy(S: GameState, E: Econ) {
+  const ind = (Object.keys(IND) as IndKey[]).map((k) => {
+    const cd = (S.cooldown[k] ?? 0) - S.day;
+    return `<div class="ind"><div class="h"><b>${IND[k]}</b><span class="small" style="margin:0">${cd > 0 ? `Can change again in ${days(cd)}` : ''}</span></div>
+      <div class="seg" role="group" aria-label="${IND[k]}">${(['state', 'charter', 'open'] as const).map((m) => `<button data-a="ind" data-k="${k}" data-m="${m}" aria-pressed="${S.ind[k] === m}">${MODE_LABEL[m]}</button>`).join('')}</div>
+      <p class="small">${IND_INFO[k][S.ind[k]]}</p></div>`;
+  }).join('');
+  const m = S.mer;
+  const mood = hostile(S) ? 'Hostile. It runs contraband yards that cut your monopoly income by 15%, sells arms to the Maw, hikes tolls where it can and funds the opposition in Kessa Ring.'
+    : m.op < 25 ? 'Cold. It funds the opposition in Kessa Ring and hikes tolls where it can.' : m.op > 70 ? 'Friendly. It wants more charters and will lend freely.' : 'Businesslike.';
+  const ch = (Object.keys(S.ind) as IndKey[]).filter((k) => S.ind[k] === 'charter').map((k) => IND[k]);
+  return `<div class="card"><h3>Who runs what</h3><p class="small" style="margin-top:0">Changing an industry costs 1 authority. Nationalising a charter costs ${S.flags.council ? 5 : 3}.</p>${ind}</div>
+  <div class="card"><h3>Rates</h3>
+    <div class="rl"><label for="tariff">Tariff on trade</label><b id="tariffV">${S.tariff}%</b></div><input type="range" id="tariff" data-in="tariff" min="0" max="30" step="1" value="${S.tariff}">
+    <div class="rl"><label for="toll">Toll on state lanes</label><b id="tollV">${S.toll}%</b></div><input type="range" id="toll" data-in="toll" min="0" max="30" step="1" value="${S.toll}">
+    <p class="small">Higher tolls earn more per hauler but slow trade along your lanes.</p></div>
+  <div class="card" id="books">${books(E)}</div>
+  <div class="card"><h3>Treasury</h3>
+    <div class="row"><span>Reserve</span><span>${r0(S.reserve)} cr · new savings keep ${pct(eff(S))}%</span></div>
+    <div class="row"><span>Owed to Meridian</span><span>${r0(S.debt)} cr${S.debt ? ` · ${pct(rate(S))}% a year` : ''}</span></div>
+    <div class="row"><span>Advanced this year</span><span>${S.adv} cr · repay ${r0(S.adv * 1.3)}</span></div>
+    <div class="btns"><button data-a="draw"${dis(S.reserve < 1)}>Draw 50 from reserve</button><button data-a="adv"${dis(S.adv >= 120)}>Advance 60 from next year</button><button data-a="loan">Borrow 100 from Meridian</button><button data-a="repay"${dis(S.debt < 1 || avail(S) < 1)}>Repay 50</button></div>
+    <p class="small">An advance costs 78 out of next year's budget. A Meridian loan costs interest every year and gives Meridian leverage over you.</p></div>
+  <div class="card"><div class="who mer"><span>Meridian Combine</span></div><h3>The cluster's great company</h3>
+    <div class="big"><b>${r0(m.op)}</b><span class="dim">opinion of you</span></div><div class="bar" style="margin:8px 0"><i style="width:${m.op}%;background:var(--mer)"></i></div>
+    <p class="small">${mood}</p>${rows(merPress(S))}
+    <div class="row"><span>Cash</span><span>${r0(m.cash)} cr</span></div>
+    <div class="row"><span>Charters held</span><span>${ch.length ? ch.join(', ') : 'None'}</span></div>
+    <div class="row"><span>Lanes owned · toll</span><span>${S.lanes.filter((l) => l.o === 'mer').length} · ${m.toll}%</span></div>
+    <div class="row"><span>Works at outposts</span><span>${S.sys.filter((s) => s.dev === 'mer').length}</span></div>
+    <div class="row"><span>Leverage over you</span><span>${S.debt ? lev(S).toFixed(1) + '×' : 'None'}</span></div>
+    <div class="row"><span>Political weight</span><span>${r0(merPower(S))}${S.flags.council ? ' · sits on your council' : ''}</span></div>
+    <p class="small">Weight comes from charters, cash, lanes and works. At 70 Meridian starts making demands; at 110 it wants a seat on your council.</p></div>`;
+}
+
+function system(S: GameState, ui: UI, E: Econ) {
+  const s = sys(S, ui.sel), F = S.fleet, here = fleetAt(S) === s.id, heading = F.path.length && F.path[F.path.length - 1] === s.id;
+  const fleetBtn = here ? '<button disabled>The fleet is here</button>'
+    : heading ? `<button disabled>Fleet arriving in ${days(fleetEta(S, s.id))}</button>`
+    : `<button data-a="fleet" data-id="${s.id}">Send the fleet (${days(fleetEta(S, s.id))})</button>`;
+  const laneBtn = s.k !== 'haven' ? `<button data-a="pick" data-id="${s.id}"${dis(S.ind.lanes === 'charter')}>Build a lane from here</button>` : '';
+  const cool = S.day < S.foughtUntil;
+  if (s.k === 'cap') {
+    const a = ARMS[S.ind.arms];
+    return `<div class="card"><div class="who"><span>Capital</span></div><h2>${esc(s.name)}</h2><p>${esc(s.desc)}</p>
+      <div class="row"><span>Population</span><span>${r1(s.pop)}m</span></div><div class="row"><span>Output</span><span>${r0(E.out[0])}</span></div>
+      <div class="row"><span>Trade through Hearth</span><span>${r0(E.tv[0])}</span></div><div class="btns">${laneBtn}${fleetBtn}</div></div>
+    <div class="card"><h3>The navy</h3><div class="big"><b>${r1(fleetStr(S))}</b><span class="dim">strength</span></div>
+      <div class="row"><span>Warships (${F.ships.length})</span><span>${r1(hullStr(S))}</span></div>
+      <div class="row"><span>Levied crews</span><span>${r1(levyStr(S))}</span></div>
+      ${mercStr(S) ? `<div class="row"><span>Mercenaries (${days(S.mercs.until - S.day)} left)</span><span>${S.mercs.str}</span></div>` : ''}
+      <div class="row"><span>Position</span><span>${F.path.length ? `To ${esc(sys(S, F.path[F.path.length - 1]).name)}, ${days(fleetEta(S, F.path[F.path.length - 1]))}` : esc(sys(S, F.at).name)}</span></div>
+      <div class="btns"><button data-a="ship"${dis(avail(S) < a.c)}>Commission a warship (${a.c} cr)</button>${S.ind.arms === 'open' ? `<button data-a="mercs"${dis(avail(S) < 70)}>Hire mercenaries (70 cr, 3 years)</button>` : ''}</div>
+      <p class="small">Each warship costs 5 cr a year. Under the current arms policy a new hull has ${pct(a.q)}% quality.</p></div>`;
+  }
+  if (s.k === 'haven') {
+    const p = S.pir.str, g = 0.3 * armsFactor(S) + E.total * 0.0006 + (hostile(S) ? 0.3 : 0);
+    return `<div class="card"><div class="who k-pir"><span>Pirate haven</span></div><h2>${esc(s.name)}</h2><p>${esc(s.desc)}</p>
+      <div class="big"><b>${r1(p)}</b><span class="dim">pirate strength</span></div>
+      <div class="row"><span>Growth</span><span>${sg(g)} a year</span></div>
+      <div class="row"><span>Feeding on trade</span><span>${sg(E.total * 0.0006)}</span></div>
+      ${hostile(S) ? '<div class="row"><span>Arms sold by a hostile Meridian</span><span>+0.3</span></div>' : ''}
+      <div class="row"><span>Arms reaching them</span><span>${armsFactor(S) === 1 ? 'Little (state arms)' : armsFactor(S) < 1.5 ? 'Some (charter)' : 'Plenty (open market)'}</span></div>
+      <div class="row"><span>Raids</span><span>${p < 2 ? 'Too weak to raid' : `About one every two years, at strength ${r1(p * 0.5)}`}</span></div>
+      <p class="small">They raid rich targets close to the Maw. A fleet parked here blockades them: no raids, and growth slows to 40%.</p>
+      <div class="btns">${fleetBtn}${here ? `<button data-a="assault"${dis(cool || p < 2)}>${p < 2 ? 'Nothing to storm' : cool ? 'Regrouping' : `Assault the Maw (${pct(assaultOdds(S))}% odds)`}</button>` : ''}</div></div>`;
+  }
+  if (s.k === 'site') {
+    const conn = S.lanes.some((l) => l.a === s.id || l.b === s.id);
+    return `<div class="card"><div class="who"><span>Unclaimed system · ${esc(s.res)}</span></div><h2>${esc(s.name)}</h2>
+      <p>${s.dev === 'mer' ? 'Meridian runs works here. Its output trades through your cluster and pays duties.' : s.dev === 'state' ? 'A state outpost. It pays you 12 cr a year directly, and its output trades.' : conn ? 'Connected by a lane, so it can be developed. Meridian will do it if it has the cash; you can do it first.' : 'Nobody will develop it until a lane reaches it.'}</p>
+      ${s.dev ? `<div class="row"><span>Output</span><span>${r0(E.out[s.id])}</span></div><div class="row"><span>Trade</span><span>${r0(E.tv[s.id])}</span></div>` : ''}
+      <div class="btns">${!s.dev ? `<button data-a="develop" data-id="${s.id}"${dis(!conn || avail(S) < 110)}>Found a state outpost (110 cr)</button>` : ''}${laneBtn}${fleetBtn}</div></div>`;
+  }
+  const c = s, P = pressures(S, c, E), d = sumP(P), T = c.gov.known ? TRAIT[c.gov.trait] : TRAIT.hidden;
+  const obl = (['duty', 'head', 'levy', 'mono'] as Obl[]).map((o) => {
+    const inC = c.compact[o], imp = imposed(S, c, o), neg = `<button data-a="neg" data-id="${c.id}" data-o="${o}"${dis(S.auth < 2)}>Negotiate</button>`;
+    let ctl = '';
+    if (!c.sec) {
+      if (o === 'head' || o === 'levy') ctl = `<button data-a="imp" data-id="${c.id}" data-o="${o}">${c.imp[o] ? 'Lift' : 'Impose'}</button>${inC ? '' : ' ' + neg}`;
+      else if (!inC) ctl = neg;
+    }
+    return `<div class="obl"><div><b>${OBL[o]}</b> <span class="chip${inC ? ' ok' : ''}">${inC ? 'In compact' : 'Not in compact'}</span><div class="s">${imp ? (inC ? 'Imposed, accepted' : 'Imposed, resented') : 'Not imposed'}${o === 'duty' && c.free ? ' · free port' : ''}. ${OBL_DESC[o]}</div></div><div>${ctl}</div></div>`;
+  }).join('');
+  return `<div class="card"><div class="who"><span>${c.sec ? 'Independent since rebellion' : c.min ? 'Colony · Velan homeworld' : 'Colony'}</span></div><h2>${esc(c.name)}</h2><p>${esc(c.desc)}</p>
+    <div class="row"><span>Population · output</span><span>${r1(c.pop)}m · ${r0(E.out[c.id])}</span></div>
+    <div class="row"><span>Trade</span><span>${r0(E.tv[c.id])}</span></div>
+    <div class="row"><span>Remits to you</span><span>${r0(E.rm[c.id] || 0)} cr a year</span></div>
+    ${militia(S, c) ? `<div class="row"><span>Colonial militia</span><span>${r1(militia(S, c))}</span></div>` : ''}
+    ${c.rebels > 0.05 || c.sec ? `<div class="row"><span>Rebels</span><span class="neg">${r1(c.rebels)}</span></div>` : ''}
+    <div class="btns">${!c.sec ? `<button data-a="grant" data-id="${c.id}"${dis(avail(S) < 40)}>Send a grant (40 cr, goodwill +${grantVal(S, c)})</button>` : ''}${fleetBtn}${laneBtn}${c.sec && here ? `<button data-a="restore" data-id="${c.id}"${dis(cool)}>${cool ? 'Regrouping' : `Restore by force (${pct(restoreOdds(S, c.id))}% odds)`}</button>` : ''}</div></div>
+  ${c.sec ? '' : `<div class="card"><h3>Goodwill</h3><div class="big"><b>${r0(c.gw)}</b><span class="${d >= 0 ? 'pos' : 'neg'}">${sg(d)} a year</span></div><div class="bar" style="margin:8px 0"><i style="width:${c.gw}%;background:${c.gw >= 55 ? 'var(--good)' : c.gw >= 30 ? 'var(--st)' : 'var(--pir)'}"></i></div>${rows(P)}
+    <p class="small">Below 30, rebels start to arm. At 10 or less, with rebels stronger than the fleet there, the colony breaks away.</p></div>`}
+  <div class="card"><h3>The compact</h3><p class="small" style="margin-top:0">What ${esc(c.name)} accepts that it owes you. Negotiating costs 2 authority; success chance now ${pct(negChance(S, c))}%.</p>${obl}</div>
+  <div class="card"><h3>Governor ${esc(c.gov.name)}</h3><p><b>${T[0]}.</b> ${T[1]}</p>
+    ${c.gov.known && c.gov.trait === 'corrupt' ? `<div class="row"><span>Skimming</span><span class="neg">${r0(E.sk[c.id] || 0)} cr a year</span></div>` : ''}
+    <div class="btns"><button data-a="audit" data-id="${c.id}"${dis(c.gov.known || avail(S) < 25 || S.auth < 1 || c.sec)}>${c.gov.known ? 'Audited' : 'Audit (25 cr, 1 authority)'}</button><button data-a="recall" data-id="${c.id}"${dis(S.auth < 2 || c.sec)}>Recall (2 authority)</button></div></div>
+  <div class="card ledger"><h3>What ${esc(c.name)} remembers</h3>${c.ledger.length ? c.ledger.map((e) => `<p><span class="dim">Y${Math.floor(e.day / YEAR) + 1}</span> · ${esc(e.t)} <span class="${e.v >= 0 ? 'pos' : 'neg'}">${sg(e.v)}</span></p>`).join('') : '<p class="dim">Nothing yet.</p>'}</div>`;
+}
+
+const AUTO_LABEL: Record<EventType, string> = { petition: 'A petition arrives', raid: 'Pirates raid', unrest: 'A colony falls into unrest', secession: 'A colony declares independence', year: 'A new year (budget) begins', info: 'Fleet arrivals and minor news' };
+function logTab(S: GameState, ui: UI) {
+  const by = new Map<number, typeof S.log>();
+  for (const e of S.log) { const y = Math.floor(e.day / YEAR) + 1; if (!by.has(y)) by.set(y, []); by.get(y)!.push(e); }
+  return `<div class="card"><h3>Pause automatically when…</h3>${(Object.keys(AUTO_LABEL) as EventType[]).map((k) => `<label class="check"><input type="checkbox" data-auto="${k}"${ui.auto[k] ? ' checked' : ''}> ${AUTO_LABEL[k]}</label>`).join('')}
+    <div class="btns">${ui.ask ? '<button data-a="reset">Yes, start over</button><button data-a="noreset">Keep playing</button>' : '<button data-a="ask">Start a new game</button>'}</div></div>`
+    + ([...by.entries()].map(([y, L]) => `<div class="card brief"><h3>Year ${y}</h3>${L.map((e) => `<p class="${e.k}"><span class="dim">Day ${e.day % YEAR}</span> · ${esc(e.t)}</p>`).join('')}</div>`).join('') || '<p class="dim">Nothing has happened yet.</p>');
+}
+
+export function overModal(S: GameState) {
+  const o = S.over!, s = o.st;
+  return `<div class="card" role="dialog" aria-modal="true" aria-labelledby="ovt"><div class="who"><span>Year ${Math.min(yearOf(S), S.years)}</span></div><h2 id="ovt">${esc(o.t)}</h2><p>${esc(o.x)}</p>
+    <div class="big" style="margin:10px 0"><b>${s.score}</b><span class="dim">score</span></div>
+    <div class="row"><span>Cluster output</span><span>${s.gdp}</span></div><div class="row"><span>Colonies still held</span><span>${s.held} of 4</span></div>
+    <div class="row"><span>Average goodwill</span><span>${s.avg}</span></div><div class="row"><span>Owed to Meridian</span><span>${s.debt} cr</span></div>
+    <div class="btns"><button class="play" data-a="reset">Play again</button><button data-a="view">Look at the map</button></div></div>`;
+}

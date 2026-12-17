@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Stars Our Hearts Desire</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Ccircle cx=%2216%22 cy=%2216%22 r=%229%22 fill=%22%23f1e6cc%22/%3E%3Cellipse cx=%2216%22 cy=%2216%22 rx=%2215%22 ry=%225%22 fill=%22none%22 stroke=%22%23f1e6cc%22 stroke-width=%222%22 transform=%22rotate(-18 16 16)%22/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><h1>The Stars Our Hearts Desire</h1><div class="tag">Space government simulator · prototype</div></div>
+  <div class="clock" id="clock"></div>
+  <div class="stats" id="stats"></div>
+</header>
+<main class="wrap">
+  <div class="left">
+    <section class="mapbox" aria-label="Star map">
+      <svg id="map" viewBox="0 0 1000 650" role="img" aria-label="Map of the Hearth cluster"></svg>
+      <div class="hint" id="hint"></div>
+    </section>
+    <div class="glance" id="glance" aria-label="The cluster at a glance"></div>
+  </div>
+  <section class="side">
+    <nav class="tabs" id="tabs" aria-label="Panels"></nav>
+    <div id="panel"></div>
+  </section>
+</main>
+<div id="toast" role="status"></div>
+<div id="modal" class="modal" hidden></div>
+<script type="module" src="/src/ui/main.ts"></script>
+</body>
+</html>

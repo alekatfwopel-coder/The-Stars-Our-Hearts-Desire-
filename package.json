@@ -1,0 +1,32 @@
+{
+  "name": "the-stars-our-hearts-desire",
+  "version": "0.1.0",
+  "description": "A space government simulator: you set the rules, independent actors run the economy.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -p . && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -p .",
+    "test": "vitest run",
+    "balance": "tsx scripts/balance.ts",
+    "check": "npm run typecheck && npm test && npm run balance"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/alekatfwopel-coder/the-stars-our-hearts-desire-.git"
+  },
+  "license": "UNLICENSED",
+  "bugs": {
+    "url": "https://github.com/alekatfwopel-coder/the-stars-our-hearts-desire-/issues"
+  },
+  "homepage": "https://github.com/alekatfwopel-coder/the-stars-our-hearts-desire-#readme",
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3",
+    "vite": "^6.4.6",
+    "vitest": "^3.2.7"
+  },
+  "private": true,
+  "type": "module"
+}
