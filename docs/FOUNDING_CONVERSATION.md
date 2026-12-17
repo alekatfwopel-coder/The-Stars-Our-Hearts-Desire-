@@ -2,7 +2,7 @@
 
 This is the complete design conversation between Alexandros (the project owner) and Claude that led to this repository, from the first pitch to the first push. It is here so any agent working on the project, Claude Code or Codex, has the full context: what the owner wants, why things are the way they are, and what was tried.
 
-**Precedence:** if this document and `AGENTS.md` or `docs/DESIGN.md` disagree, those two files win; they hold the current decisions. This file is history and intent. The owner's own words (marked **Alexandros**) are quoted exactly, typos included. Claude's replies are reproduced as given, minus web citation markup.
+**Precedence:** if this document and `AGENTS.md` or `docs/DESIGN.md` disagree, those two files win; they hold the current decisions. This file is history and intent. The owner's own words (marked **Alexandros**) are quoted exactly, typos included. Claude's replies keep every point and decision but are lightly condensed in places, without web citation markup. Section 3 summarises the prototype build, not every line of it.
 
 ---
 
