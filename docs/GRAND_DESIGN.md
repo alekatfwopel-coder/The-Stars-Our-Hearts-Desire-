@@ -101,7 +101,7 @@ Each alien race leans toward one way of running things, and humans, the adaptabl
 - **The network is their nervous system.** Lanes and communications decide whether distant choirs stay in touch or drift apart, which makes those two sectors more important to them than to anyone else.
 - **As a minority in someone else's empire** they are the hardest people to govern: a choir can't be split, bought piece by piece or played off against itself. It bargains as one.
 
-If they still feel too collective in play, the fallback is to make choirs smaller, one per city instead of one per world, so even a single Khlalomn world has several choirs that disagree.
+The owner has accepted this design. If they feel too collective in play, the agreed fallback is to make choirs smaller, one per city instead of one per world, so even a single Khlalomn world has several choirs that disagree.
 
 ### 4.4 Variants
 
@@ -177,6 +177,8 @@ Private actors produce, carry and sell; you tax, regulate and choose who may do 
 | Emigration | You control who leaves | Companies recruit and ship settlers | People move freely and vote with their feet | Phase 4 |
 
 In the finished game a charter goes to a named company through bids, with terms (share, length, obligations). Charters expire and come up for renewal, and holders lobby, threaten or bribe to keep them.
+
+**Monopolies are hard to change.** Much of the game's texture comes from the different starting positions, not from flipping switches. Establishing a monopoly, state or chartered, takes great political effort. Abandoning one is easier, but it is a large sacrifice, because getting it back is so hard. Once changed, an industry stays as it is for years. The best moment to change course is when a charter runs out.
 
 ### 5.2 Companies
 
@@ -298,6 +300,7 @@ Each phase ends with a complete, balanced, playable game. Phases are in order, b
 - First-game guidance: hints delivered as petitions or notes, not a wall of text.
 - Legibility pass: every number traceable to its causes in one or two clicks.
 - **A second company**, so a charter is a choice between bidders. Charter terms (share, length) and renewals.
+- **Monopolies hard to change:** establishing one takes great political effort; abandoning one is easier but a large sacrifice (section 5.1).
 - Fix what the playtests find.
 
 **Done when:** the owner enjoys a full game and can say why things happened; the balance check passes with a new bot that plays the companies against each other.
@@ -356,13 +359,12 @@ What comes:
 
 ## 10. Open questions for the owner
 
-1. **The Khlalomn:** does the case in section 4.3 answer the worry that they're too collective? If not, the fallback (several choirs per world) or a different fourth race.
-2. **Creeds and ideologies:** you mentioned ideological loyalty as something colonies may or may not owe. Should religions or ideologies be a full system, or just one obligation in the compact?
-3. **Playable empires:** can the player pick any of the eight, including the Khlalomn and the Haskari? (The plan assumes yes.)
-4. **Length:** two centuries at today's speed of one year a minute is about 3 hours 20 minutes at 1× and under an hour at 4×. Does that feel right for a full game?
-5. **Planets:** is a star system one world, as now, or should systems hold several planets and habitats?
-6. **Losing:** should a coup or company takeover let you play on as the new regime (the proposal in section 6)?
-7. **Ambitions for release:** a game for yourself and friends, a free web game, or something to sell one day? This mostly affects when we invest in art, sound and multiplayer.
+1. **Creeds and ideologies:** you mentioned ideological loyalty as something colonies may or may not owe. Should religions or ideologies be a full system, or just one obligation in the compact?
+2. **Playable empires:** can the player pick any of the eight, including the Khlalomn and the Haskari? (The plan assumes yes.)
+3. **Length:** two centuries at today's speed of one year a minute is about 3 hours 20 minutes at 1× and under an hour at 4×. Does that feel right for a full game?
+4. **Planets:** is a star system one world, as now, or should systems hold several planets and habitats?
+5. **Losing:** should a coup or company takeover let you play on as the new regime (the proposal in section 6)?
+6. **Ambitions for release:** a game for yourself and friends, a free web game, or something to sell one day? This mostly affects when we invest in art, sound and multiplayer.
 
 ## 11. Decision log
 
@@ -381,3 +383,5 @@ What comes:
 | 2026-12-17 | The Velan renamed the Antar: the sector's ancient rulers, displaced by humans | Gives the setting a fallen order older than the Hegemony, and the Antar an air of antiquity. |
 | 2026-12-17 | The Oru renamed the Khlalomn, kept on probation | The owner worried they are too collective for a game about centralization; section 4.3 makes the case. |
 | 2026-12-17 | Some variants are shared across races | An Antari can be Integrated, for example. Ways of life cross racial lines. |
+| 2026-12-17 | Keep the Khlalomn | The owner accepted the case in section 4.3. Fallback if they play too collective: one choir per city. |
+| 2026-12-17 | Monopolies are hard to change | Starting positions give the game its texture. Establishing a monopoly takes great political effort; abandoning one is easier but a large sacrifice. |
