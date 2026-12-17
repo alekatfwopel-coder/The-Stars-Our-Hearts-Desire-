@@ -1,16 +1,15 @@
 // Scripted players used by the balance check and tests. Each bot acts once a
 // month of game time. They are deliberately simple: the point is to catch a
-// single strategy becoming dominant, not to play well.
+// single strategy becoming dominant, not to play well. Like the player, they act only through commands (run).
 import {
-  answer, assault, avail, bid, buildLane, charterIndustry, chartersOf, commission, grant, moveFleet, newGame, advance, rival, score, setIndustry,
-  setRate, YEAR, type CoId, type GameState, type IndKey, type Petition,
+  avail, bid, chartersOf, newGame, advance, rival, run, score, YEAR, type CoId, type GameState, type IndKey, type Petition,
 } from '../src/sim';
 
 export type Bot = (S: GameState) => void;
 
 const lowest = (S: GameState) => S.sys.filter((s) => s.k === 'col' && !s.sec).sort((a, b) => a.gw - b.gw)[0];
 const answerAll = (S: GameState, pick: (type: string, P: Petition) => number) => {
-  for (const P of [...S.pets]) answer(S, P.id, pick(P.type, P));
+  for (const P of [...S.pets]) run(S, { type: 'answer', id: P.id, i: pick(P.type, P) });
 };
 
 export const BOTS: Record<string, Bot> = {
@@ -21,31 +20,31 @@ export const BOTS: Record<string, Bot> = {
   charterer: (S) => {
     answerAll(S, (t) => (t === 'loan' && S.debt > 100) || (t === 'lobby' && S.fleet.ships.length >= 8) ? 1 : 0);
     const low = lowest(S);
-    if (low && low.gw < 45 && avail(S) >= 40) grant(S, low.id);
-    if (avail(S) >= 70 && S.fleet.ships.length < 8) commission(S);
+    if (low && low.gw < 45 && avail(S) >= 40) run(S, { type: 'grant', id: low.id });
+    if (avail(S) >= 70 && S.fleet.ships.length < 8) run(S, { type: 'commission' });
   },
 
   /** Keeps every monopoly, builds its own lanes, refuses Meridian, hunts pirates. */
   statist: (S) => {
     answerAll(S, (t) => (['charter', 'loan', 'freeport', 'council', 'tariffcut', 'precedence'].includes(t) ? 1 : 0));
     for (const [a, b] of [[0, 3], [0, 4], [3, 6], [0, 5], [4, 8]]) {
-      if (!S.lanes.some((l) => (l.a === a && l.b === b) || (l.a === b && l.b === a))) { buildLane(S, a, b); break; }
+      if (!S.lanes.some((l) => (l.a === a && l.b === b) || (l.a === b && l.b === a))) { run(S, { type: 'lane', a, b }); break; }
     }
     const low = lowest(S);
-    if (low && low.gw < 40 && avail(S) >= 40) grant(S, low.id);
-    if (avail(S) >= 70 && S.fleet.ships.length < 9) commission(S);
+    if (low && low.gw < 40 && avail(S) >= 40) run(S, { type: 'grant', id: low.id });
+    if (avail(S) >= 70 && S.fleet.ships.length < 9) run(S, { type: 'commission' });
     const F = S.fleet;
     if (!F.path.length) {
-      if (F.at === 9) { if (S.pir.str >= 2) assault(S); else moveFleet(S, 0); }
-      else if (F.ships.length >= 7 && S.pir.str > 4) moveFleet(S, 9);
+      if (F.at === 9) { if (S.pir.str >= 2) run(S, { type: 'assault' }); else run(S, { type: 'fleet', to: 0 }); }
+      else if (F.ships.length >= 7 && S.pir.str > 4) run(S, { type: 'fleet', to: 9 });
     }
   },
 
   /** Opens every market as soon as it has the authority, keeps them open (declines charter offers), and otherwise answers yes. */
   liberal: (S) => {
-    for (const k of ['ships', 'arms', 'lanes'] as const) setIndustry(S, k, 'open');
+    for (const k of ['ships', 'arms', 'lanes'] as const) if (S.ind[k] !== 'open') run(S, { type: 'industry', k, mode: 'open' });
     answerAll(S, (t) => (t === 'charter' ? 1 : t === 'renew' ? 2 : (t === 'loan' && S.debt > 100) || (t === 'lobby' && S.fleet.ships.length >= 6) ? 1 : 0));
-    if (avail(S) >= 42 && S.fleet.ships.length < 6) commission(S);
+    if (avail(S) >= 42 && S.fleet.ships.length < 6) run(S, { type: 'commission' });
   },
 
   /**
@@ -63,17 +62,17 @@ export const BOTS: Record<string, Bot> = {
       if (t === 'council' || t === 'tariffcut') return 1;
       return (t === 'loan' && S.debt > 100) || (t === 'lobby' && S.fleet.ships.length >= 8) ? 1 : 0;
     });
-    if (S.ind.ships === 'state') charterIndustry(S, 'ships', 'mer');
-    if (S.ind.arms === 'state') charterIndustry(S, 'arms', 'ost');
+    if (S.ind.ships === 'state') run(S, { type: 'charter', k: 'ships', co: 'mer' });
+    if (S.ind.arms === 'state') run(S, { type: 'charter', k: 'arms', co: 'ost' });
     const low = lowest(S);
-    if (low && low.gw < 45 && avail(S) >= 40) grant(S, low.id);
-    if (avail(S) >= 70 && S.fleet.ships.length < 8) commission(S);
+    if (low && low.gw < 45 && avail(S) >= 40) run(S, { type: 'grant', id: low.id });
+    if (avail(S) >= 70 && S.fleet.ships.length < 8) run(S, { type: 'commission' });
   },
 
   /** Squeezes everyone: high tariff, head tax and levy everywhere, refuses relief. Should lose or score badly. */
   greedy: (S) => {
-    setRate(S, 'tariff', 25);
-    for (const c of S.sys) if (c.k === 'col' && !c.sec) { c.imp.head = true; c.imp.levy = true; }
+    if (S.tariff !== 25) run(S, { type: 'rate', which: 'tariff', v: 25 });
+    for (const c of S.sys) if (c.k === 'col' && !c.sec) for (const o of ['head', 'levy'] as const) if (!c.imp[o]) run(S, { type: 'impose', id: c.id, o });
     answerAll(S, (t) => (t === 'exempt' ? 2 : t === 'repudiate' ? 1 : t === 'aid' ? 1 : 0));
   },
 };

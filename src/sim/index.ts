@@ -5,4 +5,6 @@ export * from './core';
 export * from './actions';
 export * from './petitions';
 export * from './tick';
+export * from './commands';
+export * from './save';
 export { rand } from './rng';

@@ -1,5 +1,6 @@
 // Core data types for the simulation. The whole game state is one plain,
 // JSON-serialisable object (GameState) so it can be saved, loaded and tested.
+import type { LoggedCommand } from './commands';
 
 export type Obl = 'duty' | 'head' | 'levy' | 'mono';
 export type IndKey = 'ships' | 'lanes' | 'arms';
@@ -86,7 +87,8 @@ export interface Over {
 }
 
 export interface GameState {
-  v: 3;
+  v: 4;
+  seed: number | null;       // the seed the game started from; null for a game migrated from an older save, which can't be replayed
   rng: number;               // seeded RNG state (see rng.ts)
   day: number;               // whole days elapsed; a year is YEAR days
   frac: number;              // fractional day carried between frames
@@ -117,6 +119,7 @@ export interface GameState {
   acc: { rev: number; cost: number }; // accrued this year
   lastRev: number;
   over: null | Over;
+  cmds: LoggedCommand[];     // every command given, in order (see commands.ts)
 }
 
 /** Per-tick economic snapshot computed by econ(). Never stored in state. */
