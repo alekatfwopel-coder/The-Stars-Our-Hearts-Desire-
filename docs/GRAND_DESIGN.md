@@ -182,7 +182,7 @@ In the finished game a charter goes to a named company through bids, with terms 
 
 ### 5.2 Companies
 
-Several companies with their own cash, opinion of you, interests and political weight. They bid for charters, lend money, build lanes and sites, lobby, and, when shut out, turn to smuggling, arming pirates and funding your opposition. A company can operate in several empires, which makes it leverage for you and against you. *Today: one company, Meridian.*
+Several companies with their own cash, opinion of you, interests and political weight. They bid for charters, lend money, build lanes and sites, lobby, and, when shut out, turn to smuggling, arming pirates and funding your opposition. A company can operate in several empires, which makes it leverage for you and against you. *Today: two companies, the Meridian Combine and House Ostrevan, bidding for ten-year charters that come up for renewal.*
 
 ### 5.3 Budget and money
 
@@ -208,7 +208,7 @@ Between a core province and a foreign ally sits a **ladder of autonomy**: core w
 
 You are the state, not a ruler. Each empire has a **government type** with its own **power blocs** (for example, the Chancery, the navy and the old families in the Restoration; trading houses and dock guilds in the Free Ports; the great houses and the elders at the Antari Throne). Blocs support or oppose you, and their support feeds your **authority**, the second currency you spend to push past what others think they owe you.
 
-Leaders change through elections, successions or coups, and a new leader shifts what the blocs want. A revolution can even change your government type. The game goes on, because you are the state, not the person. *Today: authority exists as a number from 0 to 10; Meridian's council seat is the first bloc-like rule. The rest: phase 4.*
+Leaders change through elections, successions or coups, and a new leader shifts what the blocs want. A revolution can even change your government type. The game goes on, because you are the state, not the person. *Today: authority exists as a number from 0 to 10, gained once a year for reasons the game shows; Meridian's council seat is the first bloc-like rule. The rest: phase 4.*
 
 ### 5.7 Expansion: colony ships and hyperlanes
 
@@ -283,8 +283,8 @@ Each phase ends with a complete, balanced, playable game. Phases are in order, b
 | Phase | Name | The game at the end of it |
 |---|---|---|
 | 0 | Prototype | **Done.** One cluster, one empire, one company, three industries, pirates, 30 years. |
-| 1 | Prove the core | The same slice, fun and readable for a new player, with two companies bidding for charters. |
-| 2 | Foundations for scale | The same game on a data model that can hold many empires, races and a big map. |
+| 1 | Prove the core | **Built; waiting on playtests.** The same slice, fun and readable for a new player, with two companies bidding for charters. |
+| 2 | Foundations for scale | **Started** (commands, save migration). The same game on a data model that can hold many empires, races and a big map. |
 | 3 | Expansion and the lane network | Colony ships, beacons, dark lanes; a game grows from a few worlds to twenty or more. |
 | 4 | Politics at home | Government types, power blocs, leaders, more obligations, governors with ambitions, the ladder of autonomy. |
 | 5 | Neighbours | Rival AI empires in peace: borders, trade, treaties, companies crossing borders. The Antar as a full race. |
@@ -297,10 +297,10 @@ Each phase ends with a complete, balanced, playable game. Phases are in order, b
 ### Phase 1: prove the core
 **Goal:** before building more, make sure the core is fun: managing actors who don't do what you want.
 - The owner plays full games and files what's confusing, boring or great as GitHub issues.
-- First-game guidance: hints delivered as petitions or notes, not a wall of text.
-- Legibility pass: every number traceable to its causes in one or two clicks.
-- **A second company**, so a charter is a choice between bidders. Charter terms (share, length) and renewals.
-- **Monopolies hard to change:** establishing one takes great political effort; abandoning one is easier but a large sacrifice (section 5.1).
+- First-game guidance: hints delivered as petitions or notes, not a wall of text. *Done (#5).*
+- Legibility pass: every number traceable to its causes in one or two clicks. *Done (#5).*
+- **A second company**, so a charter is a choice between bidders. Charter terms (share, length) and renewals. *Done (#3).*
+- **Monopolies hard to change:** establishing one takes great political effort; abandoning one is easier but a large sacrifice (section 5.1). *Done (#4).*
 - Fix what the playtests find.
 
 **Done when:** the owner enjoys a full game and can say why things happened; the balance check passes with a new bot that plays the companies against each other.
@@ -309,11 +309,11 @@ Each phase ends with a complete, balanced, playable game. Phases are in order, b
 ### Phase 2: foundations for scale
 **Goal:** change the data model once, now, so phases 3–10 don't each need a rewrite. Mostly invisible to the player.
 - `GameState` holds a list of **empires**; systems have an owner. The player is one empire among them.
-- Every action becomes a **command**, a plain object like `{ day, empire, type, args }` applied by the simulation. The player, bots and later AI empires all issue commands. This gives replays and save debugging for free, and multiplayer later.
+- Every action becomes a **command**, a plain object like `{ day, empire, type, args }` applied by the simulation. The player, bots and later AI empires all issue commands. This gives replays and save debugging for free, and multiplayer later. *Done (#6), without the `empire` field until there are empires.*
 - **Population groups** (race, variants, size, mood) replace the single population number.
 - Content (races, variants, empires, maps) moves into data files.
 - A map that zooms and pans, ready for 60+ systems.
-- Saves migrate between versions instead of breaking.
+- Saves migrate between versions instead of breaking. *Done (#6).*
 
 **Done when:** today's scenario plays the same on the new model; a test replays a whole game from its command log and gets an identical result; a 60-system test map runs smoothly at the top speed.
 **Split:** one agent owns the model change (it touches everything, so it must have a single owner). The other works on the map view and content files, against types agreed early in a draft PR.
