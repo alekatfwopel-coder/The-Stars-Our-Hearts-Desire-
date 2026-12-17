@@ -3,7 +3,7 @@
 // the current state each time, so they always show live numbers.
 import { AID_REASON, CHARTER_YEARS, CO, COS, IND, OBL, PETITION_DAYS, YEAR } from './data';
 import { avail, coOp, coPower, emit, fleetAt, fleetEta, holder, lev, led, live, negChance, note, rateAt, rival, sys } from './core';
-import { award, bid, borrow, moveFleet, renewFee, settleCharter } from './actions';
+import { award, bid, borrow, changeBlock, changeCost, charterIndustry, moveFleet, renewFee, settleCharter } from './actions';
 import { rand, pickIndex } from './rng';
 import type { CoId, GameState as G, IndKey, Obl, PetitionParams } from './types';
 
@@ -20,11 +20,12 @@ const days = (n: number) => (n === 1 ? '1 day' : `${n} days`);
 export const PETITIONS: Record<string, (S: G, p: PetitionParams) => PetitionView> = {
   charter: (S, p) => {
     const k = p.k as IndKey, co = p.co ?? 'mer', I = CO[co], fee = I.fee + OFFER_EXTRA, nm = IND[k].toLowerCase();
+    const cost = changeCost(S, k, co), ok = S.ind[k] !== 'charter' && bid(S, k, co, OFFER_EXTRA).ok && !changeBlock(S, k, co);
     return {
       who: I.name, k: co, title: `Charter offer: ${IND[k]}`,
       text: `${I.short} offers ${fee} cr for the exclusive ${nm} charter for ${CHARTER_YEARS} years, plus ${pct(I.share)}% of what it earns from it each year. ${I.run[k]}${k === 'lanes' && S.lanes.some((l) => l.o === 'state') ? ' Your state lanes would be sold to it at 25 cr each.' : ''}`,
       opts: [
-        { l: 'Grant the charter', h: `+${fee} cr now · ${I.short} opinion +8`, ok: S.ind[k] !== 'charter', f: () => { award(S, k, co, fee); coOp(S, co, 8); note(S, `You granted ${I.name} the ${nm} charter for ${CHARTER_YEARS} years.`); } },
+        { l: 'Grant the charter', h: `+${fee} cr now · ${cost} authority · ${I.short} opinion +8`, ok, f: () => { if (!charterIndustry(S, k, co, OFFER_EXTRA)) coOp(S, co, 2); } },
         { l: 'Decline', h: `${I.short} opinion −4`, f: () => coOp(S, co, -4) },
       ], d: 1,
     };
@@ -38,12 +39,12 @@ export const PETITIONS: Record<string, (S: G, p: PetitionParams) => PetitionView
       who: I.name, k: co, title: `Renewing the ${nm} charter`,
       text: `${I.name}'s ${nm} charter runs out in ${days(Math.max(0, ch.until - S.day))}. It asks to renew for ${CHARTER_YEARS} more years for ${fee} cr, still paying you ${pct(ch.share)}% of its earnings. `
         + (rb.ok ? `${R.name} offers ${rb.fee} cr and ${pct(R.share)}% to take it over. ${R.run[k]}` : `${R.short} is not bidding: ${rb.why}`)
-        + ' Letting a charter run out costs no authority and angers the holder far less than revoking it.',
+        + ' Renewing, handing it over or opening the market costs no authority now, and angers the holder far less than ending a charter early.',
       opts: [
         { l: 'Renew', h: `+${fee} cr · ${I.short} opinion +4`, f: () => settleCharter(S, k, 'renew') },
         { l: `Give it to ${R.short}`, h: rb.ok ? `+${rb.fee} cr · ${I.short} −10 · ${R.short} +8` : 'Not bidding', ok: rb.ok, f: () => settleCharter(S, k, r) },
         { l: 'Open the market', h: `${I.short} opinion −6`, f: () => settleCharter(S, k, 'open') },
-        { l: 'Take it into state hands', h: nl ? `Buy its ${nl} lanes for ${nl * 25} cr · ${I.short} −10` : `${I.short} opinion −10`, ok: avail(S) >= nl * 25, f: () => settleCharter(S, k, 'state') },
+        { l: 'Take it into state hands', h: `${changeCost(S, k, 'state', true)} authority · ${nl ? `buy its ${nl} lanes for ${nl * 25} cr · ` : ''}${I.short} −10`, ok: avail(S) >= nl * 25 && !changeBlock(S, k, 'state', true), f: () => settleCharter(S, k, 'state') },
       ], d: 0,
     };
   },
@@ -228,7 +229,7 @@ export function expirePetitions(S: G) {
 export function maybePetition(S: G) {
   if (rand(S) > 0.17) return;
   const C: [string, PetitionParams, number][] = [], m = S.co.mer;
-  const nonCh = (Object.keys(S.ind) as IndKey[]).filter((k) => S.ind[k] !== 'charter');
+  const nonCh = (Object.keys(S.ind) as IndKey[]).filter((k) => S.ind[k] !== 'charter' && (S.cooldown[k] ?? 0) <= S.day);
   for (const co of COS) {
     const c = S.co[co];
     if (nonCh.length && c.op >= 30 && c.cash >= CO[co].fee + OFFER_EXTRA) C.push(['charter', { k: nonCh[pickIndex(S, nonCh.length)], co }, co === 'mer' ? 1.6 : 1]);

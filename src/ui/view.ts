@@ -1,7 +1,7 @@
 // Rendering: pure functions from (game state, UI state) to HTML/SVG strings.
 // No game rules live here; anything the player can learn comes from src/sim.
 import {
-  CHARTER_YEARS, CO, COS, IND, IND_INFO, MODE_LABEL, OBL, OBL_DESC, TRAIT, YEAR, armsFactor, armsTerms, assaultOdds, avail, bid, charterPay,
+  CHARTER_YEARS, CO, COS, IND, IND_INFO, LOCK_YEARS, MODE_LABEL, changeCost, OBL, OBL_DESC, TRAIT, YEAR, armsFactor, armsTerms, assaultOdds, avail, bid, charterPay,
   chartersOf, coPower, coPress, cols, dayOfYear, eff, fleetAt, fleetEta, fleetStr, grantVal, holder, hostile, hullStr, imposed, laneCheck, lev,
   levyStr, mercStr, militia, negChance, pressures, rate, restoreOdds, sumP, sys, yearOf, PETITIONS,
   type CoId, type Econ, type EventType, type GameState, type IndKey, type Obl, type Pressure, type Sys,
@@ -152,7 +152,7 @@ export function books(E: Econ) {
 /** The two companies' bids for an industry's charter. */
 function bids(S: GameState, k: IndKey) {
   const ch = S.charters[k], nm = IND[k].toLowerCase();
-  return `<div class="bids"><p class="small" style="margin-top:0">Who should hold the ${nm} charter for the next ${CHARTER_YEARS} years? ${ch ? `Taking it from ${CO[ch.co].short} before it runs out costs 2 authority and angers it.` : 'Chartering costs 1 authority.'}</p>
+  return `<div class="bids"><p class="small" style="margin-top:0">Who should hold the ${nm} charter for the next ${CHARTER_YEARS} years? ${ch ? `Taking it from ${CO[ch.co].short} before it runs out costs ${changeCost(S, k, 'mer')} authority and angers it.` : `Chartering it costs ${changeCost(S, k, 'mer')} authority.`}</p>
     ${COS.map((co) => {
       const b = bid(S, k, co);
       return `<div class="bid"><div class="who ${co}"><span>${CO[co].name}</span>${b.ok ? `<span>${b.fee} cr now · ${pct(b.share)}% a year</span>` : ''}</div><p class="small">${esc(CO[co].run[k])}</p>
@@ -198,11 +198,14 @@ function policy(S: GameState, ui: UI, E: Econ) {
   const ind = (Object.keys(IND) as IndKey[]).map((k) => {
     const cd = (S.cooldown[k] ?? 0) - S.day, ch = S.charters[k];
     const held = ch ? `<p class="small"><b class="k-${ch.co}">${CO[ch.co].name}</b> holds it through year ${thru(ch.until)} (${days(ch.until - S.day)} left) and pays you ${pct(ch.share)}% of what it earns from it: ${r0(charterPay(S, E, k))} cr a year. ${esc(CO[ch.co].run[k])}</p>` : '';
-    return `<div class="ind"><div class="h"><b>${IND[k]}</b><span class="small" style="margin:0">${cd > 0 ? `Can change again in ${days(cd)}` : ''}</span></div>
-      <div class="seg" role="group" aria-label="${IND[k]}">${(['state', 'charter', 'open'] as const).map((m) => `<button data-a="ind" data-k="${k}" data-m="${m}" aria-pressed="${S.ind[k] === m}">${MODE_LABEL[m]}</button>`).join('')}</div>
+    return `<div class="ind"><div class="h"><b>${IND[k]}</b><span class="small" style="margin:0">${cd > 0 ? `Can change again in ${cd > YEAR ? `${Math.ceil(cd / YEAR)} years` : days(cd)}` : ''}</span></div>
+      <div class="seg" role="group" aria-label="${IND[k]}">${(['state', 'charter', 'open'] as const).map((m) => {
+        const on = S.ind[k] === m && m !== 'charter', c = changeCost(S, k, m === 'charter' ? 'mer' : m);
+        return `<button data-a="ind" data-k="${k}" data-m="${m}" aria-pressed="${S.ind[k] === m}">${MODE_LABEL[m]}${on ? '' : `<small>${S.ind[k] === m ? 'Change holder · ' : ''}${c} authority</small>`}</button>`;
+      }).join('')}</div>
       <p class="small">${IND_INFO[k][S.ind[k]]}</p>${held}${ui.bids === k ? bids(S, k) : ''}</div>`;
   }).join('');
-  return `<div class="card"><h3>Who runs what</h3><p class="small" style="margin-top:0">Changing an industry costs 1 authority. Nationalising a charter costs ${S.flags.council ? 5 : 3}. Charters run ${CHARTER_YEARS} years; when one runs out you can renew it, give it to the other company or end it, without spending authority.</p>${ind}</div>
+  return `<div class="card"><h3>Who runs what</h3><p class="small" style="margin-top:0">Monopolies are hard to change. Making an open market a monopoly takes great political effort; giving up a state monopoly is cheaper, but winning it back is hard. After a change, an industry stays as it is for ${LOCK_YEARS} years. Charters run ${CHARTER_YEARS} years; when one runs out you can renew it, give it to the other company or open the market without spending authority.</p>${ind}</div>
   <div class="card"><h3>Rates</h3>
     <div class="rl"><label for="tariff">Tariff on trade</label><b id="tariffV">${S.tariff}%</b></div><input type="range" id="tariff" data-in="tariff" min="0" max="30" step="1" value="${S.tariff}">
     <div class="rl"><label for="toll">Toll on state lanes</label><b id="tollV">${S.toll}%</b></div><input type="range" id="toll" data-in="toll" min="0" max="30" step="1" value="${S.toll}">

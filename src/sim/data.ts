@@ -53,6 +53,8 @@ export const ARMS: Record<'state' | 'open', { c: number; q: number }> = { state:
 
 /** How long a charter runs before it comes up for renewal. */
 export const CHARTER_YEARS = 10;
+/** After you change who runs an industry, it stays that way for this long. */
+export const LOCK_YEARS = 5;
 /** A renewal petition arrives this many days before a charter runs out. */
 export const RENEW_NOTICE = 180;
 

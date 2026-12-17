@@ -41,9 +41,9 @@ export const BOTS: Record<string, Bot> = {
     }
   },
 
-  /** Opens every market early, keeps them open (declines charter offers), and otherwise answers yes. */
+  /** Opens every market as soon as it has the authority, keeps them open (declines charter offers), and otherwise answers yes. */
   liberal: (S) => {
-    if (S.day < YEAR) { setIndustry(S, 'ships', 'open'); setIndustry(S, 'arms', 'open'); setIndustry(S, 'lanes', 'open'); }
+    for (const k of ['ships', 'arms', 'lanes'] as const) setIndustry(S, k, 'open');
     answerAll(S, (t) => (t === 'charter' ? 1 : t === 'renew' ? 2 : (t === 'loan' && S.debt > 100) || (t === 'lobby' && S.fleet.ships.length >= 6) ? 1 : 0));
     if (avail(S) >= 42 && S.fleet.ships.length < 6) commission(S);
   },
@@ -63,7 +63,8 @@ export const BOTS: Record<string, Bot> = {
       if (t === 'council' || t === 'tariffcut') return 1;
       return (t === 'loan' && S.debt > 100) || (t === 'lobby' && S.fleet.ships.length >= 8) ? 1 : 0;
     });
-    if (S.day < YEAR) { charterIndustry(S, 'ships', 'mer'); charterIndustry(S, 'arms', 'ost'); }
+    if (S.ind.ships === 'state') charterIndustry(S, 'ships', 'mer');
+    if (S.ind.arms === 'state') charterIndustry(S, 'arms', 'ost');
     const low = lowest(S);
     if (low && low.gw < 45 && avail(S) >= 40) grant(S, low.id);
     if (avail(S) >= 70 && S.fleet.ships.length < 8) commission(S);
