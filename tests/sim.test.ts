@@ -146,8 +146,10 @@ describe('simulation', () => {
     for (const c of S.sys.filter((x) => x.k === 'col')) {
       expect(Object.values(E.rp[c.id]).reduce((a, b) => a + b, 0)).toBeCloseTo(E.rm[c.id], 10);
     }
+    advance(S, YEAR - (S.day % YEAR) - 1); // the last day of the year
+    S.pets = []; // so no petition deadline spends authority on the way
     const before = S.auth, d = sumP(authPress(S));
-    advance(S, YEAR - (S.day % YEAR));
+    advance(S, 1);
     expect(S.auth).toBe(Math.max(0, Math.min(100, before + d)));
   });
 
