@@ -11,6 +11,7 @@ import { cargoCost, gateBlock, GATE_COST, GATE_OUTFIT, KIT_POP, launch, nearestG
 import type { CoId, GameState as G, Imposable, IndKey, Mode, Obl, ProgKey, Sys, Trait } from './types';
 import { appointsGov, art, installPuppet, mayImpose } from './autonomy';
 import { tariffCap } from './war';
+import { invadeBlock } from './conquest';
 
 export type Msg = string | undefined;
 
@@ -212,7 +213,7 @@ export function sendGateway(S: G, id: number): Msg {
 }
 
 export function moveFleet(S: G, to: number): Msg {
-  if (!local(S, to)) return 'The navy cannot enter another realm. Defend the contested port on your side of the border.';
+  if (!local(S, to)) { const why = invadeBlock(S, to); if (why) return S.war ? why : 'The navy cannot enter another realm in peacetime.'; }
   const F = S.fleet;
   if (!F.path.length && F.at === to) return 'The fleet is already there.';
   if (F.path.length) {

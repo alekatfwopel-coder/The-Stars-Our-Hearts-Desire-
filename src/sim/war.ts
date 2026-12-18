@@ -5,6 +5,7 @@ import { BRANCHES } from './abroad';
 import { avail, coll, dist, emit, fleetAt, hullStr, led, live, mercStr, militia, note, sys } from './core';
 import { CO, YEAR } from './data';
 import { relPress } from './diplomacy';
+import { annex, assaultTarget, defenders, GARRISON_COST, recallNavy } from './conquest';
 import { addPetition } from './petitions';
 import { GRUDGE_YEARS, grudge, napNotice, RIVALS, tariffOnYou, type Government, type Rival } from './neighbours';
 import { EMPIRES, worldsOf } from './region';
@@ -14,8 +15,9 @@ import type { CoId, GameState as G, Sys } from './types';
 /**
  * hired: companies whose fleets are under contract for this war. report: the last battle, force by force.
  * cause: the grievances the war was declared over. demand: what the enemy will exact if you lose.
+ * held: its worlds your navy has taken, which it may cede at the peace.
  */
-export interface War { enemy: Rival; front: number; battle: number; wins: number; losses: number; hired: CoId[]; report: string[]; cause: string[]; demand: Demand }
+export interface War { enemy: Rival; front: number; battle: number; wins: number; losses: number; hired: CoId[]; report: string[]; cause: string[]; demand: Demand; held: number[] }
 /** What a victorious enemy exacts: indemnities, or (if your tariff was its grievance) a cap on your tariff. */
 export type Demand = 'indemnity' | 'tariff';
 /** Indemnities: 40 cr a year for three years. A tariff cap: your tariff no higher than 10% for five years. */
@@ -96,9 +98,9 @@ export function declare(S: G, id: Rival, incoming = false) {
   const cause = incoming ? causeOf(S, g) : [`You challenged ${EMPIRES[id].short}`];
   const demand: Demand = incoming && S.tariff > PEACE_TARIFF && grievances(S, g).some(x => x.tariff) ? 'tariff' : 'indemnity';
   g.relations = 0;
-  S.war = { enemy: id, front: c.id, battle: S.day + YEAR, wins: 0, losses: 0, hired: [], report: [], cause, demand };
+  S.war = { enemy: id, front: c.id, battle: S.day + YEAR, wins: 0, losses: 0, hired: [], report: [], cause, demand, held: [] };
   S.pets = S.pets.filter(p => p.p.realm !== id);
-  const msg = `${incoming ? `${EMPIRES[id].short} goes to war over ${cause[0].replace(/^Your /, 'your ').replace(/^Its /, 'its ')}` : 'You challenged ' + EMPIRES[id].short} at ${c.name}. First battle in 360 days.`;
+  const msg = incoming ? `${EMPIRES[id].short} goes to war at ${c.name}. Its grievance: ${cause[0]}. First battle in 360 days.` : `You challenged ${EMPIRES[id].short} at ${c.name}. First battle in 360 days.`;
   note(S, msg, 'bad'); emit(S, 'unrest', msg, c.id);
 }
 
@@ -121,6 +123,8 @@ export function hireEscort(S: G, co: CoId) {
 
 /** Every force that would fight the next battle, with its commander's reasons. */
 export function forces(S: G, w: War) {
+  const at = assaultTarget(S);
+  if (at) return assaultForces(S, w, at);
   const c = sys(S, w.front), parts: Force[] = [];
   const navyHere = fleetAt(S) === c.id && S.day >= S.foughtUntil;
   const moved = fleetAt(S) === c.id ? 'still repairing after its last fight' : 'not at the front';
@@ -142,7 +146,22 @@ export function forces(S: G, w: War) {
   const sum = (ks: ForceKind[]) => parts.filter(p => ks.includes(p.k)).reduce((a, p) => a + p.v, 0);
   const ours = sum(['navy', 'levy', 'company', 'mercs', 'militia']), turncoats = turn ? m : 0;
   const enemy = S.neighbours[w.enemy].ships, theirs = enemy + turncoats;
-  return { parts, ours, enemy, turncoats, navy: navyHere, odds: theirs ? ours / (ours + theirs) : 1 };
+  return { parts, ours, enemy, turncoats, navy: navyHere, odds: theirs ? ours / (ours + theirs) : 1, at: null as Sys | null, defence: 0 };
+}
+
+/** Forces when the navy stands at an enemy world: an assault, where only the navy, its crews and mercenaries fight. */
+function assaultForces(S: G, w: War, s: Sys) {
+  const parts: Force[] = [], ready = S.day >= S.foughtUntil;
+  parts.push({ k: 'navy', t: `Navy (${S.fleet.ships.length} warships)`, v: ready ? hullStr(S) : 0, why: ready ? `Carrying the war to ${s.name}.` : 'Still repairing after its last fight.' });
+  let near = 0, far = 0;
+  for (const x of live(S)) { const l = levyOf(S, x); if (dist(x, s) <= LEVY_NEAR) near += l; else far += l; }
+  if (near + far) parts.push({ k: 'levy', t: 'Levied crews', v: ready ? near + far * LEVY_FAR : 0, why: `Aboard the navy, far from their own homes: crews from worlds farther than ${LEVY_NEAR} away fight at half heart.` });
+  for (const co of w.hired) parts.push({ k: 'company', t: `${CO[co].short} fleet`, v: 0, why: 'Contracted to guard your port, not to invade.' });
+  const m = mercStr(S), turn = m && unpaid(S);
+  if (m) parts.push({ k: 'mercs', t: 'Mercenaries', v: turn ? 0 : m, why: turn ? 'Your treasury is in arrears: they will fight for the enemy.' : 'They go where they are paid to go.' });
+  const ours = parts.reduce((a, p) => a + p.v, 0), turncoats = turn ? m : 0, defence = defenders(s);
+  const enemy = S.neighbours[w.enemy].ships, theirs = enemy + defence + turncoats;
+  return { parts, ours, enemy, turncoats, navy: ready, odds: ours / Math.max(0.01, ours + theirs), at: s as Sys | null, defence };
 }
 
 /** The war ends: 'won' sends the enemy's plea for peace to your desk, 'lost' imposes its demand, 'white' ends it without terms. */
@@ -151,8 +170,9 @@ function settle(S: G, w: War, end: 'won' | 'lost' | 'white') {
   g.relations = 25;
   S.flags['peace_' + w.enemy] = S.day + TRUCE_YEARS * YEAR;
   S.war = null;
+  recallNavy(S);
   if (end === 'won') {
-    addPetition(S, 'peace', { realm: w.enemy });
+    addPetition(S, 'peace', { realm: w.enemy, ids: [...w.held] });
     note(S, `${name} sues for peace. Choose your terms. Five-year truce.`, 'good');
   } else if (end === 'white') {
     note(S, `Peace with ${name} without terms. Five-year truce.`);
@@ -167,8 +187,9 @@ function settle(S: G, w: War, end: 'won' | 'lost' | 'white') {
 }
 
 /** The terms a beaten enemy offers: you choose one. */
-export function peaceTerms(S: G, id: Rival) {
+export function peaceTerms(S: G, id: Rival, held: number[] = []) {
   const g = S.neighbours[id], paid = Math.max(0, Math.min(g.cash, REPARATIONS)), t = tariffOnYou(S, g);
+  const cede = held.filter(i => S.sys[i].k === 'foreign' && S.sys[i].owner === id), names = cede.map(i => S.sys[i].name).join(' and ');
   return [
     { l: 'Reparations', h: `${Math.round(paid)} cr now. It will remember paying.`, f: () => {
       g.cash -= paid; S.budget += paid; grudge(S, g, 'Paid you reparations', -10);
@@ -179,6 +200,8 @@ export function peaceTerms(S: G, id: Rival) {
     { l: 'A generous peace', h: `No payment. Relations ${GENEROUS_RELATIONS} and a non-aggression pact.`, f: () => {
       g.relations = GENEROUS_RELATIONS; g.nap = true; delete S.flags['napEnd_' + id];
       note(S, `A generous peace with ${EMPIRES[id].short}: a non-aggression pact, and relations ${GENEROUS_RELATIONS}.`, 'good'); } },
+    ...(cede.length ? [{ l: `Cede ${names}`, h: `${cede.length > 1 ? 'They join' : 'It joins'} your realm with ${Math.round(cede.reduce((a, i) => a + S.sys[i].pop, 0))} million people who did not choose you: a garrison (${GARRISON_COST} cr a year each), a hostile compact, and a grudge for as long as you hold ${cede.length > 1 ? 'them' : 'it'}.`,
+      f: () => { for (const i of cede) annex(S, i); } }] : []),
   ];
 }
 
@@ -206,8 +229,8 @@ export function battleStep(S: G) {
   const c = sys(S, w.front), g = S.neighbours[w.enemy];
   if (c.sec) { settle(S, w, 'lost'); return; }
   if (S.day < w.battle) return;
-  const { parts, ours, navy, enemy, turncoats, odds } = forces(S, w);
-  const won = rand(S) < odds;
+  const { parts, ours, navy, enemy, turncoats, odds, at, defence } = forces(S, w);
+  const won = rand(S) < odds, place = at ?? c;
   const lost = navy ? Math.min(S.fleet.ships.length, won ? 1 : 2) : 0;
   if (lost) S.fleet.ships.splice(0, lost);
   if (navy) S.foughtUntil = S.day + 60;
@@ -215,24 +238,26 @@ export function battleStep(S: G) {
   if (won) {
     w.wins++;
     if (navy) S.flags.navyWon = S.day + YEAR;
-    led(S, c, 'Our port held against the invaders', 4);
+    if (at) w.held.push(at.id);
+    else led(S, c, 'Our port held against the invaders', 4);
   } else {
     w.losses++;
     if (navy) S.flags.navyLost = S.day + YEAR;
-    c.raided = Math.max(c.raided, 0.35);
-    led(S, c, 'Foreign forces sacked the port', -8);
+    if (!at) { c.raided = Math.max(c.raided, 0.35); led(S, c, 'Foreign forces sacked the port', -8); }
   }
   // Worlds whose crews were sent to fight far from home resent it.
-  if (navy) for (const s of live(S)) if (s.id !== c.id && levyOf(S, s) && dist(s, c) > LEVY_NEAR) led(S, s, `Our crews were sent to fight at ${c.name}, far from home`, -2);
+  if (navy) for (const s of live(S)) if (s.id !== place.id && levyOf(S, s) && dist(s, place) > LEVY_NEAR) led(S, s, `Our crews were sent to fight at ${place.name}, far from home`, -2);
   if (turncoats) { S.mercs.until = S.day; }
   for (const co of w.hired) if (S.co[co].op < ESCORT_QUIT) w.hired = w.hired.filter(x => x !== co);
   const fought = parts.filter(p => p.v > 0).map(p => `${p.t} ${p.v.toFixed(1)}`);
-  w.report = [`${c.name} ${won ? 'held' : 'fell'} (day ${S.day}). Odds were ${Math.round(odds * 100)}%.`,
+  const outcome = at ? (won ? `${at.name} taken` : `The assault on ${at.name} failed`) : `${c.name} ${won ? 'held' : 'fell'}`;
+  const them = `${enemy} warships${at ? ` and ${defence.toFixed(1)} of ${at.name}'s defenders` : ''}${turncoats ? ` and ${turncoats} turncoat mercenaries` : ''}`;
+  w.report = [`${outcome} (day ${S.day}). Odds were ${Math.round(odds * 100)}%.`,
     ...parts.map(p => `${p.t}: ${p.v.toFixed(1)}. ${p.why}`),
-    `${EMPIRES[w.enemy].short}: ${enemy} warships${turncoats ? ` and ${turncoats} turncoat mercenaries` : ''}.`,
+    `${EMPIRES[w.enemy].short}: ${them}.`,
     `Ships lost: ${lost} ours, ${enemy - g.ships} theirs.`];
-  const msg = `${c.name} ${won ? 'held' : 'fell'}. ${fought.length ? fought.join(', ') : 'No forces'} (${ours.toFixed(1)}) against ${enemy}${turncoats ? ` and ${turncoats} turncoat mercenaries` : ''}. Ships lost: ${lost} ours, ${enemy - g.ships} theirs.`;
-  note(S, msg, won ? 'good' : 'bad'); emit(S, 'unrest', msg, c.id);
+  const msg = `${outcome}. ${fought.length ? fought.join(', ') : 'No forces'} (${ours.toFixed(1)}) against ${them}. Ships lost: ${lost} ours, ${enemy - g.ships} theirs.`;
+  note(S, msg, won ? 'good' : 'bad'); emit(S, 'unrest', msg, place.id);
   if (!g.ships || w.wins >= 2 || w.losses >= 2) settle(S, w, !g.ships || w.wins >= 2 ? 'won' : 'lost');
   else w.battle = S.day + 180;
 }

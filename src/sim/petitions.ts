@@ -32,8 +32,8 @@ export const PETITIONS: Record<string, (S: G, p: PetitionParams) => PetitionView
     const id = p.realm!;
     return {
       who: EMPIRES[id].name, k: 'col', title: 'A plea for peace',
-      text: `Our fleet is beaten. We ask for peace, and will accept one of these terms. If you do not choose, we will pay what reparations we can.`,
-      opts: peaceTerms(S, id), d: 0,
+      text: `Our fleet is beaten. We ask for peace, and will accept one of these terms.${p.ids?.length ? ` You hold ${p.ids.map((i) => sys(S, i).name).join(' and ')}: we will cede ${p.ids.length > 1 ? 'them' : 'it'} if we must.` : ''} If you do not choose, we will pay what reparations we can.`,
+      opts: peaceTerms(S, id, p.ids ?? []), d: 0,
     };
   },
   treaty: (S, p) => {
@@ -153,7 +153,7 @@ export const PETITIONS: Record<string, (S: G, p: PetitionParams) => PetitionView
     opts: [{ l: 'Borrow 120 cr', ok: S.co.mer.cash >= 120 && !creditFrozen(S), h: '+120 cr now · debt +120', f: () => borrow(S, 120) }, { l: 'Decline', h: 'No change', f: () => {} }], d: 1,
   }),
   aid: (S, p) => {
-    const c = sys(S, p.c!), why = AID_REASON[c.id];
+    const c = sys(S, p.c!), why = AID_REASON[c.id] ?? 'a failed harvest';
     return {
       who: c.name, k: 'col', title: `${c.name} asks for help`, text: `${c.name} asks for 45 cr to deal with ${why}.`,
       opts: [
@@ -317,7 +317,7 @@ export const PETITIONS: Record<string, (S: G, p: PetitionParams) => PetitionView
 };
 
 export function addPetition(S: G, type: string, p: PetitionParams = {}) {
-  if (S.pets.some((x) => x.type === type && x.p.k === p.k && x.p.c === p.c && x.p.co === p.co && x.p.b === p.b)) return;
+  if (S.pets.some((x) => x.type === type && x.p.realm === p.realm && x.p.k === p.k && x.p.c === p.c && x.p.co === p.co && x.p.b === p.b)) return;
   const id = S.pid++;
   S.pets.push({ id, type, p, due: S.day + PETITION_DAYS });
   const v = PETITIONS[type](S, p);

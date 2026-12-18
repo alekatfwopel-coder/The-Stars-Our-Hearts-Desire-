@@ -1,6 +1,7 @@
 // Shared helpers and the economic model. Everything here reads state; the
 // only writers are note/emit/led/coOp, which make small bookkeeping changes.
 import { customs, RIVALS, transit } from './neighbours';
+import { garrisonCost, rulePress, tribute } from './conquest';
 import { abroadIncome, abroadPress } from './abroad';
 /** Years of support a colony founded with construction materials needs (gateways.ts). */
 const KIT_SUPPORT_YEARS = 5;
@@ -214,7 +215,7 @@ export function econ(S: G): Econ {
       }
     }
   }
-  const rev: Record<RevKey, number> = { customs: customs(S), core: out[0] * 1.2, duty: 0, head: 0, mono: 0, arms: 0, tolls: toll.state, fees_mer: 0, fees_ost: 0, outposts: 0 };
+  const rev: Record<RevKey, number> = { customs: customs(S), core: out[0] * 1.2, duty: 0, head: 0, mono: 0, arms: 0, tolls: toll.state, fees_mer: 0, fees_ost: 0, outposts: 0, tribute: 0 };
   const rm: Record<number, number> = {}, sk: Record<number, number> = {}, rp: Econ['rp'] = {}, t = S.tariff / 100;
   for (const s of S.sys) {
     if (s.k === 'site') {
@@ -229,10 +230,11 @@ export function econ(S: G): Econ {
     const ar = S.ind.arms === 'state' ? s.pop * 0.25 * coll(S, s, 'mono') : 0;
     const hd = s.k === 'col' && s.imp.head ? s.pop * 1.2 * coll(S, s, 'head') : 0;
     const f = skim(s), hx = hostile(S, 'mer') ? 0.85 : 1; // hostile Meridian runs contraband yards
-    rev.duty += du * f; rev.mono += mo * f * hx; rev.arms += ar * f * hx; rev.head += hd * f;
+    const tr = tribute(s);
+    rev.duty += du * f; rev.mono += mo * f * hx; rev.arms += ar * f * hx; rev.head += hd * f; rev.tribute += tr;
     if (s.k === 'col') {
-      rm[s.id] = (du + (mo + ar) * hx + hd) * f; sk[s.id] = (du + (mo + ar) * hx + hd) * (1 - f);
-      rp[s.id] = { duty: du * f, mono: mo * hx * f, arms: ar * hx * f, head: hd * f };
+      rm[s.id] = (du + (mo + ar) * hx + hd) * f + tr; sk[s.id] = (du + (mo + ar) * hx + hd) * (1 - f);
+      rp[s.id] = { duty: du * f, mono: mo * hx * f, arms: ar * hx * f, head: hd * f, tribute: tr };
     }
   }
   const pop = live(S).reduce((a, c) => a + c.pop, 0) + sys(S, 0).pop;
@@ -268,6 +270,7 @@ export function econ(S: G): Econ {
     ostrevan: ostCost(S),
     bonds: bondCost(S),
     settlers: settlerCost(S),
+    garrison: garrisonCost(S),
   };
   const revT = Object.values(rev).reduce((a, b) => a + b, 0), costT = Object.values(cost).reduce((a, b) => a + b, 0);
   return { out, tv, total, use, lt, toll, rev, rm, rp, sk, ci, paid, cost, revT, costT, net: revT - costT };
@@ -286,6 +289,7 @@ export function pressures(S: G, c: Sys, E?: Econ): Pressure[] {
     if (ns + nc) push(`Monopolies never agreed to (${ns} state, ${nc} charter)`, -(ns + nc * 0.5) * m);
   }
   if (S.war) push('War weariness', -1);
+  for (const p of rulePress(S, c)) push(p.t, p.v);
   if (S.regime.type === 'assembly') push('Its deputies sit in your assembly', 1);
   for (const p of peoplePress(S, c)) push(p.t, p.v);
   if (COMMS[S.comms].gw) push(COMMS[S.comms].why, COMMS[S.comms].gw);

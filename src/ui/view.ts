@@ -2,7 +2,7 @@
 // No game rules live here; anything the player can learn comes from src/sim.
 import {
   AUTH_COST, AUTH_MAX, CHARTER_YEARS, PROG, PROGS, PROG_ABOLISH, PROG_CREEP, PROG_FUND_MAX, PROG_RAMP, PROG_OVER, abolishCost, fundingAt, progE, progMaturity, CO, COS, authPress, IND, IND_INFO, LOCK_YEARS, MODE_LABEL, changeCost, OBL, OBL_DESC, TRAIT, YEAR, armsTerms, assaultOdds, avail, bid, charterPay,
-  score, forces, warRisk, demandText, peaceBlock, tariffCap, escortBlock, escortStr, ESCORT_COST, declarationBlock, frontier, ambition, constituency, creditFrozen, chartersOf, coPower, coPress, cols, dayOfYear, budgetLeft, OVERFLOW, OVERFLOWS, fleetAt, fleetEta, fleetStr, grantLabel, grantVal, holder, hostile, hullStr, imposed, lev,
+  score, forces, invadeBlock, defenders, GARRISON_COST, warRisk, demandText, peaceBlock, tariffCap, escortBlock, escortStr, ESCORT_COST, declarationBlock, frontier, ambition, constituency, creditFrozen, chartersOf, coPower, coPress, cols, dayOfYear, budgetLeft, OVERFLOW, OVERFLOWS, fleetAt, fleetEta, fleetStr, grantLabel, grantVal, holder, hostile, hullStr, imposed, lev,
   levyStr, mercStr, militia, negChance, pirPress, pirateBase, patrolReport, pressures, rate, restoreOdds, sumP, sys, yearOf, PETITIONS,
   FOUNDER, COLONISTS, COLONY_COST, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, voyage, BOND_BLOCK, BOND_YEARS, OST_LOAN, OST_YEARS, bondCost, bondRate, bondRoom, creditPress, debtService, instalment, ostCost, ostRate, ostRefusal, totalDebt,
   EMPIRES, HOME, REALM, midName, REALM_LANES, DARK_LANES, REGION_BOX, realmWorld, worldsOf, foreignColonies, foreignWorld, currentWorld, canTrade, tradeIncome, dispatchCost, outlook, relPress, POLICY, others, tie, borders, foreignTariff, tariffOnYou, BRANCHES, abroadIncome, tradesIn, canNap, canOpenLanes, transit, LANES_AT, NAP_AT, NAP_COST,
@@ -295,6 +295,8 @@ function warPanel(S: GameState) {
   const why = COS.map(co => escortBlock(S, co)).filter((x): x is string => !!x && !x.includes('already') && !x.startsWith('A contract')).map(x => `<p class="small">${lk(x)}</p>`).join('');
   return `<div class="card"><h3 data-tip="t:war">${EMPIRES[w.enemy].short} at ${c.name} · ${w.wins}–${w.losses}</h3>
     <p class="small">Over: ${w.cause.map(esc).join('; ')}.</p>
+    ${f.at ? `<p class="tt" data-tip="t:conquest">The navy stands at ${esc(f.at.name)}: the next battle is an assault on it, against ${f.enemy} warships and ${r1(f.defence)} of its defenders. Win, and you hold it until the peace.</p>` : ''}
+    ${w.held.length ? `<p class="small">You hold ${w.held.map((i) => esc(sys(S, i).name)).join(' and ')}.</p>` : ''}
     <p>Battle in ${w.battle - S.day} days. Our strength ${r1(f.ours)} against ${f.enemy} warships${f.turncoats ? ` and ${r1(f.turncoats)} turncoats` : ''}. Current odds ${pct(f.odds)}%. First to two wins.</p>
     ${list}${why}
     <div class="btns"><button data-a="fleet" data-id="${c.id}"${dis(fleetAt(S) === c.id)}>Defend ${c.name} (${fleetEta(S, c.id)} days)</button>${hire}
@@ -335,8 +337,8 @@ function desk(S: GameState, ui: UI) {
   return h;
 }
 
-const RL: Record<string, string> = { customs: 'Treaty receipts', core: 'Core taxes at Hearth', duty: 'Trade duties', head: 'Head tax', mono: 'Shipyard monopoly fees', arms: 'State arms sales', tolls: 'State lane tolls', fees_mer: 'Charter fees from Meridian', fees_ost: 'Charter fees from House Ostrevan', outposts: 'State outposts' };
-const CL: Record<string, string> = { campaign: 'Campaign', indemnity: 'Indemnities', infrastructure: 'Frontier and port upkeep', fleet: 'Fleet upkeep', supply: 'Blockade supply', lanes: 'Lane administration', yards: 'Running state shipyards', arsenal: 'Running state arsenals', interest: 'Interest to Meridian', advance: 'Repaying advances (at year end)', programs: 'Programs', ostrevan: 'Ostrevan loans', bonds: 'Bond interest', settlers: 'Colony support' };
+const RL: Record<string, string> = { customs: 'Treaty receipts', core: 'Core taxes at Hearth', duty: 'Trade duties', head: 'Head tax', mono: 'Shipyard monopoly fees', arms: 'State arms sales', tolls: 'State lane tolls', fees_mer: 'Charter fees from Meridian', fees_ost: 'Charter fees from House Ostrevan', outposts: 'State outposts', tribute: 'Tribute from conquered worlds' };
+const CL: Record<string, string> = { campaign: 'Campaign', indemnity: 'Indemnities', infrastructure: 'Frontier and port upkeep', fleet: 'Fleet upkeep', supply: 'Blockade supply', lanes: 'Lane administration', yards: 'Running state shipyards', arsenal: 'Running state arsenals', interest: 'Interest to Meridian', advance: 'Repaying advances (at year end)', programs: 'Programs', ostrevan: 'Ostrevan loans', bonds: 'Bond interest', settlers: 'Colony support', garrison: 'Garrisons on conquered worlds' };
 export function books(E: Econ) {
   const rv = Object.entries(E.rev).filter((x) => x[1] >= 0.5), cs = Object.entries(E.cost).filter((x) => x[1] >= 0.5);
   const mx = Math.max(1, ...rv.map((x) => x[1]), ...cs.map((x) => x[1]));
@@ -535,12 +537,21 @@ function treasury(S: GameState) {
     <p class="small">Your people will buy ${room} cr more this year. Bonds pay interest every year and the whole sum when they fall due; then you repay or roll them over at whatever your credit is by then.</p>`;
 }
 
-const RP: Record<string, string> = { duty: 'Trade duties', mono: 'Shipyard monopoly fees', arms: 'State arms sales', head: 'Head tax' };
+const RP: Record<string, string> = { duty: 'Trade duties', mono: 'Shipyard monopoly fees', arms: 'State arms sales', head: 'Head tax', tribute: 'Tribute' };
 /** What a colony sends you, by source, and what its governor keeps once an audit has shown it. */
 function remits(c: Sys, E: Econ) {
   const id = c.id, L = Object.entries(E.rp[id] || {}).filter((x) => x[1] >= 0.5).map(([k, v]) => ({ t: RP[k], v }));
   // The component amounts are already net of any skimming, shown separately after audit.
   return L.length ? `<div class="sub-rows">${rowsF(L, (v) => `${v < 0 ? '−' : ''}${r0(Math.abs(v))} cr`)}</div>` : '';
+}
+
+/** At war with its owner: carry the war to this world, or why not. */
+function invadeCard(S: GameState, id: number) {
+  const why = invadeBlock(S, id), s = sys(S, id), w = S.war!;
+  if (w.held.includes(id)) return `<p class="tt" data-tip="t:conquest">You hold ${esc(s.name)}. ${esc(EMPIRES[w.enemy].short)} may cede it at the peace if you win the war.</p>`;
+  const here = fleetAt(S) === id;
+  return `<p class="small">${lk(`Its people would defend it with strength ${r1(defenders(s))}, alongside ${S.neighbours[w.enemy].ships} warships.`)}</p>
+    <div class="btns"><button data-a="fleet" data-id="${id}" data-tip="t:conquest"${why || here ? ' disabled' : ''}${why ? ` title="${esc(why)}"` : ''}>${here ? 'The navy is here: the next battle is an assault' : `Carry the war to ${esc(s.name)} (${fleetEta(S, id)} days)`}</button></div>${why ? `<p class="small">${esc(why)}</p>` : ''}`;
 }
 
 /** A world of another realm, or a free world. Its annual budget, strategy and diplomatic options. */
@@ -575,6 +586,7 @@ function realmPanel(S: GameState, r: RealmWorld) {
     <p data-tip="t:war">Border war · ${dispute}</p>`;
   const I = EMPIRES[r.emp], W = foreignColonies(S, r.emp), pop = W.reduce((a, x) => a + x.pop, 0), claims = worldsOf(r.emp).length - W.length;
   return `<div class="card"><div class="who"><span style="color:${I.color}">${!r.pop ? `Unsettled world claimed by ${esc(midName(r.emp))}` : `${r.cap ? 'Capital' : 'World'} of ${esc(midName(r.emp))}`}</span></div><h2>${esc(r.name)}</h2>${r.desc ? `<p>${esc(r.desc)}</p>` : ''}
+    ${r.pop && S.war?.enemy === r.emp ? invadeCard(S, r.id) : ''}
     ${r.pop ? row('Population', `about ${mil(r.pop)} million`) + peoples(S, sys(S, r.id)) : `<p>${lk(`No one lives here. ${I.name} claims it as part of the old Hegemony's territory, but has not settled it.`)}</p>`}</div>
     <div class="card"><h2 style="color:${I.color}" data-tip="emp:${r.emp}">${esc(I.name)}</h2><p>${lk(I.desc)}</p>
     ${row('Government', esc(I.gov))}${row('Peoples', esc(I.peoples))}${COS.some((co) => tradesIn(co, g.id)) ? `<div class="row tt" data-tip="abroad:${COS.find((co) => tradesIn(co, g.id))}"><span>Your companies here</span><span>${COS.filter((co) => tradesIn(co, g.id)).map((co) => CO[co].short).join(', ')}</span></div>` : ''}${row('Worlds settled', `${W.length}, about ${mil(pop)} million people`)}${row('Unsettled worlds it claims', `${claims}`)}
@@ -702,7 +714,8 @@ function systemBody(S: GameState, ui: UI, E: Econ) {
     ${remits(c, E)}
     ${militia(S, c) ? `<div class="row"><span class="tt" data-tip="t:militia">Colonial militia</span><span>${r1(militia(S, c))}</span></div>` : ''}
     ${c.rebels > 0.05 || c.sec ? `<div class="row"><span class="tt" data-tip="t:rebels">Rebels</span><span class="neg">${r1(c.rebels)}</span></div>` : ''}
-    <div class="btns">${!c.sec ? `<button data-a="grant" data-id="${c.id}" data-tip="t:relief"${dis(avail(S) < 40 || !grantVal(S, c))}>${grantLabel(S, c)}</button>` : ''}${fleetBtn}${laneBtn}${c.sec && here ? `<button data-a="restore" data-id="${c.id}"${dis(cool)}>${cool ? 'Regrouping' : `Restore by force (${pct(restoreOdds(S, c.id))}% odds)`}</button>` : ''}</div></div>
+    ${c.taken >= 0 && !c.sec ? `<div class="row"><span class="tt" data-tip="t:conquest">Taken in war</span><span>${c.claim ? `from ${esc(EMPIRES[c.claim].short)}, ` : ''}year ${Math.floor(c.taken / YEAR) + 1} · ${c.garrison ? 'garrisoned' : 'no garrison'}</span></div>` : ''}
+    <div class="btns">${c.taken >= 0 && !c.sec ? `<button data-a="garrison" data-id="${c.id}" data-tip="t:conquest">${c.garrison ? 'Withdraw the garrison' : `Garrison it (${GARRISON_COST} cr a year)`}</button>` : ''}${!c.sec ? `<button data-a="grant" data-id="${c.id}" data-tip="t:relief"${dis(avail(S) < 40 || !grantVal(S, c))}>${grantLabel(S, c)}</button>` : ''}${fleetBtn}${laneBtn}${c.sec && here ? `<button data-a="restore" data-id="${c.id}"${dis(cool)}>${cool ? 'Regrouping' : `Restore by force (${pct(restoreOdds(S, c.id))}% odds)`}</button>` : ''}</div></div>
   ${c.sec ? '' : `<div class="card"><h3 class="tt" data-tip="t:goodwill">Goodwill</h3><div class="big" data-tip="gw:${c.id}"><b>${r0(c.gw)}</b><span class="${d >= 0 ? 'pos' : 'neg'}">${sg(d)} a year</span></div><div class="bar" style="margin:8px 0"><i style="width:${c.gw}%;background:${c.gw >= 55 ? 'var(--good)' : c.gw >= 30 ? 'var(--st)' : 'var(--pir)'}"></i></div>${rows(P)}
     <p class="small">Below 30, rebels start to arm. At 10 or less, with rebels stronger than the fleet there, the colony breaks away.</p></div>`}
   ${c.sec ? '' : ladderCard(S, c)}

@@ -44,7 +44,9 @@ export interface Sys {
   k: SysKind;
   owner: EmpId | null;  // the empire that governs it; null for unsettled, free and independent worlds
   seat?: true;          // the capital of another empire (yours is the 'cap')
-  claim?: EmpId;        // the empire whose empty claim this was, before your realm settled it
+  claim?: EmpId;        // the empire whose empty claim this was, before your realm settled it, or that ceded it after a war
+  taken: number;        // day it was ceded to you after a war, -1 if never
+  garrison: boolean;    // a world taken in war: whether you keep a garrison there
   x: number;
   y: number;
   desc: string;
@@ -92,7 +94,7 @@ export interface Fleet {
   ships: number[];   // quality of each warship
 }
 
-export interface PetitionParams { realm?: Rival; c?: number; o?: Obl; k?: IndKey; co?: CoId; b?: number }
+export interface PetitionParams { realm?: Rival; c?: number; o?: Obl; k?: IndKey; co?: CoId; b?: number; ids?: number[] }
 export interface Petition { id: number; type: string; p: PetitionParams; due: number }
 
 export interface LogEntry { day: number; t: string; k: Tone }
@@ -135,7 +137,7 @@ export interface Loan { id: number; left: number; rate: number; pay: number; day
 export interface Bond { id: number; amt: number; rate: number; due: number; day: number }
 
 export interface GameState {
-  v: 37;
+  v: 38;
   player: EmpId;
   comms: Comms;
   mint: Mode;                // who issues money and lends it: a state mint, a chartered bank (Meridian) or private banks (mint.ts)
@@ -199,7 +201,7 @@ export interface Econ {
   toll: Record<Owner, number>;
   rev: Record<RevKey, number>;
   rm: Record<number, number>;
-  rp: Record<number, Record<'duty' | 'mono' | 'arms' | 'head', number>>; // what each colony remits, by source, after skimming
+  rp: Record<number, Record<'duty' | 'mono' | 'arms' | 'head' | 'tribute', number>>; // what each colony remits, by source, after skimming
   sk: Record<number, number>;
   ci: Record<CoId, CoIncome>;  // each company's income, per year, before charter fees
   paid: Record<CoId, number>; // charter fees each company pays you, per year
@@ -209,6 +211,6 @@ export interface Econ {
   net: number;
 }
 export type CoIncome = Record<'base' | 'ships' | 'arms' | 'tolls' | 'works' | 'colonies' | 'abroad', number>;
-export type RevKey = 'customs' | 'core' | 'duty' | 'head' | 'mono' | 'arms' | 'tolls' | 'fees_mer' | 'fees_ost' | 'outposts';
-export type CostKey = 'campaign' | 'indemnity' | 'infrastructure' | 'supply' | 'fleet' | 'lanes' | 'yards' | 'arsenal' | 'interest' | 'advance' | 'programs' | 'ostrevan' | 'bonds' | 'settlers';
+export type RevKey = 'customs' | 'core' | 'duty' | 'head' | 'mono' | 'arms' | 'tolls' | 'fees_mer' | 'fees_ost' | 'outposts' | 'tribute';
+export type CostKey = 'campaign' | 'indemnity' | 'infrastructure' | 'supply' | 'fleet' | 'lanes' | 'yards' | 'arsenal' | 'interest' | 'advance' | 'programs' | 'ostrevan' | 'bonds' | 'settlers' | 'garrison';
 export interface Pressure { t: string; v: number }

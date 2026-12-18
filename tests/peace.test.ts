@@ -16,7 +16,7 @@ it('remembers the wrongs a government goes to war over, and warns you first', ()
   borderThreat(S);
   expect(S.war?.enemy).toBe('marches');
   expect(S.war!.cause.join(' ')).toMatch(/non-aggression pact/);
-  expect(S.log.some((l) => /Marches goes to war over/.test(l.t))).toBe(true);
+  expect(S.log.some((l) => /Marches goes to war at .*Its grievance: .*non-aggression pact/.test(l.t))).toBe(true);
 });
 
 it('caps your tariff when you lose a war over it', () => {

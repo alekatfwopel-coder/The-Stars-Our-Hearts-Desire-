@@ -72,7 +72,7 @@ it('writes a battle report naming every force, and explains each in a tooltip', 
     expect(r.some((l) => l.startsWith('Mercenaries: 3.0'))).toBe(true);
     expect(r.some((l) => l.includes('warships'))).toBe(true);
   }
-  S.war ??= { enemy: 'ports', front: live(S)[0].id, battle: S.day + 100, wins: 0, losses: 0, hired: [], report: [], cause: [], demand: 'indemnity' };
+  S.war ??= { enemy: 'ports', front: live(S)[0].id, battle: S.day + 100, wins: 0, losses: 0, hired: [], report: [], cause: [], demand: 'indemnity', held: [] };
   for (const k of ['navy', 'levy', 'company', 'mercs', 'militia']) expect(tip(S, econ(S), 'force:' + k)!.body).not.toMatch(/NaN|undefined/);
 });
 
