@@ -8,6 +8,7 @@ import {
 } from './core';
 import { expirePetitions, addPetition, maybePetition } from './petitions';
 import { bondRate, creditDaily, rollOver } from './credit';
+import { localProjects } from './governors';
 import { creditFrozen, land } from './actions';
 import { pickIndex, rand } from './rng';
 import type { Econ, GameState as G, IndKey } from './types';
@@ -178,6 +179,7 @@ function monthly(S: G, E: Econ) {
 }
 
 function yearEnd(S: G) {
+  localProjects(S);
   S.auth = clamp(S.auth + sumP(authPress(S)), 0, AUTH_MAX);
   for (const P of Object.values(S.progs)) P!.over *= 1 + PROG_CREEP; // bureaucratic creep
   const unspent = S.budget - S.spent;

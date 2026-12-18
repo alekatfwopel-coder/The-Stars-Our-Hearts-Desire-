@@ -14,7 +14,10 @@ export type Tone = 'info' | 'good' | 'bad';
 export type SysKind = 'cap' | 'col' | 'site' | 'haven' | 'wild'; // wild: an unsettled world a colony can be founded on
 
 export interface LedgerEntry { day: number; t: string; v: number }
-export interface Governor { name: string; trait: Trait; known: boolean }
+export interface Governor {
+  name: string; trait: Trait; known: boolean;
+  support: number; patron: CoId | null; skimming: boolean; next: number;
+}
 
 /**
  * A star system. One shape for every kind keeps the code simple; fields that
@@ -106,7 +109,7 @@ export interface Loan { id: number; left: number; rate: number; pay: number; day
 export interface Bond { id: number; amt: number; rate: number; due: number; day: number }
 
 export interface GameState {
-  v: 15;
+  v: 16;
   seed: number | null;       // the seed the game started from; null for a game migrated from an older save, which can't be replayed
   rng: number;               // seeded RNG state (see rng.ts)
   day: number;               // whole days elapsed; a year is YEAR days

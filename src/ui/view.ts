@@ -2,7 +2,7 @@
 // No game rules live here; anything the player can learn comes from src/sim.
 import {
   AUTH_COST, AUTH_MAX, CHARTER_YEARS, PROG, PROGS, PROG_ABOLISH, PROG_CREEP, PROG_FUND_MAX, PROG_RAMP, PROG_OVER, abolishCost, fundingAt, progE, progMaturity, CO, COS, authPress, IND, IND_INFO, LOCK_YEARS, MODE_LABEL, changeCost, OBL, OBL_DESC, TRAIT, YEAR, armsTerms, assaultOdds, avail, bid, charterPay,
-  score, creditFrozen, chartersOf, coPower, coPress, cols, dayOfYear, eff, fleetAt, fleetEta, fleetStr, grantLabel, grantVal, holder, hostile, hullStr, imposed, laneCheck, lev,
+  score, ambition, constituency, creditFrozen, chartersOf, coPower, coPress, cols, dayOfYear, eff, fleetAt, fleetEta, fleetStr, grantLabel, grantVal, holder, hostile, hullStr, imposed, laneCheck, lev,
   levyStr, mercStr, militia, negChance, pirPress, pressures, rate, restoreOdds, sumP, sys, yearOf, PETITIONS,
   FOUNDER, COLONISTS, COLONY_COST, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, voyage, BOND_BLOCK, BOND_YEARS, OST_LOAN, OST_YEARS, bondCost, bondRate, bondRoom, creditPress, debtService, instalment, ostCost, ostRate, ostRefusal, totalDebt,
   EMPIRES, HOME, REALM, midName, REALM_LANES, DARK_LANES, darkOf, REGION_BOX, realmWorld, worldsOf, settledOf,
@@ -389,7 +389,7 @@ const RP: Record<string, string> = { duty: 'Trade duties', mono: 'Shipyard monop
 /** What a colony sends you, by source, and what its governor keeps once an audit has shown it. */
 function remits(c: Sys, E: Econ) {
   const id = c.id, L = Object.entries(E.rp[id] || {}).filter((x) => x[1] >= 0.5).map(([k, v]) => ({ t: RP[k], v }));
-  if (c.gov.known && (E.sk[id] || 0) >= 0.5) L.push({ t: 'Kept by the governor', v: -E.sk[id] });
+  // The component amounts are already net of any skimming, shown separately after audit.
   return L.length ? `<div class="sub-rows">${rowsF(L, (v) => `${v < 0 ? '−' : ''}${r0(Math.abs(v))} cr`)}</div>` : '';
 }
 
@@ -463,7 +463,7 @@ function system(S: GameState, ui: UI, E: Econ) {
   }
   if (s.unaligned) return `<div class="card"><h2>${esc(s.name)}</h2><p data-tip="t:colony">Free settlement · ${r1(s.pop)}m people. It trades with you but pays no taxes and adds no standing. The assembly must agree to join.</p>
     <div class="btns"><button data-a="accession" data-id="${s.id}">Request terms</button>${fleetBtn}${laneBtn}</div></div>`;
-  const c = s, P = pressures(S, c, E), d = sumP(P), T = c.gov.known ? TRAIT[c.gov.trait] : TRAIT.hidden;
+  const c = s, P = pressures(S, c, E), d = sumP(P), T = c.gov.known || c.gov.trait !== 'corrupt' ? TRAIT[c.gov.trait] : TRAIT.hidden;
   const obl = (['duty', 'head', 'levy', 'mono'] as Obl[]).map((o) => {
     const inC = c.compact[o], imp = imposed(S, c, o), neg = `<button data-a="neg" data-id="${c.id}" data-o="${o}"${dis(S.auth < AUTH_COST.negotiate)}>Negotiate</button>`;
     let ctl = '';
@@ -485,7 +485,8 @@ function system(S: GameState, ui: UI, E: Econ) {
     <p class="small">Below 30, rebels start to arm. At 10 or less, with rebels stronger than the fleet there, the colony breaks away.</p></div>`}
   <div class="card"><h3 class="tt" data-tip="t:compact">The compact</h3><p class="small" style="margin-top:0"><span class="tt" data-tip="neg:${c.id}">Assembly consent ${r0(c.consent)}/100</span>. Negotiating costs ${AUTH_COST.negotiate} <span class="tt" data-tip="t:authority">authority</span>; <span class="tt" data-tip="neg:${c.id}">success chance now ${pct(negChance(S, c))}%</span>.</p>${obl}</div>
   <div class="card"><h3>Governor ${esc(c.gov.name)}</h3><p><b class="tt" data-tip="gov:${c.id}">${T[0]}.</b> ${lk(T[1])}</p>
-    ${c.gov.known && c.gov.trait === 'corrupt' ? `<div class="row"><span>Skimming</span><span class="neg">${r0(E.sk[c.id] || 0)} cr a year</span></div>` : ''}
+    <p class="small" data-tip="gov:${c.id}">${ambition(c.gov)} · ${constituency(c.gov)} · local support ${c.gov.support}/3${c.gov.patron ? ` · backed by ${CO[c.gov.patron].short}` : ''}</p>
+    ${c.gov.known && c.gov.skimming ? `<div class="row"><span>Skimming</span><span class="neg">${r0(E.sk[c.id] || 0)} cr a year</span></div>` : ''}
     <div class="btns"><button data-a="audit" data-id="${c.id}"${dis(c.gov.known || avail(S) < 25 || S.auth < AUTH_COST.audit || c.sec)}>${c.gov.known ? 'Audited' : `Audit (25 cr, ${AUTH_COST.audit} authority)`}</button><button data-a="recall" data-id="${c.id}"${dis(S.auth < AUTH_COST.recall || c.sec)}>Recall (${AUTH_COST.recall} authority)</button></div></div>
   <div class="card ledger"><h3>What ${esc(c.name)} remembers</h3>${c.ledger.length ? c.ledger.map((e) => `<p><span class="dim">Y${Math.floor(e.day / YEAR) + 1}</span> · ${esc(e.t)} <span class="${e.v >= 0 ? 'pos' : 'neg'}">${sg(e.v)}</span></p>`).join('') : '<p class="dim">Nothing yet.</p>'}</div>`;
 }

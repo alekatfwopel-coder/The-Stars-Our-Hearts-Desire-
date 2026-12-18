@@ -1,6 +1,6 @@
 // Everything the player can do. Each action checks its own rules and returns
 // a short message for the UI to show (an error or a confirmation), or undefined.
-import { AUTH_COST, CHARTER_YEARS, CO, COLONY_COST, FOUNDING, PROG, PROG_ABOLISH, PROG_FUND_MAX, PROG_OVER, PROG_RAMP, COS, GOV_NAMES, IND, LOCK_YEARS, OBL, YEAR } from './data';
+import { AUTH_COST, CHARTER_YEARS, CO, COLONY_COST, FOUNDING, PROG, PROG_ABOLISH, PROG_FUND_MAX, PROG_OVER, PROG_RAMP, COS, GOV_NAMES, office, IND, LOCK_YEARS, OBL, YEAR } from './data';
 import {
   armsTerms, avail, clamp, coOp, dist, emit, voyage, fleetRoute, fleetStr, grantText, grantVal, holder, laneCost, laneOf, darkOf, addLane, led, live, militia, negChance, note, sys,
 } from './core';
@@ -283,12 +283,13 @@ export function negotiate(S: G, id: number, o: Obl): Msg {
 export function audit(S: G, id: number): Msg {
   const c = sys(S, id);
   if (!c || c.k !== 'col' || c.unaligned || c.sec) return 'Outside your jurisdiction.';
+  if (c.gov.known) return 'These accounts have already been audited.';
   if (S.auth < AUTH_COST.audit) return `An audit needs ${AUTH_COST.audit} authority.`;
   const e = spend(S, 25);
   if (e) return e;
   S.auth -= AUTH_COST.audit;
   c.gov.known = true;
-  if (c.gov.trait === 'corrupt') {
+  if (c.gov.skimming) {
     note(S, `Audit of ${c.name}: Governor ${c.gov.name} has been keeping a quarter of the colony's remittances.`, 'bad');
     return 'The audit found skimming.';
   }
@@ -303,8 +304,9 @@ export function recall(S: G, id: number): Msg {
   const traits = (['loyalist', 'mercantile', 'autonomist', 'corrupt'] as Trait[]).filter((t) => t !== old.trait);
   const t = traits[pickIndex(S, traits.length)];
   const names = GOV_NAMES.filter((x) => !S.sys.some((s) => s.gov.name === x));
-  c.gov = { name: names[pickIndex(S, names.length)], trait: t, known: t !== 'corrupt' };
-  led(S, c, `Governor ${old.name} was recalled`, popular ? -8 : -2);
+  if (old.patron) coOp(S, old.patron, -5);
+  c.gov = { ...office(S.day + 3 * YEAR), skimming: t === 'corrupt', name: names[pickIndex(S, names.length)], trait: t, known: t !== 'corrupt' };
+  led(S, c, `Governor ${old.name} was recalled`, (popular ? -8 : -2) - old.support * 2);
   note(S, `You recalled ${old.name} from ${c.name}. ${c.gov.name} replaces them.`);
   return undefined;
 }
@@ -394,7 +396,7 @@ export function land(S: G, s: Sys) {
   const by = s.by ?? 'state', F = FOUNDING[by];
   Object.assign(s, {
     k: 'col', unaligned: by === 'ind', pop: F.pop, gw: F.gw, consent: F.consent, found: S.day, by, compact: { ...F.compact }, imp: { head: false, levy: by === 'state' }, min: F.min,
-    gov: { name: gov, trait: F.trait, known: true },
+    gov: { ...office(S.day + 3 * YEAR), name: gov, trait: F.trait, known: true },
   });
   s.base = s.prod;
   const near = S.sys.filter((o) => o !== s && (o.k === 'cap' || (o.k === 'col' && !o.sec && !o.unaligned))).sort((a, b) => dist(a, s) - dist(b, s))[0];
