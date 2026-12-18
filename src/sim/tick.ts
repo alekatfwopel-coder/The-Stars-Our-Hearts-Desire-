@@ -3,7 +3,7 @@
 // and petitions act monthly; the budget rolls over yearly.
 import { BOND_YEARS, CO, CO_COLONY_CASH, FOUNDING, CO_COLONY_COST, COS, FLEET_SPEED, SETTLER_CHANCE, FRONTIER, FRONTIER_POP, PETITION_DAYS, PROG_CREEP, RENEW_NOTICE, YEAR, AUTH_MAX } from './data';
 import {
-  addLane, atMaw, pirateBase, raidsPerYear, armsFactor, clamp, coOp, coPress, consentPress, cols, dist, econ, emit, fleetAt, fleetStr, holder, innov, laneOf, led, lev,
+  addLane, atMaw, imposed, pirateBase, raidsPerYear, armsFactor, clamp, coOp, coPress, consentPress, cols, dist, econ, emit, fleetAt, fleetStr, holder, innov, laneOf, led, lev,
   militia, note, pirPress, pressures, progE, score, sumP, sys, voyage, yearOf,
 } from './core';
 import { expirePetitions, addPetition, maybePetition } from './petitions';
@@ -19,6 +19,7 @@ import { bestRelight, laneYear, RELIGHT_COST } from './lanes';
 import { creditFrozen, land } from './actions';
 import { authPress, politicsYear } from './government';
 import { migrationYear } from './migration';
+import { CREED_REBELS, courtsYear, emergencyAid } from './obligations';
 import { pickIndex, rand } from './rng';
 import type { Econ, GameState as G, IndKey } from './types';
 
@@ -68,7 +69,7 @@ function colonyStep(S: G, E: Econ, dt: number) {
     const d = sumP(pressures(S, c, E));
     c.trend = d;
     c.gw = clamp(c.gw + d * dt, 0, 100);
-    if (c.gw < 30) c.rebels += ((30 - c.gw) / 10) * rebF * (c.rung === 'puppet' ? 0.5 : 1) * dt;
+    if (c.gw < 30) c.rebels += ((30 - c.gw) / 10) * rebF * (c.rung === 'puppet' ? 0.5 : 1) * (imposed(S, c, 'creed') ? CREED_REBELS : 1) * dt;
     else c.rebels = Math.max(0, c.rebels - 0.5 * dt);
     const guard = fleetAt(S) === c.id ? fleetStr(S) : 0;
     if (c.gw <= 10 && c.rebels + militia(S, c) * 0.5 > guard + 3) {
@@ -239,6 +240,7 @@ function yearEnd(S: G) {
   S.auth = clamp(S.auth + sumP(authPress(S)), 0, AUTH_MAX);
   politicsYear(S);
   migrationYear(S);
+  courtsYear(S);
   for (const P of Object.values(S.progs)) P!.over *= 1 + PROG_CREEP; // bureaucratic creep
   settleSpending(S);
   for (const P of Object.values(S.progs)) delete P!.bonus; // last year's extra funding is spent
@@ -246,6 +248,7 @@ function yearEnd(S: G) {
   if (unspent > 0) { const t = overflow(S, unspent); if (t) note(S, t); }
   let nb = S.acc.rev - S.acc.cost - S.adv * 1.3;
   S.lastRev = S.acc.rev;
+  if (nb < 0) nb += emergencyAid(S, -nb);
   if (nb < 0) { const d = Math.min(S.reserve, -nb); S.reserve -= d; nb += d; if (d > 0) note(S, `Costs exceeded revenue; ${Math.round(d)} cr drawn from the reserve.`, 'bad'); }
   if (nb < 0) {
     const loan = creditFrozen(S) ? 0 : Math.min(-nb, Math.max(0, S.co.mer.cash));

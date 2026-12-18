@@ -1,6 +1,6 @@
 // Everything the player can do. Each action checks its own rules and returns
 // a short message for the UI to show (an error or a confirmation), or undefined.
-import { AUTH_COST, CHARTER_YEARS, CO, FOUNDING, PROG, PROG_ABOLISH, PROG_FUND_MAX, PROG_OVER, PROG_RAMP, COS, GOV_NAMES, office, IND, LOCK_YEARS, OBL, YEAR } from './data';
+import { AUTH_COST, CHARTER_YEARS, CO, FOUNDING, PROG, PROG_ABOLISH, PROG_FUND_MAX, PROG_OVER, PROG_RAMP, COS, GOV_NAMES, office, IND, LOCK_YEARS, OBL, IMPOSABLE, YEAR } from './data';
 import {
   atMaw, pirateBase, armsTerms, avail, clamp, coOp, dist, emit, fleetRoute, fleetStr, grantText, grantVal, holder, laneCost, laneOf, darkOf, led, live, local, militia, negChance, note, sys,
 } from './core';
@@ -8,7 +8,7 @@ import { rand, pickIndex } from './rng';
 import { FOUNDING_GROUPS, groupsFor } from './peoples';
 import { claimBlock, isClaim, takeClaim } from './claims';
 import { cargoCost, gateBlock, GATE_COST, GATE_OUTFIT, KIT_POP, launch, nearestGate } from './gateways';
-import type { CoId, GameState as G, IndKey, Mode, Obl, ProgKey, Sys, Trait } from './types';
+import type { CoId, GameState as G, Imposable, IndKey, Mode, Obl, ProgKey, Sys, Trait } from './types';
 import { appointsGov, art, installPuppet, mayImpose } from './autonomy';
 
 export type Msg = string | undefined;
@@ -258,11 +258,12 @@ export function grant(S: G, id: number): Msg {
   return undefined;
 }
 export function grantExemption(S: G, c: Sys, o: Obl) {
-  if (o !== 'head' && o !== 'levy') return;
-  c.imp[o] = false;
-  led(S, c, `Released from the ${OBL[o].toLowerCase()}`, 5);
+  if (!(IMPOSABLE as Obl[]).includes(o)) return;
+  const k = o as Imposable;
+  c.imp[k] = false;
+  led(S, c, `Released from ${OBL[o].toLowerCase().replace(/^the /, '')}`, 5);
 }
-export function toggleImposition(S: G, id: number, o: 'head' | 'levy'): Msg {
+export function toggleImposition(S: G, id: number, o: Imposable): Msg {
   const c = sys(S, id);
   if (!c || c.k !== 'col' || c.unaligned || c.sec) return undefined;
   if (!c.imp[o] && !mayImpose(c, o)) return `As ${art(c.rung)}, ${c.name} cannot be made to pay it.`;

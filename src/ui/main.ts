@@ -258,7 +258,7 @@ const A: Record<string, (d: Data) => string | undefined | void> = {
   mercs: () => cmd({ type: 'mercs' }),
   develop: (d) => cmd({ type: 'develop', id: +d.id! }),
   grant: (d) => cmd({ type: 'grant', id: +d.id! }),
-  imp: (d) => cmd({ type: 'impose', id: +d.id!, o: d.o as 'head' | 'levy' }),
+  imp: (d) => cmd({ type: 'impose', id: +d.id!, o: d.o as sim.Imposable }),
   neg: (d) => cmd({ type: 'negotiate', id: +d.id!, o: d.o as Obl }),
   audit: (d) => cmd({ type: 'audit', id: +d.id! }),
   recall: (d) => cmd({ type: 'recall', id: +d.id! }),

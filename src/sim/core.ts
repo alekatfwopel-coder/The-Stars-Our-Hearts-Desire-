@@ -3,7 +3,7 @@
 import { customs } from './neighbours';
 /** Years of support a colony founded with construction materials needs (gateways.ts). */
 const KIT_SUPPORT_YEARS = 5;
-import { OBL, ARMS, CO, COMPANY_TOWN_CUT, TRADE_INDS, COLONY_OUTFIT, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, COS, EXPECT_CO, EXPECT_COL, FLEET_SPEED, PROG, PROG_RAMP, YEAR } from './data';
+import { OBL, OBLS, IMPOSABLE, OUTSIDE, ARMS, CO, COMPANY_TOWN_CUT, TRADE_INDS, COLONY_OUTFIT, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, COS, EXPECT_CO, EXPECT_COL, FLEET_SPEED, PROG, PROG_RAMP, YEAR } from './data';
 import type { CoId, CoIncome, CostKey, Econ, EventType, GameState as G, IndKey, Lane, Mode, Obl, Owner, Pressure, ProgKey, RevKey, Sys, Tone } from './types';
 import { RUNGS } from './autonomy';
 import { peoplePress } from './migration';
@@ -95,7 +95,8 @@ export function coll(S: G, c: Sys, o: Obl): number {
 }
 export const skim = (c: Sys) => (c.k === 'col' && c.gov.skimming ? 0.75 : 1);
 export function imposed(S: G, c: Sys, o: Obl): boolean {
-  if (c.k === 'col' && (c.rung === 'protectorate' || (c.rung === 'autonomous' && (o === 'head' || o === 'levy')))) return false;
+  if (c.k === 'col' && (c.rung === 'protectorate' || (c.rung === 'autonomous' && (o === 'head' || o === 'levy' || o === 'creed')))) return false;
+  if (o === 'aid' || o === 'appoint') return c.compact[o]; // only by agreement
   if (o === 'duty') return S.tariff > 0 && !c.free;
   if (o === 'mono') return indCount(S, 'open') < 3;
   return c.imp[o];
@@ -134,7 +135,7 @@ export function grantLabel(S: G, c: Sys) {
 
 /** Consent grows as government respects the compact. A garrison cannot compel a vote. */
 export function consentPress(S: G, c: Sys): Pressure[] {
-  const outside = (['head', 'levy', 'duty', 'mono'] as Obl[]).filter(o => imposed(S, c, o) && !c.compact[o]);
+  const outside = OBLS.filter(o => imposed(S, c, o) && !c.compact[o]);
   const target = c.by === 'ind' ? 45 : c.min ? 55 : 70;
   return [
     { t: `Local tradition (toward ${target})`, v: (target - c.consent) / 10 },
@@ -275,7 +276,7 @@ export function pressures(S: G, c: Sys, E?: Econ): Pressure[] {
   const push = (t: string, v: number) => { if (Math.abs(v) >= 0.05) L.push({ t, v }); };
   push('Settling back toward neutral', (50 - c.gw) * 0.1);
   if (imposed(S, c, 'duty') && !c.compact.duty) push(`Trade duties at ${S.tariff}%, outside the compact`, -(1 + S.tariff / 10) * m);
-  for (const o of ['head', 'levy'] as const) if (c.imp[o] && !c.compact[o]) push(`${o === 'head' ? 'Head tax' : 'Military levy'}, outside the compact`, -3 * m);
+  for (const o of IMPOSABLE) if (imposed(S, c, o) && !c.compact[o]) push(`${OBL[o]}, outside the compact`, -OUTSIDE[o] * m);
   if (!c.compact.mono) {
     const ns = indCount(S, 'state'), nc = indCount(S, 'charter');
     if (ns + nc) push(`Monopolies never agreed to (${ns} state, ${nc} charter)`, -(ns + nc * 0.5) * m);
