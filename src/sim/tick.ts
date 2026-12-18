@@ -21,6 +21,7 @@ import { authPress, politicsYear } from './government';
 import { migrationYear } from './migration';
 import { CREED_REBELS, courtsYear, emergencyAid } from './obligations';
 import { mintYear } from './mint';
+import { beaconLit, breed } from './antar';
 import { COMMS } from './comms';
 import { pickIndex, rand } from './rng';
 import type { Econ, GameState as G, IndKey } from './types';
@@ -64,7 +65,7 @@ function colonyStep(S: G, E: Econ, dt: number) {
   for (const c of S.sys) {
     if (c.k !== 'col') continue;
     const o = E.out[c.id] || 1;
-    c.pop *= 1 + (0.01 + (c.sec ? 0 : (c.gw - 50) / 3000) + (c.found >= 0 ? FRONTIER * FOUNDING[c.by ?? 'state'].grow * Math.max(0, 1 - c.pop / FRONTIER_POP) : 0)) * dt; // young colonies grow fast
+    c.pop *= 1 + (0.01 + (c.sec ? 0 : (c.gw - 50) / 3000) + (c.found >= 0 ? FRONTIER * FOUNDING[c.by ?? 'state'].grow * Math.max(0, 1 - c.pop / FRONTIER_POP) : 0)) * breed(c) * dt; // young colonies grow fast; Antar breed slowly
     c.prod += (Math.min(0.015, (E.tv[c.id] / o) * 0.0015) * innov(S) + 0.012 * progE(S, 'industry')) * dt;
     if (c.sec || c.unaligned) continue;
     c.consent = clamp(c.consent + sumP(consentPress(S, c)) * dt, 0, 100);
@@ -194,7 +195,7 @@ function monthly(S: G, E: Econ) {
       const r = !saving && C.cash >= RELIGHT_COST + 30 ? bestRelight(S, co, E) : null;
       if (r) {
         C.cash -= RELIGHT_COST; addLane(S, { a: r.a, b: r.b, o: co });
-        note(S, `${CO[co].short} relit the dark lane between ${sys(S, r.a).name} and ${sys(S, r.b).name}.`);
+        note(S, `${CO[co].short} relit the dark lane between ${sys(S, r.a).name} and ${sys(S, r.b).name}. ${beaconLit(S)}`);
       } else if (c && !saving && C.cash >= GATE_COST + 30) {
         C.cash -= GATE_COST; launch(S, co, CO[co].home, c.id, { col: false, kit: false, gate: true }, 30);
         note(S, `${CO[co].short} sent a gateway ship to ${sys(S, c.id).name}, to link it to ${sys(S, c.to).name}.`);
@@ -221,7 +222,7 @@ function monthly(S: G, E: Econ) {
   }
   if (S.ind.lanes === 'open' && rand(S) < 0.5 / 12) {
  const r = bestRelight(S, 'ind', E), c = bestGate(S, 'ind', E);
-    if (r) { addLane(S, { a: r.a, b: r.b, o: 'ind' }); note(S, `Independent haulers relit the dark lane between ${sys(S, r.a).name} and ${sys(S, r.b).name}.`); }
+    if (r) { addLane(S, { a: r.a, b: r.b, o: 'ind' }); note(S, `Independent haulers relit the dark lane between ${sys(S, r.a).name} and ${sys(S, r.b).name}. ${beaconLit(S)}`); }
     else if (c && !S.voyages.some((v) => v.by === 'ind' && v.cargo.gate)) { launch(S, 'ind', c.to, c.id, { col: false, kit: false, gate: true }, 30); note(S, `Independent haulers sent a gateway ship to ${sys(S, c.id).name}.`); }
   }
   maybePetition(S);

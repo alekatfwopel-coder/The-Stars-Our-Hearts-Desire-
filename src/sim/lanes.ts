@@ -8,6 +8,7 @@ import { addLane, avail, econ, laneOf, led, local, note, sys } from './core';
 import { CO, YEAR } from './data';
 import { mayLight } from './gateways';
 import { addPetition } from './petitions';
+import { beaconLit } from './antar';
 import type { CoId, Econ, GameState as G, Lane, Owner } from './types';
 
 /** What a company pays a year to keep one lane lit. */
@@ -87,7 +88,7 @@ export function relight(S: G, a: number, b: number) {
   if (avail(S) < RELIGHT_COST) return `Relighting costs ${RELIGHT_COST} cr.`;
   S.spent += RELIGHT_COST;
   addLane(S, { a, b, o: 'state' });
-  note(S, `The lane between ${sys(S, a).name} and ${sys(S, b).name} is lit again.`, 'good');
+  note(S, `The lane between ${sys(S, a).name} and ${sys(S, b).name} is lit again. ${beaconLit(S)}`, 'good');
   return undefined;
 }
 

@@ -11,6 +11,7 @@ import { groupsFor, worldGroups } from './peoples';
 import { isClaim } from './claims';
 import type { GameState as G, Pressure } from './types';
 import { companyVoice } from './abroad';
+import { breed, honours } from './antar';
 import { AI_PRINT_MAX, BANK_LINE, BANK_RATE, BANKS_TAX, INFL_KEEP, INFL_PER_CR } from './mint';
 import { partners, rivalsOf, tie, tieTrade, tiesYear } from './ties';
 
@@ -38,6 +39,8 @@ export function relPress(S: G, g: Government): Pressure[] {
     if (c.sec) add(`${c.name}, the Antari seat, broke away from you`, -3);
     else if (c.gw >= 60) add(`${c.name}, the Antari seat, is content (goodwill ${Math.round(c.gw)})`, 1);
     else if (c.gw < 35) add(`${c.name}, the Antari seat, is unhappy (goodwill ${Math.round(c.gw)})`, -2);
+    const h = honours(S);
+    if (h.length) add(`You honour the Antar: ${h.join(' and ')}`, 0.5 * h.length);
   } else if (g.id === 'houses') {
     const t = S.neighbours.throne.relations;
     add(`Follows the Throne's view of you (${Math.round(t)})`, (t - g.relations) / 10);
@@ -134,7 +137,7 @@ function invest(S: G, g: Government) {
   const worlds = worldsOf(g.id).filter((w) => S.sys[w.id].owner === g.id && S.sys[w.id].k === 'foreign'), capital = worlds.find(w => w.cap)!, O = outlook(g.id);
   for (const w of worlds) {
     const s = S.sys[w.id];
-    if (s.pop) s.pop = Math.round(100 * s.pop * (s.pop < 10 ? 1.08 : 1.01)) / 100;
+    if (s.pop) s.pop = Math.round(100 * s.pop * (1 + (s.pop < 10 ? 0.08 : 0.01) * breed(s))) / 100;
   }
   const M = EMPIRES[g.id].ind.mint, floor = M === 'charter' ? -BANK_LINE : 0;
   const tax = Math.round(2 * openness(g) * worlds.reduce((a, w) => a + S.sys[w.id].pop, 0) * (M === 'open' ? 1 + BANKS_TAX : 1) * (1 - g.infl / 100));

@@ -12,7 +12,7 @@ export interface Group { race: Race; vars: Variant[]; share: number }
 
 export const RACES: Record<Race, { name: string; one: string; desc: string }> = {
   human: { name: 'Humans', one: 'Human', desc: 'Numerous, short-lived, fast-growing and endlessly adaptable. They built the Hegemony and still hold most of its worlds.' },
-  antar: { name: 'Antar', one: 'Antari', desc: 'Ancient and long-lived, slow to breed. They ruled this sector before humans came; now they are minorities on most worlds. They accept duties and charters, and resent head taxes and levies.' },
+  antar: { name: 'Antar', one: 'Antari', desc: 'Ancient and long-lived, slow to breed. They ruled this sector before humans came; now they are minorities on most worlds. They accept duties and charters, and resent head taxes and levies. A world of Antar grows at half the pace of a human one. Honours paid to them (Ostrevan\'s precedence, their tongue in your courts) lift every Antari mood, and please the Throne. Their minorities trade with their kin across borders: a trade treaty with an Antari realm earns both sides up to 5 cr a year more, one for every four million Antar you have. The dark beacons of the old lanes are theirs, and every one relit is remembered.' },
   khlalomn: { name: 'Khlalomn', one: 'Khlalomn', desc: 'Colonial organisms that join choirs, which think by slow consensus. Each world\'s choir is total inside and sovereign outside.' },
   haskari: { name: 'Haskari', one: 'Haskari', desc: 'Large, solitary and long-lived. Each family answers to no one it has not sworn to, and breaking an oath is the worst thing a Haskari can do.' },
 };
@@ -86,6 +86,10 @@ export function moodPress(S: G, s: Sys, x: Group): Pressure[] {
     if (s.imp.levy) P.push({ t: 'A military levy, which the Antar never accept', v: -8 });
     if (s.imp.creed) P.push({ t: 'A human creed taught to their children', v: -6 });
     if (Object.values(S.charters).some((c) => c?.co === 'ost')) P.push({ t: 'House Ostrevan holds one of your charters', v: 4 });
+    if (S.flags.precedence) P.push({ t: "House Ostrevan's ancient precedence is honoured", v: 4 });
+    if (S.flags.tongue) P.push({ t: 'Their tongue is heard in your courts', v: 4 });
+    const lit = S.flags.beacons ?? 0;
+    if (lit) P.push({ t: `Antari beacons you relit (${lit})`, v: Math.min(5, lit) });
     const t = S.neighbours.throne.relations;
     if (Math.abs(t - 50) >= 5) P.push({ t: 'How the Throne of Antar sees you', v: Math.round((t - 50) / 5) });
   }
