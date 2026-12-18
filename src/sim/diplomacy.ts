@@ -7,6 +7,7 @@ import type { GameState as G } from './types';
 export type DiplomaticOrder = 'mission' | 'trade' | 'withdraw';
 export function diplomacy(S: G, id: Rival, order: DiplomaticOrder) {
   if (!RIVALS.includes(id)) return 'No such government.';
+  if (S.war?.enemy === id) return 'Negotiate peace first.';
   const g = S.neighbours[id], name = EMPIRES[id].name;
   if (order === 'mission') {
     if (g.missionReady > S.day || avail(S) < dispatchCost) return 'An embassy needs 60 cr and two years between missions.';
@@ -56,7 +57,7 @@ function invest(S: G, g: Government) {
 export function foreignYear(S: G) {
   for (const id of RIVALS) {
     const g = S.neighbours[id];
-    g.relations = clamp(g.relations + tariffEffect(S) + (g.treaty ? 1 : 0), 0, 100);
+    if (S.war?.enemy !== id) g.relations = clamp(g.relations + tariffEffect(S) + (g.treaty ? 1 : 0), 0, 100);
     if (g.treaty && g.relations < 40) {
       g.treaty = false;
       note(S, `${EMPIRES[id].name} left the treaty as relations fell below 40.`, 'bad');

@@ -2,6 +2,7 @@
 export * from './types';
 export * from './data';
 export * from './region';
+export * from './war';
 export * from './neighbours';
 export * from './diplomacy';
 export * from './core';

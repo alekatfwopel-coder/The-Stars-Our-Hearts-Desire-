@@ -234,6 +234,8 @@ export function econ(S: G): Econ {
   const nState = S.lanes.filter((l) => l.o === 'state').length;
   const cost: Record<CostKey, number> = {
     fleet: S.fleet.ships.length * 5,
+    campaign: S.war ? 12 + 4 * S.fleet.ships.length : 0,
+    indemnity: S.day < S.flags.indemnityUntil ? 40 : 0,
     infrastructure: 2 * Math.max(0, live(S).length - 3) ** 1.5 + Math.max(0, total - 800) * 0.015,
     supply: atMaw(S) ? S.fleet.ships.length * 3 : 0,
     lanes: nState ? 2 * nState ** 1.35 : 0,
@@ -262,6 +264,7 @@ export function pressures(S: G, c: Sys, E?: Econ): Pressure[] {
     const ns = indCount(S, 'state'), nc = indCount(S, 'charter');
     if (ns + nc) push(`Monopolies never agreed to (${ns} state, ${nc} charter)`, -(ns + nc * 0.5) * m);
   }
+  if (S.war) push('War weariness', -1);
   if (c.gov.patron) push(`Governor allied with ${CO[c.gov.patron].short}`, (S.co[c.gov.patron].op - 50) / 50);
   if (c.by === 'mer' || c.by === 'ost') {
     const co = c.by;

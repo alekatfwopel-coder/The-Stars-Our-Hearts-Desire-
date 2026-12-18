@@ -7,6 +7,7 @@ import {
   repay, requestLoan, restore, setIndustry, setRate, takeAdvance, toggleImposition, type Msg,
 } from './actions';
 import { borrowOst, issueBonds, redeem } from './credit';
+import { concede, declare } from './war';
 import { diplomacy, type DiplomaticOrder } from './diplomacy';
 import type { Rival } from './neighbours';
 import { newGame } from './data';
@@ -15,6 +16,8 @@ import { advance } from './tick';
 import type { CoId, GameState as G, IndKey, Mode, Obl, ProgKey } from './types';
 
 const HANDLERS = {
+  declare: (S: G, a: { id: Rival }) => declare(S, a.id),
+  concede: (S: G) => concede(S),
   diplomacy: (S: G, a: { id: Rival; order: DiplomaticOrder }) => diplomacy(S, a.id, a.order),
   industry: (S: G, a: { k: IndKey; mode: Mode }) => setIndustry(S, a.k, a.mode),
   charter: (S: G, a: { k: IndKey; co: CoId }) => charterIndustry(S, a.k, a.co),

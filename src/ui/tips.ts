@@ -15,6 +15,7 @@ import { esc } from './view';
 
 /** Glossary: title, then text. Terms in the text are linked automatically (see lk). */
 const TERMS: Record<string, [string, string]> = {
+  war: ['Border war', 'At 15 relations or less, a neighbour with four ships and 60 cr can mobilise. The nearest member port faces battle in a year, then every 180 days. Your share of combined strength is your chance of victory. Two wins or destruction of their fleet earns up to 150 cr. Defeat costs 40 cr a year for three years. Peace lasts five years.'],
   relief: ['Emergency relief', 'A colony below 50 goodwill can receive up to 10 points of relief once every two years for 40 cr. This cannot raise goodwill above 50 or buy assembly consent.'],
   goodwill: ['Goodwill', 'How willing a colony is to go along with your government, from 0 to 100. It drifts back toward 50 on its own, and moves with everything in the colony\'s breakdown: obligations it never agreed to, monopolies, prosperity from trade, the navy. One-off events, like grants, raids and broken promises, are remembered and change it once. Below 30, rebels start to arm. At 10 or less, with rebels stronger than the fleet there, the colony breaks away. Colonies with high goodwill also grow faster.'],
   compact: ['Compact', 'The obligations a colony accepts that it owes you: any of trade duties, head tax, military levy and crown monopolies. You can impose obligations outside the compact, but the colony resents each one every year and pays only half of it (90% while the fleet is there). Negotiating can add an obligation to the compact for good, if the colony agrees; a colony may also vote to strike one out.'],
@@ -240,6 +241,8 @@ const REV: Record<string, [string, string]> = {
   outposts: ['State outposts', 'Each state outpost pays you 12 cr a year.'],
 };
 const COST: Record<string, [string, string]> = {
+  campaign: ['Campaign', 'Mobilisation costs 12 cr plus 4 per warship a year until a settlement.'],
+  indemnity: ['Indemnities', 'Each lost war adds three years of payments at 40 cr per year.'],
   infrastructure: ['Frontier and port upkeep', 'Each colony beyond the first three adds to shared infrastructure costs (twice the extra count to the power 1.5). Ports also cost 1.5% of trade above 800 per year.'],
   supply: ['Blockade supply', 'Keeping a ship at the Maw costs 3 cr extra a year. Return to a member port to replenish stores.'],
   fleet: ['Fleet upkeep', 'Each warship costs 5 cr a year.'],

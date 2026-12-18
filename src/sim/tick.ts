@@ -8,6 +8,7 @@ import {
 } from './core';
 import { expirePetitions, addPetition, maybePetition } from './petitions';
 import { bondRate, creditDaily, rollOver } from './credit';
+import { battleStep, borderThreat } from './war';
 import { foreignYear } from './diplomacy';
 import { RIVALS, pactThreshold } from './neighbours';
 import { localProjects } from './governors';
@@ -45,6 +46,7 @@ export function dailyStep(S: G) {
   colonyStep(S, E, dt);
   pirateStep(S, E, dt);
   fleetStep(S);
+  battleStep(S);
   for (const s of S.sys) if (s.raided > 0) s.raided = Math.max(0, s.raided - dt * 2);
   expirePetitions(S);
   if (S.day % 30 === 0) monthly(S, E);
@@ -210,6 +212,7 @@ function monthly(S: G, E: Econ) {
 
 function yearEnd(S: G) {
   foreignYear(S);
+  borderThreat(S);
   if (S.day % (4 * YEAR) === 0) {
     const partner = RIVALS.map(id => S.neighbours[id]).filter(g => !g.treaty && g.relations >= pactThreshold && !S.flags['asked_' + g.id])
       .sort((a, b) => b.relations - a.relations)[0];
