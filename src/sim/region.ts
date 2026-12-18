@@ -163,8 +163,8 @@ export const realmWorld = (id: number) => REALM.find((r) => r.id === id);
 export const capitalOf = (e: EmpId) => REALM.find((r) => r.emp === e && r.cap);
 export const worldsOf = (e: EmpId) => REALM.filter((r) => r.emp === e);
 
-/** Each empire's own lanes: a network joining all its worlds, built outward from its capital along the shortest hops. */
-export const REALM_LANES: { a: number; b: number; emp: EmpId }[] = (() => {
+/** Each empire's old network: lanes joining all its worlds, built outward from its capital along the shortest hops, nearest first. */
+const NETWORK: { a: number; b: number; emp: EmpId }[] = (() => {
   const L: { a: number; b: number; emp: EmpId }[] = [];
   for (const e of Object.keys(EMPIRES) as EmpId[]) {
     const W = worldsOf(e), cap = W.find((r) => r.cap);
@@ -180,6 +180,24 @@ export const REALM_LANES: { a: number; b: number; emp: EmpId }[] = (() => {
   }
   return L;
 })();
+/** How many lanes each empire still keeps lit, nearest its capital first. The Sundering left everyone short of lanes. */
+const LIT: Record<EmpId, number> = { hearth: 0, throne: 2, houses: 2, ports: 2, integrate: 2, vantor: 3, choirs: 2, marches: 1 };
+/** The lanes other empires keep lit. */
+export const REALM_LANES = NETWORK.filter((l) => NETWORK.filter((m) => m.emp === l.emp).indexOf(l) < LIT[l.emp]);
+
+/**
+ * The Old Trunk: the Hegemony's great highway, from the Antari Houses through Hearth to the Khlalomn Choirs. It went
+ * dark in the Sundering, but its beacons still stand. It is the only dark lane: every other lane in the region is
+ * built by someone, wherever they choose. Relighting a stretch costs half as much as a new lane, however long it is.
+ * The stretches between your own systems start in GameState.dark; the rest run through other realms and are only
+ * drawn for now.
+ */
+export const DARK_LANES: [number, number][] = [
+  [20, 76], [76, 10], [10, 1], // Calaventh – Orrery – Merrow – Tarrow (Tarrow – Hearth is lit)
+  [0, 4], [4, 15], [15, 59], [59, 58], // Hearth – Dunmore – Ember – Khev – Ssuhl
+];
+/** What the Old Trunk is called. */
+export const TRUNK = 'the Old Trunk';
 
 /** The bounds of the whole region, in map units. */
 export const REGION_BOX = { x: -1400, y: -1080, w: 3900, h: 2540 };

@@ -103,7 +103,7 @@ export interface Loan { id: number; left: number; rate: number; pay: number; day
 export interface Bond { id: number; amt: number; rate: number; due: number; day: number }
 
 export interface GameState {
-  v: 12;
+  v: 13;
   seed: number | null;       // the seed the game started from; null for a game migrated from an older save, which can't be replayed
   rng: number;               // seeded RNG state (see rng.ts)
   day: number;               // whole days elapsed; a year is YEAR days
@@ -129,6 +129,7 @@ export interface GameState {
   flags: Record<string, number>;
   sys: Sys[];
   lanes: Lane[];
+  dark: { a: number; b: number }[]; // old Hegemony lanes between your systems, unlit; cheap to relight (see region.ts)
   fleet: Fleet;
   mercs: { str: number; until: number };
   pir: { str: number };

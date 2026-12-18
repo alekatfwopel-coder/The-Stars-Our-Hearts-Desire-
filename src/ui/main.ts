@@ -247,6 +247,7 @@ const A: Record<string, (d: Data) => string | undefined | void> = {
   fleet: (d) => cmd({ type: 'fleet', to: +d.id! }),
   pick: (d) => { ui.pick = +d.id!; ui.pickTo = null; return 'Now tap the other end on the map.'; },
   cancelPick: () => { ui.pick = ui.pickTo = null; },
+  relight: (d) => cmd({ type: 'lane', a: +d.id!, b: +d.to! }),
   build: () => { const m = cmd({ type: 'lane', a: ui.pick!, b: ui.pickTo! }); if (!m) { ui.sel = ui.pickTo!; ui.pick = ui.pickTo = null; } return m; },
   ship: () => cmd({ type: 'commission' }),
   mercs: () => cmd({ type: 'mercs' }),

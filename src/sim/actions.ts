@@ -2,7 +2,7 @@
 // a short message for the UI to show (an error or a confirmation), or undefined.
 import { AUTH_COST, CHARTER_YEARS, CO, COLONY_COST, FOUNDING, PROG, PROG_ABOLISH, PROG_FUND_MAX, PROG_OVER, PROG_RAMP, COS, GOV_NAMES, IND, LOCK_YEARS, OBL, YEAR } from './data';
 import {
-  armsTerms, avail, clamp, coOp, dist, emit, voyage, fleetRoute, fleetStr, grantText, grantVal, holder, laneCost, laneOf, led, live, militia, negChance, note, sys,
+  armsTerms, avail, clamp, coOp, dist, emit, voyage, fleetRoute, fleetStr, grantText, grantVal, holder, laneCost, laneOf, darkOf, addLane, led, live, militia, negChance, note, sys,
 } from './core';
 import { rand, pickIndex } from './rng';
 import type { CoId, GameState as G, IndKey, Mode, Obl, ProgKey, Sys, Trait } from './types';
@@ -177,16 +177,17 @@ export function laneCheck(S: G, a: number, b: number): { ok: boolean; cost: numb
   if (h) return { ok: false, cost, why: `${CO[h].short} holds the lane charter: only it may build.` };
   if (A.k === 'haven' || B.k === 'haven') return { ok: false, cost, why: 'No one will build a lane to the Maw.' };
   if (laneOf(S, a, b)) return { ok: false, cost, why: 'A lane already runs here.' };
-  if (dist(A, B) > 420) return { ok: false, cost, why: 'Too far for a single beacon chain (420 max).' };
+  if (dist(A, B) > 420 && !darkOf(S, a, b)) return { ok: false, cost, why: 'Too far for a single beacon chain (420 max), unless the Old Trunk runs there.' };
   if (avail(S) < cost) return { ok: false, cost, why: `Needs ${cost} cr; you have ${avail(S)}.` };
   return { ok: true, cost };
 }
 export function buildLane(S: G, a: number, b: number): Msg {
   const c = laneCheck(S, a, b);
   if (!c.ok) return c.why;
+  const relit = !!darkOf(S, a, b);
   S.spent += c.cost;
-  S.lanes.push({ a, b, o: 'state' });
-  note(S, `You built a lane: ${sys(S, a).name} – ${sys(S, b).name}.`);
+  addLane(S, { a, b, o: 'state' });
+  note(S, `You ${relit ? 'relit a stretch of the Old Trunk' : 'built a lane'}: ${sys(S, a).name} – ${sys(S, b).name}.`);
   return undefined;
 }
 
@@ -370,7 +371,7 @@ export function land(S: G, s: Sys) {
   const near = S.sys.filter((o) => o !== s && (o.k === 'cap' || (o.k === 'col' && !o.sec))).sort((a, b) => dist(a, s) - dist(b, s))[0];
   if (near && !laneOf(S, near.id, s.id)) {
     const o = S.ind.lanes === 'state' ? 'state' : S.ind.lanes === 'charter' ? holder(S, 'lanes')! : 'ind';
-    S.lanes.push({ a: near.id, b: s.id, o });
+    addLane(S, { a: near.id, b: s.id, o });
   }
   led(S, s, F.led, 0);
   note(S, `Colonists have landed at ${s.name}. Governor ${gov} takes charge; a beacon joins it to ${near?.name ?? 'the cluster'}.`, 'good');
