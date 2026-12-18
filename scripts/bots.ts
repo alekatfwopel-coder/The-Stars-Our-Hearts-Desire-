@@ -1,7 +1,7 @@
 // Scripted players used by the balance check and tests. Each bot acts once a
 // month of game time. They are deliberately simple: the point is to catch a
 // single strategy becoming dominant, not to play well. Like the player, they act only through commands (run).
-import { integrateBlock,
+import { integrateBlock, armsTerms, declare, econ, fleetAt, forces, invadeBlock, mayImpose, relPress,
   avail, bid, openWorld, totalDebt, gateBlock, GATE_COST, BOND_BLOCK, bondRoom, chartersOf, COLONY_COST, OST_LOAN, ostRefusal, PROG, voyage, newGame, advance, rival, run, score, YEAR, EMPIRES, RIVALS, foreignColonies, outlook, type Rival, type CoId, type GameState, type IndKey, type Petition, type Rung,
 } from '../src/sim';
 
@@ -146,17 +146,23 @@ export function playGame(bot: Bot, seed: number) {
   const S = newGame(seed);
   // Moves on the ladder of autonomy, seen month by month: toward home rule (down) and toward the core (up).
   const rung: Record<number, Rung> = {}, ladder = { down: 0, up: 0 };
+  // Phase 6: every war, its stated cause, and whether it ended in a peace.
+  const wars = { started: 0, caused: 0, ended: 0, peace: 0, causes: [] as string[] };
+  let inWar = false;
   while (!S.over) {
     bot(S);
     advance(S, 30);
     S.events.length = 0;
+    if (S.war && !inWar) { wars.started++; if (S.war.cause[0]) { wars.caused++; wars.causes.push(S.war.cause[0]); } }
+    if (!S.war && inWar) { wars.ended++; if (S.log.some((l) => S.day - l.day <= 30 && /^Peace with|sues for peace/.test(l.t))) wars.peace++; }
+    inWar = !!S.war;
     for (const c of S.sys) if (c.k === 'col' && !c.sec && !c.unaligned) {
       const was = rung[c.id];
       if (was && was !== c.rung) ladder[RANK[c.rung] > RANK[was] ? 'down' : 'up']++;
       rung[c.id] = c.rung;
     }
   }
-  return { result: S.over!.t, ...score(S), years: Math.round(S.day / YEAR), worlds: S.sys.filter((s) => s.owner === S.player).length, colonies: S.ind.colonies, gov: S.regime.type, ladder };
+  return { result: S.over!.t, ...score(S), years: Math.round(S.day / YEAR), worlds: S.sys.filter((s) => s.owner === S.player).length, colonies: S.ind.colonies, gov: S.regime.type, ladder, wars };
 }
 /**
  * Phase 5: a century of the other empires, while a viable bot (the settler) governs yours. For each empire: worlds and
@@ -184,3 +190,80 @@ export function playCentury(seed: number) {
 
 /** Rungs from the most governed to the least; a puppet counts as most governed. */
 const RANK: Record<Rung, number> = { puppet: 0, core: 0, chartered: 1, autonomous: 2, protectorate: 3 };
+
+/**
+ * Phase 6: the ways of raising forces for a war, each given the same war chest. After six years of the settler's
+ * government, an angry neighbour goes to war. The defender sends the navy to the front, as anyone would, and then
+ * raises forces its own way: more warships, levies on every colony that will bear one, company fleets, or mercenaries.
+ * The scenario opens the arms market so that mercenaries are for hire. Returns the odds at the first battle, whether
+ * the war was won, what was spent and what it did to goodwill, or null if that neighbour can't go to war.
+ */
+export const WAYS = ['none', 'navy', 'levies', 'company', 'mercs'] as const;
+export type Way = (typeof WAYS)[number];
+export const WAR_CHEST = 140;
+export function warStart(seed: number) {
+  const S = newGame(seed);
+  while (S.day < 6 * YEAR) { BOTS.settler(S); advance(S, 30); S.events.length = 0; }
+  return JSON.stringify(S);
+}
+export function playWar(start: string, way: Way, enemy: Rival) {
+  const S = JSON.parse(start) as GameState, g = S.neighbours[enemy];
+  S.ind.arms = 'open'; delete S.charters.arms; S.reserve += WAR_CHEST;
+  Object.assign(g, { relations: 10, treaty: false, nap: false, ships: Math.max(g.ships, 6), cash: Math.max(g.cash, 100) });
+  delete S.flags['peace_' + enemy]; delete S.flags['napEnd_' + enemy];
+  if (declare(S, enemy, true) || !S.war) return null;
+  const before = avail(S), gw = () => { const L = S.sys.filter((c) => c.k === 'col' && !c.sec && !c.unaligned); return L.reduce((a, c) => a + c.gw, 0) / Math.max(1, L.length); }, gw0 = gw();
+  run(S, { type: 'fleet', to: S.war.front });
+  if (way === 'navy') while (before - avail(S) + armsTerms(S).c <= WAR_CHEST && avail(S) >= armsTerms(S).c) run(S, { type: 'commission' });
+  if (way === 'levies') for (const c of S.sys) if (c.k === 'col' && !c.sec && !c.unaligned && !c.imp.levy && mayImpose(c, 'levy')) run(S, { type: 'impose', id: c.id, o: 'levy' });
+  if (way === 'company') for (const co of ['mer', 'ost'] as CoId[]) run(S, { type: 'escort', co });
+  if (way === 'mercs') run(S, { type: 'mercs' });
+  const cost = before - avail(S);
+  advance(S, S.war.battle - S.day - 1);
+  const odds = S.war ? forces(S, S.war).odds : 0;
+  for (let i = 0; i < 6 * 12 && S.war && !S.over; i++) advance(S, 30);
+  return { odds, won: S.log.some((l) => /sues for peace/.test(l.t)), cost, gw: gw() - gw0 };
+}
+
+/**
+ * Phase 6: a conquest and twenty years of holding it. After six years of the settler's government a war breaks out;
+ * the navy, with mercenaries enough to win, takes the nearest enemy world it can reach and the beaten enemy cedes
+ * it. Then the realm is left alone for twenty years, the garrison kept. Returns what the world paid (tribute and
+ * duties), what its garrison cost, whether its old owner went to war to take it back, and whether it broke away.
+ */
+export function playConquest(seed: number) {
+  const S = JSON.parse(warStart(seed)) as GameState;
+  for (const id of RIVALS) {
+    const g = S.neighbours[id];
+    Object.assign(g, { treaty: false, nap: false });
+    delete S.flags['peace_' + id]; delete S.flags['napEnd_' + id];
+    if (declare(S, id, true) || !S.war) continue;
+    const t = S.sys.filter((s) => s.k === 'foreign' && s.owner === id && s.pop > 0 && !invadeBlock(S, s.id))[0];
+    if (t) break;
+    S.war = null;
+  }
+  const w = S.war, t = w && S.sys.find((s) => s.k === 'foreign' && s.owner === w.enemy && s.pop > 0 && !invadeBlock(S, s.id));
+  if (!w || !t) return null;
+  const enemy = w.enemy;
+  run(S, { type: 'fleet', to: t.id });
+  while (S.war && fleetAt(S) !== t.id) advance(S, 10);
+  S.mercs = { str: 100, until: S.day + 2 * YEAR }; // enough to win: the scenario is about holding the world, not taking it
+  if (S.war) S.war.battle = Math.max(S.day + 1, S.war.battle);
+  while (S.war) { advance(S, 10); if (S.war && S.war.held.includes(t.id)) S.neighbours[enemy].ships = 0; }
+  const P = S.pets.find((p) => p.type === 'peace' && p.p.ids?.includes(t.id));
+  if (!P) return null;
+  run(S, { type: 'answer', id: P.id, i: 3 });
+  run(S, { type: 'fleet', to: 0 });
+  S.mercs = { str: 0, until: 0 };
+  const c = S.sys[t.id];
+  let paid = 0, garrison = 0, revenge = false, grudge = 0;
+  for (let m = 0; m < 20 * 12 && !S.over; m++) {
+    advance(S, 30); S.events.length = 0;
+    const E = econ(S);
+    if (!c.sec) { paid += (E.rm[c.id] ?? 0) / 12; garrison += E.cost.garrison / 12; }
+    const war = S.war as GameState['war'];
+    if (war?.enemy === enemy && war.cause.some((x) => x.includes(c.name))) revenge = true;
+    if (!c.sec && relPress(S, S.neighbours[enemy]).some((p) => p.t.startsWith(`You hold ${c.name}`))) grudge++;
+  }
+  return { world: c.name, enemy, pop: Math.round(c.pop * 10) / 10, gw: Math.round(c.gw), paid: Math.round(paid), garrison: Math.round(garrison), revenge, lost: c.sec, grudgeYears: Math.round(grudge / 12) };
+}

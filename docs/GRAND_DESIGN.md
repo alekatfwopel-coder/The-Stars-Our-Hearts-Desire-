@@ -173,7 +173,7 @@ Private actors produce, carry and sell; you tax, regulate and choose who may do 
 | Private force | Only state forces exist | Licensed military companies | Anyone may hire mercenaries | Partly built (mercenaries) |
 | Communications (FTL relays) | Censorship and surveillance | A company sells information | News flows freely, including to rebels | Built (#47) |
 | Mint and credit | You issue money; risk of inflation | A chartered bank lends to you and gains leverage | Private banks and currencies | Built (#53) |
-| Fuel | You can strand a rebel fleet; widely resented | A company controls the depots | Cheap fuel for everyone | Phase 6 |
+| Fuel | You can strand a rebel fleet; widely resented | A company controls the depots | Cheap fuel for everyone | Built (#63) |
 | Emigration | You control who leaves | Companies recruit and ship settlers | People move freely and vote with their feet | Built (#45) |
 
 In the finished game a charter goes to a named company through bids, with terms (share, length, obligations). Charters expire and come up for renewal, and holders lobby, threaten or bribe to keep them.
@@ -337,7 +337,7 @@ Each phase ends with a complete, balanced, playable game. Phases are in order, b
 | 3 | Expansion and the lane network | **Built** (#20–#22, #27, #36, #39–#41). Frontier worlds, the Old Trunk, colonization as a sector, free settlers, colony ships and gateways, lane upkeep and decay, other empires' claims; a game grows from a few worlds to twenty or more. |
 | 4 | Politics at home | **Built** (#25, #26, #28, #42–#48). Power blocs and authority from them; the bureaucratic monarchy and the constitutional assembly, with successions, coups, elections, reform and revolution; the ladder of autonomy; peoples' moods and migration; the emigration and communications sectors; the official creed, courts, emergency aid and who appoints the governor. |
 | 5 | Neighbours | **Built** (#30, #34, #49–#55). Rival AI empires in peace: borders, trade, treaties, companies crossing borders. The Antar as a full race. |
-| 6 | War | **Started** (supply at the Maw, limited border wars). Fleets by ownership, supply, battles, occupation, peace treaties, conquered compacts. |
+| 6 | War | **Built** (#29, #31, #60–#64). Forces with their own commanders, battle reports, wars with stated causes and peace deals, occupation and conquered worlds, war weariness, the arms lobby, the fuel sector and supply lines. |
 | 7 | The Sundering | The full designed map: eight empires, four races and their variants, victories, two centuries, the chronicle. |
 | 8 | Research and great projects | State, corporate and open research; projects built by charter holders. |
 | 9 | New worlds | Random maps and custom empires. |
@@ -399,6 +399,23 @@ State navy, levies, company fleets and mercenaries with their own commanders; fu
 **Done when:** wars start for legible reasons and end in peace deals; conquered worlds are a burden as well as a prize; no single way of raising forces dominates.
 *Started early (#29, #31):* supply at the Maw blockade; limited border wars on one front over a member port, ending in reparations or indemnities.
 *Built so far:* forces with their own commanders (#60). The navy fights only where you send it; a world's levy defends its own port half as fiercely again, while crews from worlds farther than 400 from the front fight at half heart and their worlds resent it; a company fleet can be hired for a war (60 cr, strength 2 to 5 by the company's wealth) but never against an empire where the company trades; mercenaries fight for the enemy if your treasury is in arrears. Every battle leaves a report, force by force. Wars have stated causes and end in peace deals (#61): a government remembers the wrongs you do it for ten years (a settled claim, a treaty or pact you left, lanes you closed, terms you imposed), warns you from 25 relations, and goes to war over its worst grievances. Beat it and you choose its terms: reparations, its tariff on your goods waived for ten years, or a generous peace with a non-aggression pact that it won't hold against you. Lose and it exacts its own: a cap on your tariff if that was its grievance, otherwise indemnities. You can make peace without terms while it isn't winning. Occupation and conquest (#62): in wartime the navy can carry the war to an enemy world within 400 of your own (not its capital), where the next battle is an assault against its fleet and the world's people; a world you hold may be ceded at a victorious peace. It keeps its people, pays tribute (the taxes it paid its old rulers), and joins with a compact that accepts nothing but your governor: it starts at 20 goodwill, resents foreign rule for thirty years, needs a 10 cr garrison to hold against its rebels, and its old owner holds a grudge for as long as you keep it, which is a cause for the next war. War weariness, the arms lobby and the fuel sector (#63): weariness grows with each year of war and each defeat (−1 to −4 goodwill a year in every colony); the company holding the arms charter likes a war and urges one against an empire where it does no business, offering to pay for the mobilisation; fuel is a three-way sector: state depots (campaigns a quarter cheaper, rebels and pirates starved, colonies rationed, 8 cr a year), Meridian's depots (the default: a war against its customers costs half as much again), or open fuel (cheap for everyone, pirates and rebels too). Campaigns cost more while the navy is in enemy space, beyond its supply lines.
+
+*Met (2026-12-18, #64):* the balance check now covers war three ways.
+- **Causes and peace.** It counts every war in the viable bots' games: 42 started, every one with a stated cause, and all 35 that ended did so in a peace. The rest were still being fought when the game ended. The usual causes are a navy weaker than the Marches' (24) and the arms lobby's urging (16).
+- **No way of raising forces dominates.** It plays a war with the Marches and one with the Throne in year 7 on six seeds. The defender sends the navy to the front and then raises forces one way, with up to 140 cr:
+  - warships: +7 points of odds at the first battle, for 126 cr;
+  - company fleets: +6, for 60 cr;
+  - mercenaries: +7, for 70 cr;
+  - levies: +1, for nothing but goodwill.
+
+  The check fails if one way adds more than 1.35 times the odds of the next, or gives more than 1.35 times the odds per cr. Each way has its own weakness: warships cost most but stay, company fleets won't fight their customers, mercenaries need an open market and turn on an empty treasury, and levies fight well only at home.
+- **Conquest is a burden as well as a prize.** It takes a world, has it ceded at the peace, and holds it for twenty years with its garrison. Each time, the world paid 348–400 cr against 200 cr of garrison, ended with goodwill from 38 to 58, and its old owner held the grievance all twenty years. The check fails if a conquered world pays nothing, or costs less than a quarter of what it pays to hold.
+
+*Not yet:*
+- Neighbours don't make war on each other.
+- A neighbour that wins takes money or concessions, never worlds.
+- Alliances and vassalage are still to come.
+- Levies are the weakest way to raise forces in money terms. They are free, and strongest defending their own world.
 
 ### Phase 7: the Sundering
 The full designed map of about 80 systems; the eight empires; all four races and their variants; texts and history; the victory conditions; the two-century span; the chronicle.
@@ -487,3 +504,4 @@ What comes:
 | 2026-12-18 | Wars have causes and end in peace deals: governments remember wrongs for ten years and go to war over their worst grievances; the victor's terms are chosen from a list (#61) | Phase 6's "wars start for legible reasons and end in peace deals". Terms that the loser remembers make a harsh peace a cause of the next war, so the generous peace is a real option. Ceding worlds waits for occupation. |
 | 2026-12-18 | Occupation and conquest: assaults on enemy worlds, held worlds ceded at the peace, tribute, garrisons, foreign rule resented for thirty years, the former owner's lasting grudge (#62) | Phase 6's "conquered worlds are a burden as well as a prize". The prize is tribute and output; the burden is the garrison, the revolt risk, and a neighbour with a standing reason for war. Capitals can't be taken, so no empire is destroyed. |
 | 2026-12-18 | War weariness that grows with length and defeats; the arms lobby; the fuel sector; supply lines in enemy space (#63) | The last of Phase 6's list. Fuel follows the communications pattern: a three-way sector whose default changes nothing except Meridian's refusal to fuel cheaply a war against its customers, the same rule its fleets follow. The liberal bot opens fuel only once its assembly sits: the authority spent sooner delayed its reform. |
+| 2026-12-18 | Phase 6 done-when checks: wars and their causes counted in every balance game; a war scenario comparing ways of raising forces; a conquest scenario held for twenty years (#64) | The rules compare the ways by the odds they add and by odds per cr, so a cheap way and a strong way can both stand. Levies are left weak in money terms on purpose: they cost goodwill instead, and defend their own world at half as much again. |

@@ -1,11 +1,11 @@
 // Balance check: every bot plays several full games with fixed seeds.
 // Run with `npm run balance`. Exits with an error if a rule below is broken,
 // so CI fails on a change that makes one strategy dominant.
-import { BOTS, playCentury, playGame } from './bots';
+import { BOTS, playCentury, playConquest, playGame, playWar, warStart, WAR_CHEST, WAYS, type Way } from './bots';
 import { EMPIRES, type Rival } from '../src/sim';
 
 const SEEDS = [11, 22, 33, 44, 55, 66];
-const rows: { bot: string; mean: number; min: number; max: number; survived: number; worlds: number; most: number; modes: string[]; assembly: number; down: number; up: number; results: string[] }[] = [];
+const rows: { bot: string; mean: number; min: number; max: number; survived: number; worlds: number; most: number; modes: string[]; assembly: number; down: number; up: number; results: string[]; wars: ReturnType<typeof playGame>['wars'][] }[] = [];
 
 for (const [name, bot] of Object.entries(BOTS)) {
   const games = SEEDS.map((s) => playGame(bot, s));
@@ -23,6 +23,7 @@ for (const [name, bot] of Object.entries(BOTS)) {
     down: games.reduce((a, g) => a + g.ladder.down, 0),
     up: games.reduce((a, g) => a + g.ladder.up, 0),
     results: games.map((g) => `${g.result} (yr ${g.years})`),
+    wars: games.map((g) => g.wars),
   });
 }
 
@@ -68,6 +69,54 @@ for (const seed of CENTURY_SEEDS) {
 }
 for (const k of ['ships', 'mint'] as const) for (const m of ['state', 'charter', 'open'])
   if (![...viableEmp].some((id) => EMPIRES[id as Rival].ind[k] === m)) problems.push(`No viable empire runs its ${k === 'ships' ? 'shipyards' : 'mint'} as ${m}.`);
+
+// Phase 6: war. Wars start for stated reasons and end in peace deals; no one way of raising forces dominates;
+// a conquered world is a burden as well as a prize.
+const W = VIABLE.flatMap((b) => by[b].wars), sum = (k: 'started' | 'caused' | 'ended' | 'peace') => W.reduce((a, w) => a + w[k], 0);
+const causes: Record<string, number> = {};
+for (const c of W.flatMap((w) => w.causes)) { const k = c.replace(/\(.*?\)/g, '').replace(/\d+(\.\d+)?%?/g, 'N').replace(/\s+/g, ' ').trim(); causes[k] = (causes[k] ?? 0) + 1; }
+console.log(`\nWars in the viable bots' games: ${sum('started')} started, ${sum('caused')} with a stated cause, ${sum('ended')} ended, ${sum('peace')} of them in a peace.`);
+console.log('Most common causes: ' + Object.entries(causes).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, n]) => `${k} (${n})`).join('; '));
+if (!sum('started')) problems.push('No war broke out in any viable game.');
+if (sum('caused') < sum('started')) problems.push(`${sum('started') - sum('caused')} wars started without a stated cause.`);
+if (sum('peace') < sum('ended')) problems.push(`${sum('ended') - sum('peace')} wars ended without a peace.`);
+
+const WAR_SEEDS = SEEDS, ENEMIES: Rival[] = ['marches', 'throne'];
+const way = Object.fromEntries(WAYS.map((w) => [w, { odds: 0, won: 0, cost: 0, gw: 0, n: 0 }])) as Record<Way, { odds: number; won: number; cost: number; gw: number; n: number }>;
+for (const seed of WAR_SEEDS) {
+  const start = warStart(seed);
+  for (const e of ENEMIES) for (const w of WAYS) {
+    const r = playWar(start, w, e);
+    if (!r) continue;
+    const x = way[w]; x.n++; x.odds += r.odds; x.won += r.won ? 1 : 0; x.cost += r.cost; x.gw += r.gw;
+  }
+}
+console.log(`\nWays of raising forces (a war with the Marches or the Throne in year 7, seeds ${WAR_SEEDS.join(', ')}; up to ${WAR_CHEST} cr each; the navy goes to the front in every case)\n`);
+console.log('way'.padEnd(10), 'odds at first battle'.padEnd(22), 'wars won'.padEnd(10), 'cr spent'.padEnd(10), 'goodwill');
+const base = way.none.odds / way.none.n, gain: Partial<Record<Way, number>> = {}, value: Partial<Record<Way, number>> = {};
+for (const w of WAYS) {
+  const x = way[w], o = x.odds / x.n;
+  if (w !== 'none') { gain[w] = o - base; if (x.cost > 0) value[w] = (o - base) / (x.cost / x.n) * 100; }
+  console.log(w.padEnd(10), `${Math.round(o * 100)}%${w === 'none' ? '' : ` (${o - base >= 0 ? '+' : ''}${Math.round((o - base) * 100)})`}`.padEnd(22), `${x.won}/${x.n}`.padEnd(10), String(Math.round(x.cost / x.n)).padEnd(10), (x.gw / x.n).toFixed(1));
+}
+const top = (m: Partial<Record<Way, number>>) => Object.entries(m).sort((a, b) => b[1] - a[1]) as [Way, number][];
+const [g1, g2] = top(gain), [v1, v2] = top(value);
+if (g1[1] > 1.35 * g2[1]) problems.push(`Raising forces by ${g1[0]} dominates: it adds ${Math.round(g1[1] * 100)} points of odds, against ${Math.round(g2[1] * 100)} for ${g2[0]} (limit 1.35x).`);
+if (v1[1] > 1.35 * v2[1]) problems.push(`Raising forces by ${v1[0]} is by far the best value: ${v1[1].toFixed(1)} points of odds per 100 cr, against ${v2[1].toFixed(1)} for ${v2[0]} (limit 1.35x).`);
+for (const w of ['navy', 'company', 'mercs'] as Way[]) if ((gain[w] ?? 0) <= 0) problems.push(`Raising forces by ${w} did not improve the odds.`);
+
+console.log('\nConquest: a world taken in year 7, ceded at the peace, then held for twenty years with its garrison\n');
+console.log('seed'.padEnd(6), 'world'.padEnd(12), 'people'.padEnd(8), 'paid you'.padEnd(10), 'garrison'.padEnd(10), 'goodwill'.padEnd(10), 'grudge'.padEnd(10), 'outcome');
+let conquests = 0;
+for (const seed of WAR_SEEDS) {
+  const r = playConquest(seed);
+  if (!r) continue;
+  conquests++;
+  console.log(String(seed).padEnd(6), r.world.padEnd(12), `${r.pop}m`.padEnd(8), `${r.paid} cr`.padEnd(10), `${r.garrison} cr`.padEnd(10), String(r.gw).padEnd(10), `${r.grudgeYears} yrs`.padEnd(10), r.lost ? 'broke away' : r.revenge ? 'held, after a war to take it back' : 'held');
+  if (r.paid <= 0) problems.push(`The world conquered with seed ${seed} paid nothing: conquest should be a prize.`);
+  if (r.garrison < 0.25 * r.paid || r.grudgeYears < 1) problems.push(`The world conquered with seed ${seed} cost little to hold (garrison ${r.garrison} cr against ${r.paid} cr paid, ${r.grudgeYears} years of grudge): conquest should be a burden too.`);
+}
+if (!conquests) problems.push('No conquest scenario could be played.');
 
 if (problems.length) {
   console.error('\nBALANCE PROBLEMS:\n- ' + problems.join('\n- '));
