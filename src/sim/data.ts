@@ -2,6 +2,7 @@
 import type { CoId, GameState, IndKey, Mode, Obl, Owner, ProgKey, Sys, Trait } from './types';
 import { neighbours } from './neighbours';
 import { DARK_LANES } from './region';
+import { START_GROUPS, groupsFor } from './peoples';
 
 /** Days in a game year. One year is one budget cycle. */
 export const YEAR = 360;
@@ -177,7 +178,7 @@ const noCompact = (): Record<Obl, boolean> => ({ duty: false, head: false, levy:
 
 function makeSystem(p: Partial<Sys> & Pick<Sys, 'id' | 'name' | 'k' | 'x' | 'y'>): Sys {
   return {
-    desc: '', pop: 0, prod: 0, raided: 0, lastRaid: -1,
+    desc: '', pop: 0, groups: [], prod: 0, raided: 0, lastRaid: -1,
     gw: 50, unaligned: false, consent: 50, grantReady: 0, trend: 0, compact: noCompact(), imp: { head: false, levy: false },
     gov: { ...office(0), name: '', trait: 'loyalist', known: true }, min: false, rebels: 0, sec: false, warned: false, free: false, ledger: [],
     res: '', dev: null, gate: false,
@@ -191,7 +192,7 @@ function makeSystem(p: Partial<Sys> & Pick<Sys, 'id' | 'name' | 'k' | 'x' | 'y'>
 function colony(id: number, name: string, x: number, y: number, pop: number, prod: number, gw: number,
   compact: Record<Obl, boolean>, govName: string, trait: Trait, min: boolean, desc: string): Sys {
   return makeSystem({
-    id, name, k: 'col', x, y, pop, prod, gw, consent: min ? 38 : gw, compact: { ...compact },
+    id, name, k: 'col', x, y, pop, groups: groupsFor(START_GROUPS[id] ?? []), prod, gw, consent: min ? 38 : gw, compact: { ...compact },
     imp: { head: compact.head, levy: compact.levy },
     gov: { ...office(id * YEAR), skimming: trait === 'corrupt', name: govName, trait, known: trait !== 'corrupt' }, min, desc,
   });
@@ -255,11 +256,11 @@ export const SYSTEMS = 10 + WILD.length;
 /** A new game. The seed decides everything random in it; the UI picks one, the sim never reads the clock. */
 export function newGame(seed: number): GameState {
   const S: GameState = {
-    v: 22, voyages: [], overflow: 'relief', navyFund: 0, war: null, neighbours: neighbours(), seed: seed | 0, cmds: [], rng: seed | 0, day: 0, frac: 0, years: 30,
+    v: 23, voyages: [], overflow: 'relief', navyFund: 0, war: null, neighbours: neighbours(), seed: seed | 0, cmds: [], rng: seed | 0, day: 0, frac: 0, years: 30,
     budget: 160, spent: 0, reserve: 0, debt: 0, loans: [], bonds: [], hist: [], defaulted: -1, adv: 0, auth: 30, tariff: 10, toll: 10,
     ind: { ships: 'state', lanes: 'state', arms: 'state', colonies: 'state' }, charters: {}, progs: {}, cooldown: {}, foughtUntil: 0, flags: {},
     sys: [
-      makeSystem({ id: 0, name: 'Hearth', k: 'cap', gate: true, x: 500, y: 330, pop: 40, prod: 1, desc: 'Your capital. Its core taxes are always yours, and the navy is based here.' }),
+      makeSystem({ id: 0, name: 'Hearth', k: 'cap', gate: true, x: 500, y: 330, pop: 40, groups: groupsFor(START_GROUPS[0]), prod: 1, desc: 'Your capital. Its core taxes are always yours, and the navy is based here.' }),
       colony(1, 'Tarrow', 300, 215, 18, 0.9, 65, C(true, false, true, true), 'Ilse Varn', 'loyalist', false, 'Grain world settled by the first wave, proud of its loyalty.'),
       colony(2, 'Kessa Ring', 690, 195, 14, 1.2, 55, C(true, true, false, false), 'Oran Duque', 'mercantile', false, 'Mining habitat run by its merchant houses.'),
       colony(3, 'Velan Reach', 330, 470, 12, 1, 45, C(true, false, false, false), 'Sava Hen', 'autonomist', true, 'An ancient Antari seat. The Antar ruled this sector before humans came; now they are a minority across the cluster and the majority only here.'),

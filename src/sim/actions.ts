@@ -5,6 +5,7 @@ import {
   atMaw, pirateBase, armsTerms, avail, clamp, coOp, dist, emit, fleetRoute, fleetStr, grantText, grantVal, holder, laneCost, laneOf, darkOf, led, live, militia, negChance, note, sys,
 } from './core';
 import { rand, pickIndex } from './rng';
+import { FOUNDING_GROUPS, groupsFor } from './peoples';
 import { cargoCost, gateBlock, GATE_COST, GATE_OUTFIT, KIT_POP, launch, nearestGate } from './gateways';
 import type { CoId, GameState as G, IndKey, Mode, Obl, ProgKey, Sys, Trait } from './types';
 
@@ -405,7 +406,7 @@ export function land(S: G, s: Sys, kit = false) {
   const gov = GOV_NAMES.find((x) => !S.sys.some((o) => o.gov.name === x)) ?? GOV_NAMES[s.id % GOV_NAMES.length];
   const by = s.by ?? 'state', F = FOUNDING[by];
   Object.assign(s, {
-    k: 'col', unaligned: by === 'ind', pop: F.pop * (kit ? KIT_POP : 1), kit, gw: F.gw, consent: F.consent, found: S.day, by, compact: { ...F.compact }, imp: { head: false, levy: by === 'state' }, min: F.min,
+    k: 'col', unaligned: by === 'ind', pop: F.pop * (kit ? KIT_POP : 1), groups: groupsFor(FOUNDING_GROUPS[by]), kit, gw: F.gw, consent: F.consent, found: S.day, by, compact: { ...F.compact }, imp: { head: false, levy: by === 'state' }, min: F.min,
     gov: { ...office(S.day + 3 * YEAR), name: gov, trait: F.trait, known: true },
   });
   s.base = s.prod;

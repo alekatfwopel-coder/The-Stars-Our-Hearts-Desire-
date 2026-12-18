@@ -1,0 +1,77 @@
+// Peoples: the races and their variants (content), and the population groups that live on each world (rules).
+// A world's population is one number, `Sys.pop`; its groups say who those people are, as shares of it. Group moods are
+// computed, not stored: today they follow the world's goodwill with a lean by people. From phase 4 they will drive it.
+import type { GameState as G, Owner, Pressure, Sys } from './types';
+
+export type Race = 'human' | 'antar' | 'khlalomn' | 'haskari';
+/** Shared variants are ways of life any race can take up; the others belong to one race. A group has at most one of each. */
+export type Variant = 'integrated' | 'voidborn' | 'adapted' | 'housed' | 'unhoused' | 'choired' | 'stray' | 'oathsworn' | 'free';
+/** A people on one world. `share`: its part of the world's population, 0..1; a world's shares add up to 1. */
+export interface Group { race: Race; vars: Variant[]; share: number }
+
+export const RACES: Record<Race, { name: string; one: string; desc: string }> = {
+  human: { name: 'Humans', one: 'Human', desc: 'Numerous, short-lived, fast-growing and endlessly adaptable. They built the Hegemony and still hold most of its worlds.' },
+  antar: { name: 'Antar', one: 'Antari', desc: 'Ancient and long-lived, slow to breed. They ruled this sector before humans came; now they are minorities on most worlds. They accept duties and charters, and resent head taxes and levies.' },
+  khlalomn: { name: 'Khlalomn', one: 'Khlalomn', desc: 'Colonial organisms that join choirs, which think by slow consensus. Each world\'s choir is total inside and sovereign outside.' },
+  haskari: { name: 'Haskari', one: 'Haskari', desc: 'Large, solitary and long-lived. Each family answers to no one it has not sworn to, and breaking an oath is the worst thing a Haskari can do.' },
+};
+
+export const VARIANTS: Record<Variant, { name: string; race: Race | null; desc: string }> = {
+  integrated: { name: 'Integrated', race: null, desc: 'Cyborgs. Long working lives and few children. They depend on spare parts, so they care who controls fabrication and arms.' },
+  voidborn: { name: 'Voidborn', race: null, desc: 'Born in habitats and ships. They live by trade, and care most about lanes, tolls and free movement.' },
+  adapted: { name: 'Adapted', race: null, desc: 'Reshaped for harsh worlds. Frontier people with strong local loyalties.' },
+  housed: { name: 'Housed', race: 'antar', desc: 'Members of a great house, who act through it.' },
+  unhoused: { name: 'Unhoused', race: 'antar', desc: 'Cut off from their houses: individualists who drift to open markets, mercenary work and piracy.' },
+  choired: { name: 'Choired', race: 'khlalomn', desc: 'Part of a choir, and act as one.' },
+  stray: { name: 'Strays', race: 'khlalomn', desc: 'Khlalomn who left their choir and live as individuals, often among other races.' },
+  oathsworn: { name: 'Oathsworn', race: 'haskari', desc: 'Bound to their families\' oaths.' },
+  free: { name: 'Free company', race: 'haskari', desc: 'Bands that sell their oaths for pay: the sector\'s mercenaries.' },
+};
+
+const g = (race: Race, share: number, ...vars: Variant[]): Group => ({ race, vars, share });
+
+/** Who lives on the worlds of your realm at the start, by system id. */
+export const START_GROUPS: Record<number, Group[]> = {
+  0: [g('human', 0.85), g('human', 0.08, 'adapted'), g('antar', 0.07, 'housed')],
+  1: [g('human', 0.95), g('antar', 0.05, 'housed')],
+  2: [g('human', 0.65, 'voidborn'), g('human', 0.28), g('antar', 0.07, 'unhoused')],
+  3: [g('antar', 0.7, 'housed'), g('human', 0.3)],
+};
+/** Who settles a new colony, by who founded it. */
+export const FOUNDING_GROUPS: Record<Owner, Group[]> = {
+  state: [g('human', 1)],
+  mer: [g('human', 0.6), g('human', 0.4, 'voidborn')],
+  ost: [g('antar', 0.85, 'housed'), g('human', 0.15)],
+  ind: [g('human', 0.7, 'adapted'), g('antar', 0.3, 'unhoused')],
+};
+export const groupsFor = (L: Group[]) => L.map((x) => ({ ...x, vars: [...x.vars] }));
+
+/** A group's name: "Voidborn humans", "Housed Antar". */
+export const groupName = (x: Group) => {
+  const n = RACES[x.race].name;
+  if (!x.vars.length) return n;
+  return `${x.vars.map((v) => VARIANTS[v].name).join(', ')} ${x.race === 'human' ? n.toLowerCase() : n}`;
+};
+/** How many people (millions) a group is. */
+export const groupSize = (s: Sys, x: Group) => s.pop * x.share;
+
+/**
+ * Why a group feels as it does: the world's goodwill, then a lean by people. Antar resent head taxes and levies, and
+ * they watch how the Throne of Antar sees you; a great house holding a charter honours them. Voidborn mind your tolls.
+ * A people who are a minority on the world feel the centre less. Today mood is shown; it moves nothing.
+ */
+export function moodPress(S: G, s: Sys, x: Group): Pressure[] {
+  const P: Pressure[] = [{ t: `Goodwill of ${s.name}`, v: s.gw }];
+  if (x.race === 'antar') {
+    if (s.imp.head) P.push({ t: 'A head tax, which the Antar never accept', v: -8 });
+    if (s.imp.levy) P.push({ t: 'A military levy, which the Antar never accept', v: -8 });
+    if (Object.values(S.charters).some((c) => c?.co === 'ost')) P.push({ t: 'House Ostrevan holds one of your charters', v: 4 });
+    const t = S.neighbours.throne.relations;
+    if (Math.abs(t - 50) >= 5) P.push({ t: 'How the Throne of Antar sees you', v: Math.round((t - 50) / 5) });
+  }
+  if (x.vars.includes('voidborn') && S.toll > 12) P.push({ t: 'Your lane tolls', v: -Math.round((S.toll - 12) / 2) });
+  if (x.vars.includes('adapted') && s.found >= 0) P.push({ t: 'Pride in the world they made', v: 3 });
+  if (x.share < 0.2) P.push({ t: `A small minority on ${s.name}`, v: -3 });
+  return P;
+}
+export const mood = (S: G, s: Sys, x: Group) => Math.max(0, Math.min(100, Math.round(moodPress(S, s, x).reduce((a, p) => a + p.v, 0))));
