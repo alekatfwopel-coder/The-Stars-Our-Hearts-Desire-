@@ -6,6 +6,7 @@ import type { Voyage } from './gateways';
 import type { Government, Rival } from './neighbours';
 import type { LoggedCommand } from './commands';
 import type { Group } from './peoples';
+import type { EmpId } from './region';
 
 export type Obl = 'duty' | 'head' | 'levy' | 'mono';
 export type IndKey = 'ships' | 'lanes' | 'arms' | 'colonies';
@@ -16,7 +17,9 @@ export type ProgKey = 'welfare' | 'industry' | 'research' | 'academy' | 'constab
 export type Owner = 'state' | CoId | 'ind';
 export type Trait = 'loyalist' | 'mercantile' | 'autonomist' | 'corrupt';
 export type Tone = 'info' | 'good' | 'bad';
-export type SysKind = 'cap' | 'col' | 'site' | 'haven' | 'wild'; // wild: an unsettled world a colony can be founded on
+// wild: an unsettled world a colony can be founded on. foreign: a world of another empire, or a free world outside every
+// empire. Foreign worlds don't yet run on the colony rules; their governments act on the regional model (diplomacy.ts).
+export type SysKind = 'cap' | 'col' | 'site' | 'haven' | 'wild' | 'foreign';
 
 export interface LedgerEntry { day: number; t: string; v: number }
 export interface Governor {
@@ -32,6 +35,8 @@ export interface Sys {
   id: number;
   name: string;
   k: SysKind;
+  owner: EmpId | null;  // the empire that governs it; null for unsettled, free and independent worlds
+  seat?: true;          // the capital of another empire (yours is the 'cap')
   x: number;
   y: number;
   desc: string;
@@ -120,7 +125,8 @@ export interface Loan { id: number; left: number; rate: number; pay: number; day
 export interface Bond { id: number; amt: number; rate: number; due: number; day: number }
 
 export interface GameState {
-  v: 23;
+  v: 24;
+  player: EmpId;             // the empire the player governs; the others are run by the simulation
   voyages: Voyage[];         // ships in flight: colonists, materials and gateways
   overflow: Overflow;        // where unspent budget goes when the year closes
   navyFund: number;          // cr saved toward the next warship

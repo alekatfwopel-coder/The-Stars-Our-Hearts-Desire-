@@ -4,9 +4,10 @@
 import { neighbours } from './neighbours';
 import { YEAR, FOUNDING, newGame } from './data';
 import type { GameState, Lane, Sys } from './types';
-import { FOUNDING_GROUPS, START_GROUPS, groupsFor } from './peoples';
+import { FOUNDING_GROUPS, START_GROUPS, groupsFor, worldGroups } from './peoples';
+import { HOME, REALM } from './region';
 
-export const SAVE_VERSION = 23;
+export const SAVE_VERSION = 24;
 
 type Raw = Record<string, unknown> & { v: number };
 
@@ -23,13 +24,13 @@ const MIGRATIONS: Record<number, (s: Raw) => void> = {
   // v8 added lenders besides Meridian: Ostrevan loans, treasury bonds, and default.
   7: (s) => { s.loans = []; s.bonds = []; s.defaulted = -1; },
   // v9 added unsettled worlds to found colonies on.
-  8: (s) => { const L = s.sys as Sys[]; for (const x of L) x.found = -1; for (const w of newGame(0).sys) if (!L.some((x) => x.id === w.id)) L.push(w); },
+  8: (s) => { const L = s.sys as Sys[]; for (const x of L) x.found = -1; for (const w of newGame(0).sys) if (w.k !== 'foreign' && !L.some((x) => x.id === w.id)) L.push(w); },
   // v10 keeps a history of standing, year by year.
   9: (s) => { s.hist = []; },
   // v11 made colonization an industry (state, charter or open) and records who founded each colony.
   10: (s) => { (s.ind as Record<string, string>).colonies = 'state'; for (const x of s.sys as Sys[]) x.by = x.found >= 0 ? 'state' : null; },
   // v12 put the cluster on the map of the whole region, with unsettled frontier worlds farther out.
-  11: (s) => { const L = s.sys as Sys[]; for (const w of newGame(0).sys) if (!L.some((x) => x.id === w.id)) L.push(w); L.sort((a, b) => a.id - b.id); },
+  11: (s) => { const L = s.sys as Sys[]; for (const w of newGame(0).sys) if (w.k !== 'foreign' && !L.some((x) => x.id === w.id)) L.push(w); L.sort((a, b) => a.id - b.id); },
   // v13 added the dark lanes left by the Sundering, except where a lane has been built since.
   12: (s) => { const L = s.lanes as Lane[]; s.dark = newGame(0).dark.filter((d) => !L.some((l) => (l.a === d.a && l.b === d.b) || (l.a === d.b && l.b === d.a))); },
   13: (s) => { const start = newGame(0).sys; for (const c of s.sys as Sys[]) { c.consent = c.by ? FOUNDING[c.by].consent : start[c.id]?.consent ?? 50; c.grantReady = 0; } },
@@ -49,6 +50,20 @@ const MIGRATIONS: Record<number, (s: Raw) => void> = {
   },
   // v23 says who lives on each world: population groups. The original worlds get their starting peoples, founded colonies their founders'.
   22: (s) => { for (const x of s.sys as Sys[]) x.groups = groupsFor(x.k !== 'col' && x.k !== 'cap' ? [] : x.by ? FOUNDING_GROUPS[x.by] : START_GROUPS[x.id] ?? [{ race: 'human', vars: [], share: 1 }]); },
+  // v24 puts the whole region in one list of systems, each with an owner, and names the empire behind each command. Other
+  // empires' populations move from their governments to their worlds.
+  23: (s) => {
+    const L = s.sys as Sys[], N = s.neighbours as Record<string, { population?: Record<number, number> }>;
+    s.player = HOME;
+    const start = newGame(0).sys;
+    for (const x of L) x.owner = (x.k === 'cap' || x.k === 'site' || (x.k === 'col' && !x.sec && !x.unaligned)) ? HOME : null;
+    for (const r of REALM) {
+      const pop = r.emp && r.emp !== HOME ? N[r.emp].population?.[r.id] ?? r.pop : r.pop;
+      L.push({ ...start[r.id], pop, groups: pop ? groupsFor(worldGroups(r.emp, r.id)) : [] });
+    }
+    for (const g of Object.values(N)) delete g.population;
+    for (const c of s.cmds as Record<string, unknown>[]) c.empire = HOME;
+  },
   20: (s) => { s.overflow = 'relief'; s.navyFund = 0; },
   19: (s) => { for (const g of Object.values(s.neighbours as Record<string, Record<string, unknown>>)) Object.assign(g, { policy: 'hoard', review: 0 }); },
 };

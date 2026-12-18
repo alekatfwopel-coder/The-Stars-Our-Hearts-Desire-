@@ -7,6 +7,7 @@ import {
 } from './neighbours';
 import { EMPIRES, worldsOf } from './region';
 import { rand } from './rng';
+import { groupsFor, worldGroups } from './peoples';
 import type { GameState as G, Pressure } from './types';
 
 /** The seat of the Antar in your realm, which the Throne of Antar watches. */
@@ -47,8 +48,8 @@ export function relPress(S: G, g: Government): Pressure[] {
 }
 
 /** Every few years a government reviews its line, choosing at random weighted by its temperament and situation. */
-export function policyWeights(g: Government): Record<Policy, number> {
-  const lean = TEMPER[g.id].lean, claims = worldsOf(g.id).some((w) => !g.population[w.id]);
+export function policyWeights(S: G, g: Government): Record<Policy, number> {
+  const lean = TEMPER[g.id].lean, claims = worldsOf(g.id).some((w) => !S.sys[w.id].pop);
   return {
     expand: claims ? lean.expand : 0,
     arm: lean.arm * (g.relations < WARY_BELOW ? 2 : 1),
@@ -58,7 +59,7 @@ export function policyWeights(g: Government): Record<Policy, number> {
 }
 
 function review(S: G, g: Government) {
-  const W = policyWeights(g), keys = Object.keys(W) as Policy[], total = keys.reduce((a, k) => a + W[k], 0);
+  const W = policyWeights(S, g), keys = Object.keys(W) as Policy[], total = keys.reduce((a, k) => a + W[k], 0);
   let r = rand(S) * total, pick: Policy = 'hoard';
   for (const k of keys) { if (r < W[k]) { pick = k; break; } r -= W[k]; }
   const years = 5 + Math.floor(rand(S) * 4);
@@ -95,13 +96,13 @@ export function diplomacy(S: G, id: Rival, order: DiplomaticOrder) {
 function invest(S: G, g: Government) {
   const worlds = worldsOf(g.id), capital = worlds.find(w => w.cap)!, O = outlook(g.id);
   for (const w of worlds) {
-    const pop = g.population[w.id];
-    if (pop) g.population[w.id] = Math.round(100 * pop * (pop < 10 ? 1.08 : 1.01)) / 100;
+    const s = S.sys[w.id];
+    if (s.pop) s.pop = Math.round(100 * s.pop * (s.pop < 10 ? 1.08 : 1.01)) / 100;
   }
-  const tax = Math.round(2 * openness(g) * Object.values(g.population).reduce((a, b) => a + b, 0));
+  const tax = Math.round(2 * openness(g) * worlds.reduce((a, w) => a + S.sys[w.id].pop, 0));
   const net = tax + (g.treaty ? tradeIncome(g) : 0) - 5 * g.ships;
   g.cash = Math.max(0, g.cash + net);
-  const target = worlds.filter(w => !g.population[w.id]).sort((a,b) =>
+  const target = worlds.filter(w => !S.sys[w.id].pop).sort((a,b) =>
     Math.hypot(a.x - capital.x, a.y - capital.y) - Math.hypot(b.x - capital.x, b.y - capital.y))[0];
   const desired = O.patrol + (g.policy === 'arm' || g.relations < WARY_BELOW ? ARM_SHIPS : 0);
   const keep = g.policy === 'expand' ? 0 : O.reserve;
@@ -109,7 +110,7 @@ function invest(S: G, g: Government) {
     g.cash -= O.ship; g.ships++;
     g.decision = `Commissioned a warship for ${O.ship} cr, toward the ${desired} it wants.`;
   } else if (target && g.policy !== 'hoard' && g.cash >= O.colony + keep) {
-    g.cash -= O.colony; g.population[target.id] = 2;
+    g.cash -= O.colony; Object.assign(S.sys[target.id], { pop: 2, groups: groupsFor(worldGroups(g.id, target.id)) });
     g.decision = `Settled ${target.name}, the nearest empty claim, for ${O.colony} cr.`;
     note(S, `${EMPIRES[g.id].short} settled ${target.name}.`);
   } else if (!target) {

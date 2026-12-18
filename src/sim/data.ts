@@ -1,8 +1,8 @@
 // Static content (names, texts) and the starting scenario.
 import type { CoId, GameState, IndKey, Mode, Obl, Owner, ProgKey, Sys, Trait } from './types';
 import { neighbours } from './neighbours';
-import { DARK_LANES } from './region';
-import { START_GROUPS, groupsFor } from './peoples';
+import { DARK_LANES, HOME, REALM } from './region';
+import { START_GROUPS, groupsFor, worldGroups } from './peoples';
 
 /** Days in a game year. One year is one budget cycle. */
 export const YEAR = 360;
@@ -178,7 +178,7 @@ const noCompact = (): Record<Obl, boolean> => ({ duty: false, head: false, levy:
 
 function makeSystem(p: Partial<Sys> & Pick<Sys, 'id' | 'name' | 'k' | 'x' | 'y'>): Sys {
   return {
-    desc: '', pop: 0, groups: [], prod: 0, raided: 0, lastRaid: -1,
+    owner: null, desc: '', pop: 0, groups: [], prod: 0, raided: 0, lastRaid: -1,
     gw: 50, unaligned: false, consent: 50, grantReady: 0, trend: 0, compact: noCompact(), imp: { head: false, levy: false },
     gov: { ...office(0), name: '', trait: 'loyalist', known: true }, min: false, rebels: 0, sec: false, warned: false, free: false, ledger: [],
     res: '', dev: null, gate: false,
@@ -256,7 +256,7 @@ export const SYSTEMS = 10 + WILD.length;
 /** A new game. The seed decides everything random in it; the UI picks one, the sim never reads the clock. */
 export function newGame(seed: number): GameState {
   const S: GameState = {
-    v: 23, voyages: [], overflow: 'relief', navyFund: 0, war: null, neighbours: neighbours(), seed: seed | 0, cmds: [], rng: seed | 0, day: 0, frac: 0, years: 30,
+    v: 24, player: HOME, voyages: [], overflow: 'relief', navyFund: 0, war: null, neighbours: neighbours(), seed: seed | 0, cmds: [], rng: seed | 0, day: 0, frac: 0, years: 30,
     budget: 160, spent: 0, reserve: 0, debt: 0, loans: [], bonds: [], hist: [], defaulted: -1, adv: 0, auth: 30, tariff: 10, toll: 10,
     ind: { ships: 'state', lanes: 'state', arms: 'state', colonies: 'state' }, charters: {}, progs: {}, cooldown: {}, foughtUntil: 0, flags: {},
     sys: [
@@ -271,6 +271,8 @@ export function newGame(seed: number): GameState {
       makeSystem({ id: 8, name: 'Sable Gate', k: 'site', x: 885, y: 290, res: 'Rare metals' }),
       makeSystem({ id: 9, name: 'The Maw', k: 'haven', x: 915, y: 560, desc: 'A pirate haven in the dust at the edge of the cluster.' }),
       ...WILD.map((w) => makeSystem({ ...w, k: 'wild' })),
+      // The rest of the region: other empires' worlds and the free worlds, owned by their empires.
+      ...REALM.map((r) => makeSystem({ id: r.id, name: r.name, k: 'foreign', x: r.x, y: r.y, pop: r.pop, groups: r.pop ? groupsFor(worldGroups(r.emp, r.id)) : [], desc: r.desc ?? '', owner: r.emp, ...(r.cap ? { seat: true as const } : {}) })),
     ],
     lanes: [{ a: 0, b: 1, o: 'state' }], // Hearth's one working lane; both ends have gateways
     dark: DARK_LANES.filter(([a, b]) => a < SYSTEMS && b < SYSTEMS).map(([a, b]) => ({ a, b })),
@@ -287,6 +289,7 @@ export function newGame(seed: number): GameState {
     ],
     pid: 3, log: [], events: [], acc: { rev: 0, cost: 0 }, lastRev: 190, over: null,
   };
+  for (const s of S.sys) if (s.k === 'cap' || s.k === 'col' || s.k === 'site') s.owner = HOME;
   for (const l of S.lanes) S.sys[l.a].gate = S.sys[l.b].gate = true; // the gateways at either end of each working lane
   return S;
 }

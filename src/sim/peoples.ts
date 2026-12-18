@@ -1,6 +1,7 @@
 // Peoples: the races and their variants (content), and the population groups that live on each world (rules).
 // A world's population is one number, `Sys.pop`; its groups say who those people are, as shares of it. Group moods are
 // computed, not stored: today they follow the world's goodwill with a lean by people. From phase 4 they will drive it.
+import type { EmpId } from './region';
 import type { GameState as G, Owner, Pressure, Sys } from './types';
 
 export type Race = 'human' | 'antar' | 'khlalomn' | 'haskari';
@@ -44,6 +45,24 @@ export const FOUNDING_GROUPS: Record<Owner, Group[]> = {
   ost: [g('antar', 0.85, 'housed'), g('human', 0.15)],
   ind: [g('human', 0.7, 'adapted'), g('antar', 0.3, 'unhoused')],
 };
+/** Who lives in each of the other empires, and on the free worlds (by id); see section 4.5 of the design. */
+export const EMPIRE_GROUPS: Record<Exclude<EmpId, 'hearth'>, Group[]> = {
+  throne: [g('antar', 1, 'housed')],
+  houses: [g('antar', 0.7, 'housed'), g('antar', 0.1, 'unhoused'), g('human', 0.2)],
+  ports: [g('human', 0.5, 'voidborn'), g('antar', 0.25, 'voidborn'), g('haskari', 0.15), g('human', 0.1)],
+  integrate: [g('human', 0.7, 'integrated'), g('antar', 0.3, 'integrated')],
+  vantor: [g('human', 0.6), g('human', 0.25, 'voidborn'), g('antar', 0.15, 'housed')],
+  choirs: [g('khlalomn', 1, 'choired')],
+  marches: [g('haskari', 0.55, 'oathsworn'), g('haskari', 0.1, 'free'), g('antar', 0.2, 'unhoused'), g('human', 0.15)],
+};
+const FREE_GROUPS: Record<number, Group[]> = {
+  74: [g('human', 1)],
+  75: [g('human', 0.8, 'voidborn'), g('antar', 0.2, 'voidborn')],
+  76: [g('antar', 0.5, 'housed'), g('human', 0.3), g('haskari', 0.1), g('khlalomn', 0.1, 'stray')],
+  77: [g('human', 0.6, 'adapted'), g('haskari', 0.2, 'oathsworn'), g('antar', 0.2, 'unhoused')],
+};
+/** Who lives on a world of another empire, or on a free world. */
+export const worldGroups = (emp: EmpId | null, id: number) => (emp && emp !== 'hearth' ? EMPIRE_GROUPS[emp] : FREE_GROUPS[id] ?? [g('human', 1)]);
 export const groupsFor = (L: Group[]) => L.map((x) => ({ ...x, vars: [...x.vars] }));
 
 /** A group's name: "Voidborn humans", "Housed Antar". */

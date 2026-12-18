@@ -51,10 +51,11 @@ describe('simulation', () => {
     expect(core(replay(11, S.cmds, S.day))).toEqual(core(S));
   });
 
-  it('places the other realms on the map after your own systems, without letting you into them yet', () => {
-    const S = newGame(4);
-    expect(REALM.map((r) => r.id)).toEqual(REALM.map((_, i) => S.sys.length + i)); // ids follow on, so they can join the simulation later
-    expect(new Set([...S.sys, ...REALM].map((x) => x.name)).size).toBe(S.sys.length + REALM.length);
+  it('places the other realms in the simulation after your own systems, without letting you into them yet', () => {
+    const S = newGame(4), n = S.sys.length - REALM.length;
+    expect(REALM.map((r) => r.id)).toEqual(REALM.map((_, i) => n + i)); // ids follow on from your own systems
+    expect(S.sys.slice(n).every((x, i) => x.k === 'foreign' && x.owner === REALM[i].emp && x.pop === REALM[i].pop)).toBe(true);
+    expect(new Set(S.sys.map((x) => x.name)).size).toBe(S.sys.length);
     for (const l of REALM_LANES) expect(REALM.find((r) => r.id === l.a)!.emp).toBe(REALM.find((r) => r.id === l.b)!.emp);
     const r = REALM[0].id;
     expect(laneCheck(S, 0, r).ok).toBe(false);
@@ -88,7 +89,7 @@ describe('simulation', () => {
     const S = newGame(5);
     advance(S, YEAR + 40);
     const old = JSON.parse(JSON.stringify(S));
-    delete old.seed; delete old.cmds; delete old.progs; old.sys = old.sys.filter((x: { k: string }) => x.k !== 'wild'); for (const x of old.sys) { delete x.base; delete x.found; } delete old.loans; delete old.bonds; delete old.defaulted; delete old.hist; delete old.ind.colonies; for (const x of old.sys) delete x.by; old.v = 3; old.auth = 4; // what a save from before the command log looked like
+    delete old.seed; delete old.cmds; delete old.progs; old.sys = old.sys.filter((x: { k: string }) => x.k !== 'wild' && x.k !== 'foreign'); for (const g of Object.values(old.neighbours) as Record<string, unknown>[]) delete g.population; delete old.player; for (const x of old.sys) { delete x.owner; delete x.groups; } for (const x of old.sys) { delete x.base; delete x.found; } delete old.loans; delete old.bonds; delete old.defaulted; delete old.hist; delete old.ind.colonies; for (const x of old.sys) delete x.by; old.v = 3; old.auth = 4; // what a save from before the command log looked like
     const M = migrate(old)!;
     expect(M.v).toBe(SAVE_VERSION);
     expect(M.seed).toBeNull();
@@ -97,6 +98,8 @@ describe('simulation', () => {
     expect(M.progs).toEqual({});
     expect(M.sys.filter((s) => s.k === 'wild').length).toBe(newGame(0).sys.filter((s) => s.k === 'wild').length); // unsettled worlds, the frontier too, added to an old game
     expect(M.sys.every((s, i) => s.id === i)).toBe(true);
+    expect(M.sys.length).toBe(newGame(0).sys.length); // the whole region, once
+    expect(M.sys[20].owner).toBe('houses');
     expect(M.ind.colonies).toBe('state');
     expect(M.hist).toEqual([]);
     expect(M.sys[1].base).toBe(newGame(0).sys[1].base); // starting output per head, for rising expectations

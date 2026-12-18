@@ -68,7 +68,7 @@ function colonyStep(S: G, E: Econ, dt: number) {
     else c.rebels = Math.max(0, c.rebels - 0.5 * dt);
     const guard = fleetAt(S) === c.id ? fleetStr(S) : 0;
     if (c.gw <= 10 && c.rebels + militia(S, c) * 0.5 > guard + 3) {
-      c.sec = true;
+      c.sec = true; c.owner = null;
       c.rebels = r1(c.rebels + militia(S, c));
       note(S, `${c.name} has declared independence.`, 'bad');
       emit(S, 'secession', `${c.name} has declared independence.`, c.id);
