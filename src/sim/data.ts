@@ -181,7 +181,7 @@ const noCompact = (): Record<Obl, boolean> => ({ duty: false, head: false, levy:
 function makeSystem(p: Partial<Sys> & Pick<Sys, 'id' | 'name' | 'k' | 'x' | 'y'>): Sys {
   return {
     owner: null, desc: '', pop: 0, groups: [], prod: 0, raided: 0, lastRaid: -1,
-    gw: 50, unaligned: false, consent: 50, grantReady: 0, trend: 0, compact: noCompact(), imp: { head: false, levy: false },
+    gw: 50, rung: 'chartered', unaligned: false, consent: 50, grantReady: 0, trend: 0, compact: noCompact(), imp: { head: false, levy: false },
     gov: { ...office(0), name: '', trait: 'loyalist', known: true }, min: false, rebels: 0, sec: false, warned: false, free: false, ledger: [],
     res: '', dev: null, gate: false,
     ...p,
@@ -258,7 +258,7 @@ export const SYSTEMS = 10 + WILD.length;
 /** A new game. The seed decides everything random in it; the UI picks one, the sim never reads the clock. */
 export function newGame(seed: number): GameState {
   const S: GameState = {
-    v: 28, player: HOME, regime: startRegime(), voyages: [], overflow: 'relief', navyFund: 0, war: null, neighbours: neighbours(), seed: seed | 0, cmds: [], rng: seed | 0, day: 0, frac: 0, years: 30,
+    v: 29, player: HOME, regime: startRegime(), voyages: [], overflow: 'relief', navyFund: 0, war: null, neighbours: neighbours(), seed: seed | 0, cmds: [], rng: seed | 0, day: 0, frac: 0, years: 30,
     budget: 160, spent: 0, reserve: 0, debt: 0, loans: [], bonds: [], hist: [], defaulted: -1, adv: 0, auth: 30, tariff: 10, toll: 10,
     ind: { ships: 'state', lanes: 'state', arms: 'state', colonies: 'state' }, charters: {}, progs: {}, cooldown: {}, foughtUntil: 0, flags: {},
     sys: [

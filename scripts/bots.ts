@@ -1,7 +1,7 @@
 // Scripted players used by the balance check and tests. Each bot acts once a
 // month of game time. They are deliberately simple: the point is to catch a
 // single strategy becoming dominant, not to play well. Like the player, they act only through commands (run).
-import {
+import { integrateBlock,
   avail, bid, openWorld, totalDebt, gateBlock, GATE_COST, BOND_BLOCK, bondRoom, chartersOf, COLONY_COST, OST_LOAN, ostRefusal, PROG, voyage, newGame, advance, rival, run, score, YEAR, type CoId, type GameState, type IndKey, type Petition,
 } from '../src/sim';
 
@@ -53,13 +53,15 @@ export const BOTS: Record<string, Bot> = {
   /** Keeps every monopoly, builds its own lanes, refuses Meridian, hunts pirates, funds industrialisation. */
   statist: (S) => {
     program(S, 'industry');
-    answerAll(S, (t) => (['charter', 'loan', 'freeport', 'council', 'tariffcut', 'precedence'].includes(t) ? 1 : 0));
+    answerAll(S, (t) => (['charter', 'loan', 'freeport', 'council', 'tariffcut', 'precedence', 'autonomy'].includes(t) ? 1 : 0));
     // Lights its own gateways, one ship at a time: the colonies first, then the resource sites.
     const next = [2, 3, 5, 7, 6, 8].find((id) => !gateBlock(S, id));
     if (next !== undefined && !S.voyages.some((v) => v.by === 'state' && !v.cargo.col) && avail(S) >= GATE_COST) run(S, { type: 'gateway', id: next });
     const low = lowest(S);
     if (low && low.gw < 40 && avail(S) >= 40) run(S, { type: 'grant', id: low.id });
     if (avail(S) >= 70 && S.fleet.ships.length < 9) run(S, { type: 'commission' });
+    const willing = S.sys.find((c) => c.k === 'col' && !c.sec && !c.unaligned && !integrateBlock(S, c)); // brings willing colonies closer in
+    if (willing && S.auth >= 50) run(S, { type: 'integrate', id: willing.id });
     const F = S.fleet;
     if (!F.path.length) {
       if (F.at === 9) { if (S.pir.str >= 2) run(S, { type: 'assault' }); else run(S, { type: 'fleet', to: 0 }); }

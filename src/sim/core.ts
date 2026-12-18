@@ -5,6 +5,7 @@ import { customs } from './neighbours';
 const KIT_SUPPORT_YEARS = 5;
 import { OBL, ARMS, CO, COMPANY_TOWN_CUT, TRADE_INDS, COLONY_OUTFIT, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, COS, EXPECT_CO, EXPECT_COL, FLEET_SPEED, PROG, PROG_RAMP, YEAR } from './data';
 import type { CoId, CoIncome, CostKey, Econ, EventType, GameState as G, IndKey, Lane, Mode, Obl, Owner, Pressure, ProgKey, RevKey, Sys, Tone } from './types';
+import { RUNGS } from './autonomy';
 
 export const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 export const sys = (S: G, i: number): Sys => S.sys[i];
@@ -83,7 +84,7 @@ export const coOp = (S: G, co: CoId, v: number) => { S.co[co].op = clamp(S.co[co
 /** Share of an obligation actually collected at a colony. */
 export function coll(S: G, c: Sys, o: Obl): number {
   if (c.k !== 'col') return 1;
-  if (c.sec || c.unaligned) return 0;
+  if (c.sec || c.unaligned || c.rung === 'protectorate') return 0;
   if (o === 'duty' && c.free) return 0;
   if (c.compact[o]) return 1;
   const here = fleetAt(S) === c.id;
@@ -93,6 +94,7 @@ export function coll(S: G, c: Sys, o: Obl): number {
 }
 export const skim = (c: Sys) => (c.k === 'col' && c.gov.skimming ? 0.75 : 1);
 export function imposed(S: G, c: Sys, o: Obl): boolean {
+  if (c.k === 'col' && (c.rung === 'protectorate' || (c.rung === 'autonomous' && (o === 'head' || o === 'levy')))) return false;
   if (o === 'duty') return S.tariff > 0 && !c.free;
   if (o === 'mono') return indCount(S, 'open') < 3;
   return c.imp[o];
@@ -139,9 +141,11 @@ export function consentPress(S: G, c: Sys): Pressure[] {
   ];
 }
 export function negPress(_S: G, c: Sys): Pressure[] {
-  return [{ t: `Assembly consent ${Math.round(c.consent)}`, v: c.consent / 100 },
+  const L = [{ t: `Assembly consent ${Math.round(c.consent)}`, v: c.consent / 100 },
     { t: 'Governor and local supporters', v: c.gov.support * (c.gov.trait === 'loyalist' ? 0.04 : -0.04) },
     { t: 'Autonomist opposition', v: c.gov.trait === 'autonomist' ? -0.1 : 0 }];
+  if (c.rung === 'puppet') L.push({ t: 'A puppet assembly', v: 0.15 });
+  return L;
 }
 export const negChance = (S: G, c: Sys) => clamp(sumP(negPress(S, c)), 0.05, 0.9);
 
@@ -277,6 +281,7 @@ export function pressures(S: G, c: Sys, E?: Econ): Pressure[] {
   }
   if (S.war) push('War weariness', -1);
   if (S.regime.type === 'assembly') push('Its deputies sit in your assembly', 2);
+  if (RUNGS[c.rung].gw) push(`${RUNGS[c.rung].why} (${RUNGS[c.rung].name.toLowerCase()})`, RUNGS[c.rung].gw);
   if (c.gov.patron) push(`Governor allied with ${CO[c.gov.patron].short}`, (S.co[c.gov.patron].op - 50) / 50);
   if (c.by === 'mer' || c.by === 'ost') {
     const co = c.by;

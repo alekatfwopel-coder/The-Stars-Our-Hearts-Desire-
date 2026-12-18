@@ -8,6 +8,7 @@ import type { LoggedCommand } from './commands';
 import type { Group } from './peoples';
 import type { EmpId } from './region';
 import type { Regime } from './government';
+import type { Rung } from './autonomy';
 
 export type Obl = 'duty' | 'head' | 'levy' | 'mono';
 export type IndKey = 'ships' | 'lanes' | 'arms' | 'colonies';
@@ -54,6 +55,7 @@ export interface Sys {
   lastRaid: number;     // day of the last successful raid, -1 if never
   // colonies
   gw: number;           // goodwill 0..100
+  rung: Rung;           // its place on the ladder of autonomy (autonomy.ts)
   unaligned: boolean;  // free settlement that has never joined the realm
   consent: number;     // assembly willingness to grant new powers, independent of personal goodwill
   grantReady: number;  // first day another relief grant is allowed
@@ -128,7 +130,7 @@ export interface Loan { id: number; left: number; rate: number; pay: number; day
 export interface Bond { id: number; amt: number; rate: number; due: number; day: number }
 
 export interface GameState {
-  v: 28;
+  v: 29;
   player: EmpId;
   regime: Regime;            // your government: its type, its power blocs and its leader (government.ts)             // the empire the player governs; the others are run by the simulation
   voyages: Voyage[];         // ships in flight: colonists, materials and gateways

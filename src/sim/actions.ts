@@ -9,6 +9,7 @@ import { FOUNDING_GROUPS, groupsFor } from './peoples';
 import { claimBlock, isClaim, takeClaim } from './claims';
 import { cargoCost, gateBlock, GATE_COST, GATE_OUTFIT, KIT_POP, launch, nearestGate } from './gateways';
 import type { CoId, GameState as G, IndKey, Mode, Obl, ProgKey, Sys, Trait } from './types';
+import { appointsGov, art, installPuppet, mayImpose } from './autonomy';
 
 export type Msg = string | undefined;
 
@@ -264,6 +265,7 @@ export function grantExemption(S: G, c: Sys, o: Obl) {
 export function toggleImposition(S: G, id: number, o: 'head' | 'levy'): Msg {
   const c = sys(S, id);
   if (!c || c.k !== 'col' || c.unaligned || c.sec) return undefined;
+  if (!c.imp[o] && !mayImpose(c, o)) return `As ${art(c.rung)}, ${c.name} cannot be made to pay it.`;
   // Lifting a burden stops its daily pressure. Only a requested exemption earns a favour.
   const request = S.pets.find((p) => p.type === 'exempt' && p.p.c === id && p.p.o === o);
   if (c.imp[o] && request) {
@@ -274,7 +276,7 @@ export function toggleImposition(S: G, id: number, o: 'head' | 'levy'): Msg {
 }
 export function negotiate(S: G, id: number, o: Obl): Msg {
   const c = sys(S, id), n = OBL[o].toLowerCase();
-  if (!c || c.k !== 'col' || c.unaligned || c.sec || c.compact[o]) return 'That clause is not up for negotiation.';
+  if (!c || c.k !== 'col' || c.unaligned || c.sec || c.compact[o] || !mayImpose(c, o)) return 'That clause is not up for negotiation.';
   if (S.auth < AUTH_COST.negotiate) return `Negotiating needs ${AUTH_COST.negotiate} authority.`;
   S.auth -= AUTH_COST.negotiate;
   if (rand(S) < negChance(S, c)) {
@@ -291,6 +293,7 @@ export function negotiate(S: G, id: number, o: Obl): Msg {
 export function audit(S: G, id: number): Msg {
   const c = sys(S, id);
   if (!c || c.k !== 'col' || c.unaligned || c.sec) return 'Outside your jurisdiction.';
+  if (!appointsGov(c)) return `${c.name} chooses its own governor.`;
   if (c.gov.known) return 'These accounts have already been audited.';
   if (S.auth < AUTH_COST.audit) return `An audit needs ${AUTH_COST.audit} authority.`;
   const e = spend(S, 25);
@@ -306,6 +309,7 @@ export function audit(S: G, id: number): Msg {
 export function recall(S: G, id: number): Msg {
   const c = sys(S, id);
   if (!c || c.k !== 'col' || c.unaligned || c.sec) return 'Outside your jurisdiction.';
+  if (!appointsGov(c)) return `${c.name} chooses its own governor.`;
   if (S.auth < AUTH_COST.recall) return `Recalling a governor needs ${AUTH_COST.recall} authority.`;
   S.auth -= AUTH_COST.recall;
   const old = c.gov, popular = old.trait === 'autonomist' && c.min;
@@ -349,10 +353,10 @@ export function restore(S: G, id: number): Msg {
   if (S.day < S.foughtUntil) return 'The fleet is still regrouping.';
   S.foughtUntil = S.day + 60;
   if (rand(S) < restoreOdds(S, id)) {
-    c.sec = false; c.owner = S.player; c.gw = 25; c.rebels = 0; c.warned = false; c.compact.head = false; c.compact.mono = false;
+    c.sec = false; c.owner = S.player; c.gw = 25; c.rebels = 0; c.warned = false; c.compact.head = false; installPuppet(S, c);
     led(S, c, 'Reconquered by force', -10);
     for (const o of live(S)) if (o !== c) led(S, o, `Watched the reconquest of ${c.name}`, -3);
-    note(S, `The navy restored ${c.name} to the cluster. Its compact now grants less.`, 'good');
+    note(S, `The navy restored ${c.name} to the cluster, under a puppet government. Its compact now grants less.`, 'good');
     return `${c.name} restored.`;
   }
   const lost = Math.min(F.ships.length, Math.max(1, Math.round(F.ships.length * 0.4)));

@@ -280,6 +280,8 @@ const A: Record<string, (d: Data) => string | undefined | void> = {
   maintain: (d) => cmd({ type: 'maintain', a: +d.x!, b: +d.y!, keep: d.keep === 'true' }),
   relight: (d) => cmd({ type: 'relight', a: +d.x!, b: +d.y! }),
   reform: () => cmd({ type: 'reform' }),
+  integrate: (d) => cmd({ type: 'integrate', id: +d.id! }),
+  loosen: (d) => cmd({ type: 'loosen', id: +d.id! }),
   bonds: () => cmd({ type: 'bonds' }),
   redeem: (d) => cmd({ type: 'redeem', b: Number(d.b) }),
   establish: (d) => cmd({ type: 'establish', p: d.p as ProgKey }),
