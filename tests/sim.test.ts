@@ -62,18 +62,18 @@ describe('simulation', () => {
     expect(S.fleet.path).toEqual([]);
   });
 
-  it('starts every empire with few lit lanes, and relights dark ones at half price, however long', () => {
+  it('starts every empire with few lit lanes, and relights the Old Trunk at half price, however long', () => {
     for (const e of Object.keys(EMPIRES)) expect(REALM_LANES.filter((l) => l.emp === e).length).toBeLessThanOrEqual(3);
     const S = newGame(6);
     expect(S.lanes.length).toBe(2);
-    expect(S.dark.length).toBeGreaterThan(10);
+    expect(S.dark.length).toBe(3); // the only dark lane is the Old Trunk: three stretches of it in your realm
     S.budget = 1000;
-    const before = laneCost(S, 0, 3);
-    expect(S.dark.some((d) => d.a === 0 && d.b === 3)).toBe(true);
-    expect(run(S, { type: 'lane', a: 0, b: 3 })).toBeUndefined();
-    expect(S.dark.some((d) => d.a === 0 && d.b === 3)).toBe(false);
-    expect(Math.abs(laneCost(S, 0, 3) - 2 * before)).toBeLessThanOrEqual(1); // lit now: no longer half price
-    expect(laneCheck(S, 10, 19).ok).toBe(true); // Merrow to Harrowgate: far longer than any new lane, but an old one runs there
+    const before = laneCost(S, 0, 4);
+    expect(S.dark.some((d) => d.a === 0 && d.b === 4)).toBe(true);
+    expect(run(S, { type: 'lane', a: 0, b: 4 })).toBeUndefined();
+    expect(S.dark.some((d) => d.a === 0 && d.b === 4)).toBe(false);
+    expect(Math.abs(laneCost(S, 0, 4) - 2 * before)).toBeLessThanOrEqual(1); // lit now: no longer half price
+    expect(laneCheck(S, 4, 15).ok).toBe(true); // Dunmore to Ember: longer than any new lane, but the Old Trunk runs there
     expect(laneCheck(S, 10, 18).ok).toBe(false);
   });
 

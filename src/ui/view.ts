@@ -181,9 +181,9 @@ export function hint(S: GameState, ui: UI) {
     if (ui.pickTo == null) return `<span>Lane from <b>${esc(a.name)}</b>: tap the other end on the map.</span><button data-a="cancelPick">Cancel</button>`;
     const b = world(S, ui.pickTo)!, c = laneCheck(S, ui.pick, ui.pickTo);
     const old = S.sys[ui.pickTo] && darkOf(S, ui.pick, ui.pickTo);
-    return `<span><b>${esc(a.name)} – ${esc(b.name)}</b>${old ? ' (an old lane, half price)' : ''}: ${c.ok ? `${c.cost} cr` : esc(c.why)}</span>${c.ok ? `<button data-a="build">${old ? 'Relight' : 'Build'} for ${c.cost} cr</button>` : ''}<button data-a="cancelPick">Cancel</button>`;
+    return `<span><b>${esc(a.name)} – ${esc(b.name)}</b>${old ? ' (the Old Trunk, half price)' : ''}: ${c.ok ? `${c.cost} cr` : esc(c.why)}</span>${c.ok ? `<button data-a="build">${old ? 'Relight' : 'Build'} for ${c.cost} cr</button>` : ''}<button data-a="cancelPick">Cancel</button>`;
   }
-  return `<span>Lanes: <b class="k-state">state</b> · <b class="k-mer">Meridian</b> · <b class="k-ost">Ostrevan</b> · <b class="k-ind">independent</b>. Thicker means more traffic. <span class="tt" data-tip="t:dark">Dashed</span> = dark lane, half price to relight. Ring = goodwill. <b class="k-pir">Red zone</b> = pirate reach. Scroll to zoom out to the whole region, drag to move. Hover anything for details; <b>middle-click</b> a tooltip to lock it and explore further.</span>`;
+  return `<span>Lanes: <b class="k-state">state</b> · <b class="k-mer">Meridian</b> · <b class="k-ost">Ostrevan</b> · <b class="k-ind">independent</b>. Thicker means more traffic. <span class="tt" data-tip="t:dark">Dashed</span> = the Old Trunk, a dark highway: half price to relight. Ring = goodwill. <b class="k-pir">Red zone</b> = pirate reach. Scroll to zoom out to the whole region, drag to move. Hover anything for details; <b>middle-click</b> a tooltip to lock it and explore further.</span>`;
 }
 
 export function glance(S: GameState, ui: UI) {
@@ -414,7 +414,7 @@ function system(S: GameState, ui: UI, E: Econ) {
     : `<button data-a="fleet" data-id="${s.id}">Send the fleet (${days(fleetEta(S, s.id))})</button>`;
   const relight = S.dark.filter((d) => d.a === s.id || d.b === s.id).map((d) => {
     const o = d.a === s.id ? d.b : d.a, c = laneCheck(S, s.id, o);
-    return `<button data-a="relight" data-id="${s.id}" data-to="${o}"${dis(!c.ok)}${c.ok ? '' : ` title="${esc(c.why)}"`}>Relight the old lane to ${esc(sys(S, o).name)} (${c.cost} cr)</button>`;
+    return `<button data-a="relight" data-id="${s.id}" data-to="${o}"${dis(!c.ok)}${c.ok ? '' : ` title="${esc(c.why)}"`}>Relight the Old Trunk to ${esc(sys(S, o).name)} (${c.cost} cr)</button>`;
   }).join('');
   const laneBtn = s.k !== 'haven' ? `<button data-a="pick" data-id="${s.id}"${dis(!!holder(S, 'lanes'))}>Build a lane from here</button>${relight}` : '';
   const cool = S.day < S.foughtUntil;

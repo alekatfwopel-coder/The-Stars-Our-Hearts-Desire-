@@ -232,7 +232,7 @@ The owner's original idea:
 - Who founded a colony shapes its compact: state colonies start loyal, company colonies start as company towns, free colonies start proud.
 - **Colonization costs an absurd amount.** Founding a colony costs several years of the whole budget, plus support while it finds its feet, so no empire can pay for one from its revenue. You must borrow (section 5.3), and the colony repays you over decades, if it stays loyal. This makes debt and credit part of every expansion decision.
 
-*Today: lanes built by actors, tolls, network upkeep, fleet travel on and off lanes, and dark lanes (#21): most of the Hegemony's old lanes are unlit, every empire starts with only a few lit, and relighting one costs half a new lane, however long. Colony ships, beacons and lane decay: phase 3.*
+*Today: lanes built by actors, tolls, network upkeep, fleet travel on and off lanes, and the Old Trunk (#21): every empire starts with only a few lit lanes, and builds the rest where it chooses, like railroads. The one old lane left is the Hegemony's dark highway across the region, which costs half a new lane to relight. (A dense dark network was tried and dropped: empires would only retrace it.) Colony ships, beacons and lane decay: phase 3.*
 
 ### 5.8 Military
 
@@ -405,3 +405,4 @@ What comes:
 | 2026-12-18 | Programs: institutions that cost authority to found, far more to abolish, and grow their own bureaucracy | The owner's idea: little budget drains that pile up, a real bureaucratic creep. |
 | 2026-12-18 | Colonization costs an absurd amount; debt and credit are built to pay for it | Forces the player into the system of debt and credit, so whom you owe becomes a political choice. |
 | 2026-12-18 | Rising expectations for colonies and companies | Playtests showed the game getting easier with time. |
+| 2026-12-18 | No dark-lane network; one dark highway only (the Old Trunk) | Empires should build their own paths, like railroads. A full network of old lanes would just be retraced every game. |

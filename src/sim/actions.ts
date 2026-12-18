@@ -177,7 +177,7 @@ export function laneCheck(S: G, a: number, b: number): { ok: boolean; cost: numb
   if (h) return { ok: false, cost, why: `${CO[h].short} holds the lane charter: only it may build.` };
   if (A.k === 'haven' || B.k === 'haven') return { ok: false, cost, why: 'No one will build a lane to the Maw.' };
   if (laneOf(S, a, b)) return { ok: false, cost, why: 'A lane already runs here.' };
-  if (dist(A, B) > 420 && !darkOf(S, a, b)) return { ok: false, cost, why: 'Too far for a single beacon chain (420 max), unless an old lane runs there.' };
+  if (dist(A, B) > 420 && !darkOf(S, a, b)) return { ok: false, cost, why: 'Too far for a single beacon chain (420 max), unless the Old Trunk runs there.' };
   if (avail(S) < cost) return { ok: false, cost, why: `Needs ${cost} cr; you have ${avail(S)}.` };
   return { ok: true, cost };
 }
@@ -187,7 +187,7 @@ export function buildLane(S: G, a: number, b: number): Msg {
   const relit = !!darkOf(S, a, b);
   S.spent += c.cost;
   addLane(S, { a, b, o: 'state' });
-  note(S, `You ${relit ? 'relit the old lane' : 'built a lane'}: ${sys(S, a).name} – ${sys(S, b).name}.`);
+  note(S, `You ${relit ? 'relit a stretch of the Old Trunk' : 'built a lane'}: ${sys(S, a).name} – ${sys(S, b).name}.`);
   return undefined;
 }
 
