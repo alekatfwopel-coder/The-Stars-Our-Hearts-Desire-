@@ -1,5 +1,6 @@
 // Static content (names, texts) and the starting scenario.
 import type { CoId, GameState, IndKey, Mode, Obl, Owner, ProgKey, Sys, Trait } from './types';
+import { neighbours } from './neighbours';
 import { DARK_LANES } from './region';
 
 /** Days in a game year. One year is one budget cycle. */
@@ -242,7 +243,7 @@ export const SYSTEMS = 10 + WILD.length;
 /** A new game. The seed decides everything random in it; the UI picks one, the sim never reads the clock. */
 export function newGame(seed: number): GameState {
   return {
-    v: 17, seed: seed | 0, cmds: [], rng: seed | 0, day: 0, frac: 0, years: 30,
+    v: 18, neighbours: neighbours(), seed: seed | 0, cmds: [], rng: seed | 0, day: 0, frac: 0, years: 30,
     budget: 160, spent: 0, reserve: 0, debt: 0, loans: [], bonds: [], hist: [], defaulted: -1, adv: 0, auth: 30, tariff: 10, toll: 10,
     ind: { ships: 'state', lanes: 'state', arms: 'state', colonies: 'state' }, charters: {}, progs: {}, cooldown: {}, foughtUntil: 0, flags: {},
     sys: [
@@ -271,6 +272,6 @@ export function newGame(seed: number): GameState {
       { id: 1, type: 'charter', p: { k: 'ships', co: 'mer' }, due: PETITION_DAYS },
       { id: 2, type: 'tongue', p: {}, due: PETITION_DAYS },
     ],
-    pid: 3, log: [], events: [], acc: { rev: 0, cost: 0 }, lastRev: 170, over: null,
+    pid: 3, log: [], events: [], acc: { rev: 0, cost: 0 }, lastRev: 180, over: null,
   };
 }

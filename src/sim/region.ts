@@ -1,8 +1,5 @@
 // The region around the Hearth Restoration: the other successor states of the fallen Hegemony, the free worlds
-// and the lanes between them (docs/GRAND_DESIGN.md, section 4.5). For now this is map content only: the other
-// empires don't act yet (roadmap phase 5), so their worlds are not part of the simulation and live here, not in
-// GameState. Their ids follow on from the systems in GameState.sys, so that when they join the simulation they
-// can be appended to it with the same ids.
+// and their starting lanes. Live foreign populations and governments are in GameState.neighbours.
 import type { Mode } from './types';
 
 export type EmpId = 'hearth' | 'throne' | 'houses' | 'ports' | 'integrate' | 'vantor' | 'choirs' | 'marches';

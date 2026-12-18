@@ -1,5 +1,6 @@
 // Shared helpers and the economic model. Everything here reads state; the
 // only writers are note/emit/led/coOp, which make small bookkeeping changes.
+import { customs } from './neighbours';
 import { OBL, ARMS, CO, COMPANY_TOWN_CUT, TRADE_INDS, COLONY_OUTFIT, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, COS, EXPECT_CO, EXPECT_COL, FLEET_SPEED, PROG, PROG_RAMP, YEAR } from './data';
 import type { CoId, CoIncome, CostKey, Econ, EventType, GameState as G, IndKey, Lane, Mode, Obl, Owner, Pressure, ProgKey, RevKey, Sys, Tone } from './types';
 
@@ -193,7 +194,7 @@ export function econ(S: G): Econ {
       }
     }
   }
-  const rev: Record<RevKey, number> = { core: out[0] * 1.2, duty: 0, head: 0, mono: 0, arms: 0, tolls: toll.state, fees_mer: 0, fees_ost: 0, outposts: 0 };
+  const rev: Record<RevKey, number> = { customs: customs(S), core: out[0] * 1.2, duty: 0, head: 0, mono: 0, arms: 0, tolls: toll.state, fees_mer: 0, fees_ost: 0, outposts: 0 };
   const rm: Record<number, number> = {}, sk: Record<number, number> = {}, rp: Econ['rp'] = {}, t = S.tariff / 100;
   for (const s of S.sys) {
     if (s.k === 'site') {
@@ -233,6 +234,7 @@ export function econ(S: G): Econ {
   const nState = S.lanes.filter((l) => l.o === 'state').length;
   const cost: Record<CostKey, number> = {
     fleet: S.fleet.ships.length * 5,
+    infrastructure: 2 * Math.max(0, live(S).length - 3) ** 1.5 + Math.max(0, total - 800) * 0.015,
     supply: atMaw(S) ? S.fleet.ships.length * 3 : 0,
     lanes: nState ? 2 * nState ** 1.35 : 0,
     yards: S.ind.ships === 'state' ? total * 0.05 : 0,

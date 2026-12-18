@@ -1,6 +1,9 @@
 // Petitions: requests from colonies and Meridian that wait on the player's desk.
 // A petition is stored as {type, params}; its text and options are rebuilt from
 // the current state each time, so they always show live numbers.
+import { EMPIRES } from './region';
+import { canTrade, tradeIncome } from './neighbours';
+import { diplomacy } from './diplomacy';
 import { AID_REASON, BOND_YEARS, CHARTER_YEARS, CO, COS, IND, OBL, PETITION_DAYS, YEAR } from './data';
 import { avail, coOp, coPower, emit, fleetAt, fleetEta, holder, lev, led, live, negChance, note, rateAt, rival, sys } from './core';
 import { award, bid, borrow, changeBlock, changeCost, charterIndustry, grantExemption, creditFrozen, networkPrice, moveFleet, renewFee, settleCharter } from './actions';
@@ -21,6 +24,17 @@ const lc = (o: Obl) => OBL[o].toLowerCase();
 const days = (n: number) => (n === 1 ? '1 day' : `${n} days`);
 
 export const PETITIONS: Record<string, (S: G, p: PetitionParams) => PetitionView> = {
+  treaty: (S, p) => {
+    const id = p.realm!, g = S.neighbours[id];
+    return {
+      who: EMPIRES[id].name, k: 'col', title: 'An offer of reciprocal trade',
+      text: `Relations have reached ${g.relations}. We propose shared customs receipts. Higher tariffs can drive us away. Select our worlds to manage relations.`,
+      opts: [
+        { l: 'Ratify', ok: canTrade(S, g), h: `10 authority · ${tradeIncome(g)} cr a year each`, f: () => diplomacy(S, id, 'trade') },
+        { l: 'Decline', h: 'No change', f: () => {} },
+      ], d: 1,
+    };
+  },
   accession: (S, p) => {
     const c = sys(S, p.c!);
     const join = (works: boolean) => {

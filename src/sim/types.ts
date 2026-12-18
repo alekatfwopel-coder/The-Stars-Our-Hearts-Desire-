@@ -1,5 +1,6 @@
 // Core data types for the simulation. The whole game state is one plain,
 // JSON-serialisable object (GameState) so it can be saved, loaded and tested.
+import type { Government, Rival } from './neighbours';
 import type { LoggedCommand } from './commands';
 
 export type Obl = 'duty' | 'head' | 'levy' | 'mono';
@@ -69,7 +70,7 @@ export interface Fleet {
   ships: number[];   // quality of each warship
 }
 
-export interface PetitionParams { c?: number; o?: Obl; k?: IndKey; co?: CoId; b?: number }
+export interface PetitionParams { realm?: Rival; c?: number; o?: Obl; k?: IndKey; co?: CoId; b?: number }
 export interface Petition { id: number; type: string; p: PetitionParams; due: number }
 
 export interface LogEntry { day: number; t: string; k: Tone }
@@ -111,7 +112,8 @@ export interface Loan { id: number; left: number; rate: number; pay: number; day
 export interface Bond { id: number; amt: number; rate: number; due: number; day: number }
 
 export interface GameState {
-  v: 17;
+  v: 18;
+  neighbours: Record<Rival, Government>;
   seed: number | null;       // the seed the game started from; null for a game migrated from an older save, which can't be replayed
   rng: number;               // seeded RNG state (see rng.ts)
   day: number;               // whole days elapsed; a year is YEAR days
@@ -171,6 +173,6 @@ export interface Econ {
   net: number;
 }
 export type CoIncome = Record<'base' | 'ships' | 'arms' | 'tolls' | 'works' | 'colonies', number>;
-export type RevKey = 'core' | 'duty' | 'head' | 'mono' | 'arms' | 'tolls' | 'fees_mer' | 'fees_ost' | 'outposts';
-export type CostKey = 'supply' | 'fleet' | 'lanes' | 'yards' | 'arsenal' | 'interest' | 'advance' | 'programs' | 'ostrevan' | 'bonds' | 'settlers';
+export type RevKey = 'customs' | 'core' | 'duty' | 'head' | 'mono' | 'arms' | 'tolls' | 'fees_mer' | 'fees_ost' | 'outposts';
+export type CostKey = 'infrastructure' | 'supply' | 'fleet' | 'lanes' | 'yards' | 'arsenal' | 'interest' | 'advance' | 'programs' | 'ostrevan' | 'bonds' | 'settlers';
 export interface Pressure { t: string; v: number }

@@ -1,7 +1,7 @@
 // Entry point: game loop, input handling and saving. Rendering lives in view.ts.
 import './style.css';
 import * as sim from '../sim';
-import { DAYS_PER_SECOND, REGION_BOX, econ, migrate, newGame, type CoId, type Command, type EventType, type GameState, type IndKey, type Mode, type Obl, type ProgKey } from '../sim';
+import { DAYS_PER_SECOND, REGION_BOX, econ, migrate, newGame, type CoId, type Rival, type DiplomaticOrder, type Command, type EventType, type GameState, type IndKey, type Mode, type Obl, type ProgKey } from '../sim';
 import * as V from './view';
 import { initTooltips } from './tooltip';
 
@@ -264,6 +264,7 @@ const A: Record<string, (d: Data) => string | undefined | void> = {
   loan: () => cmd({ type: 'loan' }),
   repay: () => cmd({ type: 'repay' }),
   ostLoan: () => cmd({ type: 'ostLoan' }),
+  diplomacy: (d) => cmd({ type: 'diplomacy', id: d.e as Rival, order: d.order as DiplomaticOrder }),
   accession: (d) => cmd({ type: 'accession', id: +d.id! }),
   colonize: (d) => cmd({ type: 'colonize', id: Number(d.id) }),
   bonds: () => cmd({ type: 'bonds' }),

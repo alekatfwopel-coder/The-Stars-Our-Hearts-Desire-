@@ -1,10 +1,11 @@
 // Saves: a save is JSON.stringify(state). When the shape of GameState changes, `v` goes up by one and
 // a step is added to MIGRATIONS that turns a save of the previous version into the new one, so old
 // saves keep working instead of being thrown away.
+import { neighbours } from './neighbours';
 import { YEAR, FOUNDING, newGame } from './data';
 import type { GameState, Lane, Sys } from './types';
 
-export const SAVE_VERSION = 17;
+export const SAVE_VERSION = 18;
 
 type Raw = Record<string, unknown> & { v: number };
 
@@ -34,6 +35,7 @@ const MIGRATIONS: Record<number, (s: Raw) => void> = {
   14: (s) => { for (const c of s.sys as Sys[]) c.unaligned = false; },
   15: (s) => { for (const c of s.sys as Sys[]) Object.assign(c.gov, { support: 0, patron: null, skimming: c.gov.trait === 'corrupt', next: Number(s.day) + (1 + c.id % 6) * YEAR }); },
   16: (s) => { Object.assign(s.fleet as object, { stores: YEAR, wear: 0 }); Object.assign(s.pir as object, { refuge: null, until: 0 }); },
+  17: (s) => { s.neighbours = neighbours(); },
 };
 
 /** The oldest save version that can still be loaded. */
