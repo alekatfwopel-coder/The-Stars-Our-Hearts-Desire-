@@ -2,7 +2,7 @@
 // month of game time. They are deliberately simple: the point is to catch a
 // single strategy becoming dominant, not to play well. Like the player, they act only through commands (run).
 import { integrateBlock,
-  avail, bid, openWorld, totalDebt, gateBlock, GATE_COST, BOND_BLOCK, bondRoom, chartersOf, COLONY_COST, OST_LOAN, ostRefusal, PROG, voyage, newGame, advance, rival, run, score, YEAR, type CoId, type GameState, type IndKey, type Petition, type Rung,
+  avail, bid, openWorld, totalDebt, gateBlock, GATE_COST, BOND_BLOCK, bondRoom, chartersOf, COLONY_COST, OST_LOAN, ostRefusal, PROG, voyage, newGame, advance, rival, run, score, YEAR, EMPIRES, RIVALS, foreignColonies, outlook, type Rival, type CoId, type GameState, type IndKey, type Petition, type Rung,
 } from '../src/sim';
 
 export type Bot = (S: GameState) => void;
@@ -156,5 +156,29 @@ export function playGame(bot: Bot, seed: number) {
   }
   return { result: S.over!.t, ...score(S), years: Math.round(S.day / YEAR), worlds: S.sys.filter((s) => s.owner === S.player).length, colonies: S.ind.colonies, gov: S.regime.type, ladder };
 }
+/**
+ * Phase 5: a century of the other empires, while a viable bot (the settler) governs yours. For each empire: worlds and
+ * people at the start and the end, its fleet against the patrol it wants, the lowest its cash fell, and the policies it chose.
+ */
+export function playCentury(seed: number) {
+  const S = newGame(seed);
+  S.years = 100;
+  const size = (id: Rival) => { const W = foreignColonies(S, id); return { worlds: W.length, pop: W.reduce((a, w) => a + w.pop, 0) }; };
+  const start = Object.fromEntries(RIVALS.map((id) => [id, size(id)])) as Record<Rival, { worlds: number; pop: number }>;
+  const low = Object.fromEntries(RIVALS.map((id) => [id, Infinity])) as Record<Rival, number>;
+  const policies = Object.fromEntries(RIVALS.map((id) => [id, new Set<string>()])) as Record<Rival, Set<string>>;
+  while (!S.over) {
+    BOTS.settler(S); advance(S, 30); S.events.length = 0;
+    for (const id of RIVALS) { low[id] = Math.min(low[id], S.neighbours[id].cash); policies[id].add(S.neighbours[id].policy); }
+  }
+  return {
+    S, years: Math.round(S.day / YEAR),
+    empires: RIVALS.map((id) => {
+      const end = size(id), g = S.neighbours[id];
+      return { id, ships: EMPIRES[id].ind.ships, mint: EMPIRES[id].ind.mint, start: start[id], end, fleet: g.ships, patrol: outlook(id).patrol, low: low[id], policies: [...policies[id]], relations: g.relations, decision: g.decision };
+    }),
+  };
+}
+
 /** Rungs from the most governed to the least; a puppet counts as most governed. */
 const RANK: Record<Rung, number> = { puppet: 0, core: 0, chartered: 1, autonomous: 2, protectorate: 3 };
