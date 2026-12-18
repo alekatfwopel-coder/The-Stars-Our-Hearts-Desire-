@@ -67,7 +67,7 @@ function colonyStep(S: G, E: Econ, dt: number) {
     const d = sumP(pressures(S, c, E));
     c.trend = d;
     c.gw = clamp(c.gw + d * dt, 0, 100);
-    if (c.gw < 30) c.rebels += ((30 - c.gw) / 10) * rebF * dt;
+    if (c.gw < 30) c.rebels += ((30 - c.gw) / 10) * rebF * (c.rung === 'puppet' ? 0.5 : 1) * dt;
     else c.rebels = Math.max(0, c.rebels - 0.5 * dt);
     const guard = fleetAt(S) === c.id ? fleetStr(S) : 0;
     if (c.gw <= 10 && c.rebels + militia(S, c) * 0.5 > guard + 3) {

@@ -16,6 +16,7 @@ import { answer, seekAccession } from './petitions';
 import { advance } from './tick';
 import { maintain, relight } from './lanes';
 import { reform } from './government';
+import { integrate, loosen } from './autonomy';
 import type { EmpId } from './region';
 import type { CoId, GameState as G, IndKey, Mode, Obl, ProgKey } from './types';
 
@@ -50,6 +51,8 @@ const HANDLERS = {
   maintain: (S: G, a: { a: number; b: number; keep: boolean }) => maintain(S, a.a, a.b, a.keep),
   relight: (S: G, a: { a: number; b: number }) => relight(S, a.a, a.b),
   reform: (S: G) => reform(S),
+  integrate: (S: G, a: { id: number }) => integrate(S, a.id),
+  loosen: (S: G, a: { id: number }) => loosen(S, a.id),
   ostLoan: (S: G) => borrowOst(S),
   bonds: (S: G) => issueBonds(S),
   redeem: (S: G, a: { b: number }) => redeem(S, a.b),

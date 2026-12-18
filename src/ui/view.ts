@@ -6,6 +6,7 @@ import {
   levyStr, mercStr, militia, negChance, pirPress, pirateBase, patrolReport, pressures, rate, restoreOdds, sumP, sys, yearOf, PETITIONS,
   FOUNDER, COLONISTS, COLONY_COST, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, voyage, BOND_BLOCK, BOND_YEARS, OST_LOAN, OST_YEARS, bondCost, bondRate, bondRoom, creditPress, debtService, instalment, ostCost, ostRate, ostRefusal, totalDebt,
   EMPIRES, HOME, REALM, midName, REALM_LANES, DARK_LANES, REGION_BOX, realmWorld, worldsOf, foreignColonies, foreignWorld, currentWorld, canTrade, tradeIncome, dispatchCost, outlook, relPress, POLICY,
+  RUNGS, INTEGRATE_COST, appointsGov, art, integrateBlock, looser, mayImpose, tighter,
   BLOCS, GOV_TYPES, REFORM_COST, age, blocPress, reformBlock, reignYears,
   claimBlock, claimProd, isClaim, nearestHeld, CLAIM_ANGER, REACH,
   groupName, groupSize, mood, local, upkeep, laneKey, laneTolls, relightBlock, yearsLeft, RELIGHT_COST, DARK_LANES as TRUNK_LANES,
@@ -597,7 +598,8 @@ function systemBody(S: GameState, ui: UI, E: Econ) {
   const obl = (['duty', 'head', 'levy', 'mono'] as Obl[]).map((o) => {
     const inC = c.compact[o], imp = imposed(S, c, o), neg = `<button data-a="neg" data-id="${c.id}" data-o="${o}"${dis(S.auth < AUTH_COST.negotiate)}>Negotiate</button>`;
     let ctl = '';
-    if (!c.sec) {
+    if (!c.sec && !mayImpose(c, o)) ctl = `<span class="dim small">Not on its rung</span>`;
+    else if (!c.sec) {
       if (o === 'head' || o === 'levy') ctl = `<button data-a="imp" data-id="${c.id}" data-o="${o}">${c.imp[o] ? 'Lift' : 'Impose'}</button>${inC ? '' : ' ' + neg}`;
       else if (!inC) ctl = neg;
     }
@@ -613,12 +615,25 @@ function systemBody(S: GameState, ui: UI, E: Econ) {
     <div class="btns">${!c.sec ? `<button data-a="grant" data-id="${c.id}" data-tip="t:relief"${dis(avail(S) < 40 || !grantVal(S, c))}>${grantLabel(S, c)}</button>` : ''}${fleetBtn}${laneBtn}${c.sec && here ? `<button data-a="restore" data-id="${c.id}"${dis(cool)}>${cool ? 'Regrouping' : `Restore by force (${pct(restoreOdds(S, c.id))}% odds)`}</button>` : ''}</div></div>
   ${c.sec ? '' : `<div class="card"><h3 class="tt" data-tip="t:goodwill">Goodwill</h3><div class="big" data-tip="gw:${c.id}"><b>${r0(c.gw)}</b><span class="${d >= 0 ? 'pos' : 'neg'}">${sg(d)} a year</span></div><div class="bar" style="margin:8px 0"><i style="width:${c.gw}%;background:${c.gw >= 55 ? 'var(--good)' : c.gw >= 30 ? 'var(--st)' : 'var(--pir)'}"></i></div>${rows(P)}
     <p class="small">Below 30, rebels start to arm. At 10 or less, with rebels stronger than the fleet there, the colony breaks away.</p></div>`}
+  ${c.sec ? '' : ladderCard(S, c)}
   <div class="card"><h3 class="tt" data-tip="t:compact">The compact</h3><p class="small" style="margin-top:0"><span class="tt" data-tip="neg:${c.id}">Assembly consent ${r0(c.consent)}/100</span>. Negotiating costs ${AUTH_COST.negotiate} <span class="tt" data-tip="t:authority">authority</span>; <span class="tt" data-tip="neg:${c.id}">success chance now ${pct(negChance(S, c))}%</span>.</p>${obl}</div>
   <div class="card"><h3>Governor ${esc(c.gov.name)}</h3><p><b class="tt" data-tip="gov:${c.id}">${T[0]}.</b> ${lk(T[1])}</p>
     <p class="small" data-tip="gov:${c.id}">${ambition(c.gov)} · ${constituency(c.gov)} · local support ${c.gov.support}/3${c.gov.patron ? ` · backed by ${CO[c.gov.patron].short}` : ''}</p>
     ${c.gov.known && c.gov.skimming ? `<div class="row"><span>Skimming</span><span class="neg">${r0(E.sk[c.id] || 0)} cr a year</span></div>` : ''}
-    <div class="btns"><button data-a="audit" data-id="${c.id}"${dis(c.gov.known || avail(S) < 25 || S.auth < AUTH_COST.audit || c.sec)}>${c.gov.known ? 'Audited' : `Audit (25 cr, ${AUTH_COST.audit} authority)`}</button><button data-a="recall" data-id="${c.id}"${dis(S.auth < AUTH_COST.recall || c.sec)}>Recall (${AUTH_COST.recall} authority)</button></div></div>
+    <div class="btns">${appointsGov(c) ? '' : `<p class="small">${lk(`As ${art(c.rung)}, ${c.name} chooses its own governor. You can neither audit nor recall them.`)}</p>`}<button data-a="audit" data-id="${c.id}"${dis(c.gov.known || avail(S) < 25 || S.auth < AUTH_COST.audit || c.sec || !appointsGov(c))}>${c.gov.known ? 'Audited' : `Audit (25 cr, ${AUTH_COST.audit} authority)`}</button><button data-a="recall" data-id="${c.id}"${dis(S.auth < AUTH_COST.recall || c.sec || !appointsGov(c))}>Recall (${AUTH_COST.recall} authority)</button></div></div>
   <div class="card ledger"><h3>What ${esc(c.name)} remembers</h3>${c.ledger.length ? c.ledger.map((e) => `<p><span class="dim">Y${Math.floor(e.day / YEAR) + 1}</span> · ${esc(e.t)} <span class="${e.v >= 0 ? 'pos' : 'neg'}">${sg(e.v)}</span></p>`).join('') : '<p class="dim">Nothing yet.</p>'}</div>`;
+}
+
+/** Where a colony stands on the ladder of autonomy, and the moves you can make. */
+function ladderCard(S: GameState, c: Sys) {
+  const R = RUNGS[c.rung], up = tighter(c.rung), down = looser(c.rung), no = integrateBlock(S, c);
+  const steps = (['core', 'chartered', 'autonomous', 'protectorate'] as const).map((r) => `<span class="tt chip${r === c.rung ? ' ok' : ''}" data-tip="t:rung_${r}">${RUNGS[r].name}</span>`).join(' ');
+  return `<div class="card"><h3 class="tt" data-tip="t:ladder">Home rule</h3>
+    <div class="row"><span class="tt" data-tip="t:rung_${c.rung}"><b>${R.name}</b></span><span class="dim">${R.gw ? `goodwill ${sg(R.gw)} a year` : ''}</span></div>
+    <p class="small">${steps}${c.rung === 'puppet' ? ` · <span class="tt chip" data-tip="t:rung_puppet">Puppet</span>` : ''}</p>
+    <p class="small">${lk(R.desc)}</p>
+    <div class="btns">${up ? `<button data-a="integrate" data-id="${c.id}"${dis(!!no)}>${c.rung === 'puppet' ? 'Restore its own government' : `Integrate: ${RUNGS[up].name.toLowerCase()}`} (${INTEGRATE_COST} authority)</button>` : ''}${down ? `<button data-a="loosen" data-id="${c.id}">Grant home rule: ${RUNGS[down].name.toLowerCase()}</button>` : ''}</div>
+    ${no && up ? `<p class="small dim">${esc(no)}</p>` : ''}</div>`;
 }
 
 /** Who lives on a world, largest people first, each with its mood. */

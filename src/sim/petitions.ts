@@ -10,6 +10,7 @@ import { award, bid, borrow, changeBlock, changeCost, charterIndustry, grantExem
 import { bondRate, defaultOn, redeem, rollOver } from './credit';
 import { rand, pickIndex } from './rng';
 import { TAKEOVER, takeOver } from './lanes';
+import { art, looser, mayImpose, RUNGS, setRung, tighter, wantsHomeRule, wantsShelter } from './autonomy';
 import type { CoId, GameState as G, IndKey, Obl, PetitionParams } from './types';
 
 export interface Option { l: string; h: string; ok?: boolean; f: () => void }
@@ -41,18 +42,43 @@ export const PETITIONS: Record<string, (S: G, p: PetitionParams) => PetitionView
     const join = (works: boolean) => {
       c.unaligned = false; c.owner = S.player;
       c.compact.duty = works;
+      setRung(S, c, works ? 'chartered' : 'autonomous');
       if (works) { S.spent += 120; c.prod += 0.1; }
       led(S, c, works ? 'The centre built a port in exchange for duties' : 'Joined under home rule', works ? 5 : 10);
       note(S, `${c.name} joined the realm ${works ? 'under a port compact' : 'under home rule'}.`, 'good');
     };
     return {
       who: c.name, k: 'col', title: `Will ${c.name} join Hearth?`,
-      text: 'Free settlers reject the standard compact. Their assembly will accept duties for a new port, or join under home rule. Under home rule even your general tariff is an imposition.',
+      text: 'Free settlers reject the standard compact. Their assembly will accept duties for a new port as a chartered colony, or join as an autonomous colony under home rule: it chooses its own governor and owes no head tax or levy, and even your general tariff is an imposition.',
       opts: [
         { l: 'Build the port', h: '120 cr · duties accepted · output per million +0.1 · goodwill +5', ok: avail(S) >= 120, f: () => join(true) },
-        { l: 'Recognise home rule', h: 'No obligations accepted · goodwill +10', f: () => join(false) },
+        { l: 'Recognise home rule', h: 'An autonomous colony · no obligations accepted · goodwill +10', f: () => join(false) },
         { l: 'Trade as neighbours', h: 'No taxes or standing · reopen talks at the settlement', f: () => note(S, `${c.name} remains self-governing.`) },
       ], d: 2,
+    };
+  },
+  autonomy: (S, p) => {
+    const c = sys(S, p.c!), to = looser(c.rung);
+    if (!to || c.sec) return { who: c.name, k: 'col', title: 'Home rule', text: 'The matter has been settled.', opts: [{ l: 'Close', h: 'No change', f: () => {} }], d: 0 };
+    return {
+      who: c.name, k: 'col', title: `${c.name} asks for home rule`,
+      text: `${c.name}'s assembly asks to become ${art(to)}, no longer ${art(c.rung)}. ${RUNGS[to].desc}`,
+      opts: [
+        { l: 'Grant it', h: `${RUNGS[to].name} · goodwill +8 · consent +10`, f: () => { setRung(S, c, to); c.consent = Math.min(100, c.consent + 10); led(S, c, `Granted the home rule it asked for`, 8); note(S, `${c.name} is now ${art(to)}.`, 'good'); } },
+        { l: 'Refuse', h: 'Goodwill −6 · consent −10', f: () => { c.consent = Math.max(0, c.consent - 10); led(S, c, 'Refused home rule', -6); } },
+      ], d: 1,
+    };
+  },
+  shelter: (S, p) => {
+    const c = sys(S, p.c!), to = tighter(c.rung);
+    if (!to || c.sec) return { who: c.name, k: 'col', title: 'Shelter', text: 'The matter has been settled.', opts: [{ l: 'Close', h: 'No change', f: () => {} }], d: 0 };
+    return {
+      who: c.name, k: 'col', title: `${c.name} asks to be taken in`,
+      text: `${S.war?.front === c.id ? 'War has come to' : 'Raiders have struck'} ${c.name}, and its assembly no longer trusts itself to stand alone. It offers to become ${art(to)} in return for your full protection. ${RUNGS[to].desc}`,
+      opts: [
+        { l: 'Take it in', h: `${RUNGS[to].name} · goodwill +5`, f: () => { setRung(S, c, to); led(S, c, 'Taken in when it was in danger', 5); note(S, `${c.name} is now ${art(to)}.`, 'good'); } },
+        { l: 'Leave it as it is', h: 'Goodwill −4', f: () => led(S, c, 'Left to stand alone in danger', -4) },
+      ], d: 0,
     };
   },
   charter: (S, p) => {
@@ -335,9 +361,11 @@ export function maybePetition(S: G) {
   for (const c of live(S)) {
     if (c.gw < 62) C.push(['aid', { c: c.id }, 0.9]);
     for (const o of ['head', 'levy'] as const) if (c.imp[o] && !c.compact[o]) C.push(['exempt', { c: c.id, o }, 1.2]);
-    if (c.gw >= 70 && c.consent >= 60) { const o = (['duty', 'levy', 'head', 'mono'] as Obl[]).find((o) => !c.compact[o]); if (o) C.push(['offer', { c: c.id, o }, 1.6]); }
+    if (c.gw >= 70 && c.consent >= 60) { const o = (['duty', 'levy', 'head', 'mono'] as Obl[]).find((o) => !c.compact[o] && mayImpose(c, o)); if (o) C.push(['offer', { c: c.id, o }, 1.6]); }
     if (c.gw < 30) { const o = (['mono', 'levy', 'head', 'duty'] as Obl[]).find((o) => c.compact[o]); if (o) C.push(['repudiate', { c: c.id, o }, 2]); }
     if (c.lastRaid >= 0 && S.day - c.lastRaid < 60) C.push(['patrol', { c: c.id }, 3]);
+    if (wantsHomeRule(c)) C.push(['autonomy', { c: c.id }, 0.8]);
+    if (wantsShelter(S, c)) C.push(['shelter', { c: c.id }, 2]);
   }
   if (holder(S, 'arms') === 'mer' && m.op >= 30) C.push(['lobby', {}, 1]);
   const k = sys(S, 2);
