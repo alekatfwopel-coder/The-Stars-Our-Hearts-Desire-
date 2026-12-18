@@ -182,11 +182,11 @@ In the finished game a charter goes to a named company through bids, with terms 
 
 ### 5.2 Companies
 
-Several companies with their own cash, opinion of you, interests and political weight. They bid for charters, lend money, build lanes and sites, lobby, and, when shut out, turn to smuggling, arming pirates and funding your opposition. A company can operate in several empires, which makes it leverage for you and against you. *Today: two companies, the Meridian Combine and House Ostrevan, bidding for ten-year charters that come up for renewal.*
+Several companies with their own cash, opinion of you, interests and political weight. They bid for charters, lend money, build lanes and sites, lobby, and, when shut out, turn to smuggling, arming pirates and funding your opposition. A company can operate in several empires, which makes it leverage for you and against you. *Today: two companies, the Meridian Combine and House Ostrevan, bidding for ten-year charters that come up for renewal. Since #26, a refused Meridian bargains back: its directors return a year later and you choose between a four-year observer on your council (−5 authority a year) or a three-year freeze on new credit plus four years of opposition in Kessa Ring and its company towns. Bids must cover the lanes they buy, and renewal fees are paid in real cash.*
 
 ### 5.3 Budget and money
 
-A yearly budget; unspent money goes to a reserve that saves less efficiently as it grows; you can draw on next year's budget at a loss; debt is always owed to someone (a company, a bank, another empire) who gains leverage over you; default is a political crisis. Later: a mint, currency and inflation, if the mint sector is in play. *Today: all of this except other creditors and default.*
+A yearly budget; unspent money goes to a reserve that saves less efficiently as it grows; you can draw on next year's budget at a loss; debt is always owed to someone (a company, a bank, another empire) who gains leverage over you; default is a political crisis. Later: a mint, currency and inflation, if the mint sector is in play. *Today: all of this except other creditors and default. Since #26, a deficit beyond your available credit is paid to suppliers in bonds at the market rate plus five points, so overspending is never free.*
 
 **Debt and credit.** Big things, colonies above all, cost far more than a year's budget, so the player must borrow, and choosing whom to owe is a political decision, not a bookkeeping one. Each lender has its own price:
 - **Meridian's credit line.** Borrow and repay at any time, at a floating rate that rises the more you owe. Meridian gains leverage: it calls in debt when it is unhappy and takes charters in place of repayment. *Built.*
@@ -207,11 +207,13 @@ At full scale:
 
 **Rising expectations.** A colony judges you against what it has grown used to: as it grows richer than it was, it wants more every year. A company grows harder to please as it grows heavier. What kept them content early on is not enough later, so the late game is tenser than the early one. *Built (#13).*
 
-*Today: compacts with four obligations, goodwill with causes, a ledger, one minority homeworld, rising expectations. Groups and new obligations: phase 2 and phase 4.*
+**Goodwill and consent are separate** (#25). Goodwill is how a colony feels about you; **consent** is what its assembly will agree to. Consent drifts toward the colony's traditions and falls when you overstep the compact, and an autonomist governor resists new powers. A colony offers to add an obligation to its compact only at 70 goodwill *and* 60 consent. **Emergency relief** (40 cr, once every two years) lifts goodwill toward 50 but never buys consent. Lifting an obligation stops its pressure but earns no thanks unless the colony asked for it (#23), so goodwill can't be farmed by imposing and lifting taxes.
+
+*Today: compacts with four obligations, goodwill and consent with causes, a ledger, one minority homeworld, rising expectations, emergency relief, and a local aid request on every frontier world (#24). Groups and new obligations: phase 2 and phase 4.*
 
 ### 5.5 Governors and subject states
 
-Governors have traits (today: loyalist, mercantile, autonomist, corrupt) and, later, ambitions and careers: they want promotion, wealth or independence, and they remember how you treated them.
+Governors have traits (today: loyalist, mercantile, autonomist, corrupt) and ambitions: a career, local autonomy or a family fortune, and they remember how you treated them. *Built in a first version (#28):* every six years a stable governor opens a local project, paid by local subscriptions (+0.025 output per million) or by a company patron (60 cr for +0.06, a local ally for that company, and weight in the colony's votes). Project contracts can hide skimming; honest governors face the same audits. A governor's supporters change compact votes and what a recall costs.
 
 Between a core province and a foreign ally sits a **ladder of autonomy**: core world, chartered colony, autonomous colony, protectorate, puppet state. Each rung is a compact template. Puppets resist less but still negotiate. Colonies climb and fall on the ladder through petitions, crises and force. *Phase 4.*
 
@@ -232,6 +234,8 @@ The owner's original idea:
 - Who founded a colony shapes its compact: state colonies start loyal, company colonies start as company towns, free colonies start proud.
 - **Colonization costs an absurd amount.** Founding a colony costs several years of the whole budget, plus support while it finds its feet, so no empire can pay for one from its revenue. You must borrow (section 5.3), and the colony repays you over decades, if it stays loyal. This makes debt and credit part of every expansion decision.
 
+**Free settlers and company expeditions** (#27). Under an open market, free settlers who land don't become your taxpayers automatically. They trade as neighbours, may leave (2% a month), and join only if you agree terms: a duty-paying port for 120 cr, or home rule with no obligations at first. A chartered company saves for its own expeditions before spending on lanes, with private backers covering part of the cost (200 cr for Meridian, 300 cr for Ostrevan). A state expedition still costs 800 cr plus support.
+
 *Today: lanes built by actors, tolls, network upkeep, fleet travel on and off lanes, and the Old Trunk (#21): every empire starts with only a few lit lanes, and builds the rest where it chooses, like railroads. The one old lane left is the Hegemony's dark highway across the region, which costs half a new lane to relight. (A dense dark network was tried and dropped: empires would only retrace it.) Colony ships, beacons and lane decay: phase 3.*
 
 ### 5.8 Military
@@ -244,11 +248,20 @@ Who commands depends on whose ships they are:
 
 Fleets need fuel and supply along lanes. Battles resolve automatically and produce readable reports. Conquered worlds arrive with hostile compacts and long grudges, so conquest is a burden as well as a prize. An arms industry in private hands lobbies for war, because war means contracts.
 
-*Today: one state fleet, mercenaries, pirates, levies as strength. The rest: phase 6.*
+*Today (first versions of phase 6):*
+- *One state fleet, mercenaries, pirates, levies as strength.*
+- *Supply at the Maw (#29). A blockade holds the pirates only as far as the fleet outmatches them, and some raiders can still slip out to a resource site for two years. Each ship there costs 3 cr a year more; after a year of stores the blockade weakens to a fifth, and a further year costs a ship. Member ports repair and resupply.*
+- *Limited border wars (#30–31). You can challenge a neighbour over a member port (60 cr, 20 authority); a neighbour at 15 relations or less, with four ships and 60 cr, can challenge you. One front, first side to two victories. Your chance in each battle is your share of the strength there (navy plus the port's militia). A treaty prevents war. Victory brings up to 150 cr; defeat costs 40 cr a year for three years; peace lasts five years. No occupation or annexation yet.*
+
+*Still to come: levies, company fleets and mercenaries with their own commanders, fuel, occupation, conquered compacts, war weariness, the arms lobby.*
 
 ### 5.9 Rival empires and diplomacy
 
 AI empires run on the same rules as you. Treaties: trade pacts and tariffs, lane access and tolls, non-aggression, alliances, vassalage, and **federation**, a pooling of sovereignty that is the peaceful road to hegemony. Empires keep ledgers of favours and grudges like colonies do. Companies cross borders and draw empires into each other's affairs. *Phase 5.*
+
+*Built in a first version (#30):* the seven other governments act on a simpler regional model, not a copy of your own simulation. Each collects taxes from its population, pays for its ships, commissions more when it feels threatened, and settles its empty claims at 800 cr each, nearest first. Select a foreign world to send an embassy (60 cr, +15 relations, every two years), sign a trade treaty (55 relations and 10 authority; each partner gains trade income) or leave one. Your tariffs move every neighbour's relations. A treaty breaks if relations fall below 40.
+
+*Known gaps (review of 2026-12-18):* six of the seven governments behave almost identically; only the Haskari Marches, with a bigger navy, stand out, so their governments and monopolies barely matter yet. They are also fully predictable, never take the free worlds, never deal with each other, and have settled every claim by about year 30. Internal politics, freight across borders and companies working abroad are still to come.
 
 ### 5.10 Research and great projects
 
@@ -295,12 +308,12 @@ Each phase ends with a complete, balanced, playable game. Phases are in order, b
 | Phase | Name | The game at the end of it |
 |---|---|---|
 | 0 | Prototype | **Done.** One cluster, one empire, one company, three industries, pirates, 30 years. |
-| 1 | Prove the core | **Built; waiting on playtests.** The same slice, fun and readable for a new player, with two companies bidding for charters. |
-| 2 | Foundations for scale | **Started** (commands, save migration). The same game on a data model that can hold many empires, races and a big map. |
-| 3 | Expansion and the lane network | Colony ships, beacons, dark lanes; a game grows from a few worlds to twenty or more. |
-| 4 | Politics at home | Government types, power blocs, leaders, more obligations, governors with ambitions, the ladder of autonomy. |
-| 5 | Neighbours | Rival AI empires in peace: borders, trade, treaties, companies crossing borders. The Antar as a full race. |
-| 6 | War | Fleets by ownership, supply, battles, occupation, peace treaties, conquered compacts. |
+| 1 | Prove the core | **Built; waiting on playtests.** The same slice, fun and readable for a new player, with two companies bidding for charters. New interface (#32). |
+| 2 | Foundations for scale | **Started** (commands, save migration, region map). The same game on a data model that can hold many empires, races and a big map. |
+| 3 | Expansion and the lane network | **Started** (frontier worlds, the Old Trunk, colonization as a sector, free settlers). Colony ships, beacons, lane decay; a game grows from a few worlds to twenty or more. |
+| 4 | Politics at home | **Started** (assembly consent, governors' projects and patrons, Meridian's bargaining). Government types, power blocs, leaders, more obligations, the ladder of autonomy. |
+| 5 | Neighbours | **Started** (neighbours that grow and settle, embassies, trade treaties). Rival AI empires in peace: borders, trade, treaties, companies crossing borders. The Antar as a full race. |
+| 6 | War | **Started** (supply at the Maw, limited border wars). Fleets by ownership, supply, battles, occupation, peace treaties, conquered compacts. |
 | 7 | The Sundering | The full designed map: eight empires, four races and their variants, victories, two centuries, the chronicle. |
 | 8 | Research and great projects | State, corporate and open research; projects built by charter holders. |
 | 9 | New worlds | Random maps and custom empires. |
@@ -316,6 +329,13 @@ Each phase ends with a complete, balanced, playable game. Phases are in order, b
 - Fix what the playtests find. From the first playtests: nested tooltips (#10), authority out of 100 (#8), a visible pause button and a glowing reminder of what needs an answer (#9).
 - **Budget drains and a tenser late game:** programs (#12) and rising expectations (#13). Unspent money piled up and the game grew easier with time.
 - **Brought forward from phase 3 and 5:** a first version of colonization at an absurd cost, with Ostrevan loans, treasury bonds and credit to pay for it (section 5.3). Then colonization as a sector you run, charter or open, with founding compacts that depend on who founded the colony.
+- **Exploits closed:** goodwill could be farmed for free by imposing and lifting taxes (#23).
+- **Interface (#32):** the map became the Star Atlas, with jurisdiction, commerce and defence views; petitions are heard in the Council Chamber, with live cards for your government, the companies and the colonies; policy, accounts and companies sit in the Chancery; history and settings in the Journal. Small screens get an Atlas shortcut.
+
+**Open from review (2026-12-18):**
+- **Paid grants can still be farmed.** In #23 Codex found that a player who keeps granting money while goodwill is below 88 scores about 960 against 780 for one who stops at 50, with about 130 grants a game.
+- **The statist strategy is near the floor.** After #25–#31 it averages 471 (506 before) and survived 5 games of 6 (the rule needs 4). Another small nerf could break the balance rule.
+- **The war odds** on a colony's panel have no tooltip breakdown yet (rule 4 of AGENTS.md).
 
 **Done when:** the owner enjoys a full game and can say why things happened; the balance check passes with a new bot that plays the companies against each other.
 **Split:** one agent on the second company and charters, the other on guidance and the legibility pass. Different files, few conflicts.
@@ -335,19 +355,22 @@ Each phase ends with a complete, balanced, playable game. Phases are in order, b
 ### Phase 3: expansion and the lane network
 Colony ships with cargo slots; founding colonies; beacons and player-drawn lanes; lane upkeep and dark lanes; colonization as a monopolisable sector; founding compacts that depend on who founded the colony.
 **Done when:** a game grows from a few worlds to twenty or more, and state, charter and open colonization are all viable in the balance check.
-*Started early (#20):* seven unsettled frontier worlds between your realm and your neighbours, so colonization is valued on a map that looks like the final one.
+*Started early (#20–#22, #27):* seven unsettled frontier worlds between your realm and your neighbours, so colonization is valued on a map that looks like the final one; a lightly settled start with few lit lanes and one dark highway; free settlers who must be negotiated with and company expeditions with private backers.
 
 ### Phase 4: politics at home
 Two or three government types with power blocs; leaders, elections, successions and coups; authority reworked around blocs; new obligations (ideological loyalty, emergency aid, courts, governor appointment); governors with ambitions; the ladder of autonomy with puppets; population moods and migration; communications and emigration sectors.
 **Done when:** two government types play noticeably differently, and a colony can move up and down the ladder for reasons the player understood.
+*Started early (#25, #26, #28):* assembly consent separate from goodwill; governors with ambitions, projects and company patrons; Meridian bargaining back when refused.
 
 ### Phase 5: neighbours
 AI empires using the same rules and commands as the player, at peace: borders, trade between empires, tariffs and treaties, companies working across borders, the mint sector. The Antar arrive as a full race with their own empire.
 **Done when:** a map with three empires plays a century with AI empires whose choices are sensible and explained; AI empires with different monopoly settings are each viable.
+*Started early (#30):* the seven neighbours grow, build ships and settle their claims on a simple regional model, and you can send embassies and sign trade treaties. Next: give each government its own personality, so their governments and monopolies change what they do (see the known gaps in section 5.9).
 
 ### Phase 6: war
 State navy, levies, company fleets and mercenaries with their own commanders; fuel and supply; battles with readable reports; occupation and garrisons; peace treaties; conquered compacts; war weariness; the arms lobby; the fuel sector.
 **Done when:** wars start for legible reasons and end in peace deals; conquered worlds are a burden as well as a prize; no single way of raising forces dominates.
+*Started early (#29, #31):* supply at the Maw blockade; limited border wars on one front over a member port, ending in reparations or indemnities.
 
 ### Phase 7: the Sundering
 The full designed map of about 80 systems; the eight empires; all four races and their variants; texts and history; the victory conditions; the two-century span; the chronicle.
@@ -407,3 +430,7 @@ What comes:
 | 2026-12-18 | Rising expectations for colonies and companies | Playtests showed the game getting easier with time. |
 | 2026-12-18 | No dark-lane network; one dark highway only (the Old Trunk) | Empires should build their own paths, like railroads. A full network of old lanes would just be retraced every game. |
 | 2026-12-18 | The region starts lightly settled and short of lanes: your realm has three colonies, each empire a capital and a few worlds, and most claimed worlds lie empty since the Sundering | The owner's call, so that colonization plays a bigger role. |
+| 2026-12-18 | Goodwill and assembly consent are separate; relief can't buy consent (#25) | Money should calm a colony, not buy its vote. Lifting a tax earns thanks only if the colony asked for it (#23). |
+| 2026-12-18 | Free settlers must be negotiated into the realm (#27) | Open colonization should cost you control, not hand you free taxpayers. |
+| 2026-12-18 | Neighbours run on a simpler regional model, not a full copy of your simulation (#30) | Seven full economies would be slow and hard to read; the regional model is a first step toward phase 5. |
+| 2026-12-18 | Border wars are limited: one front, a member port, first to two victories, no conquest yet (#31) | A first, small version of phase 6 that ends in peace deals rather than annexation. |
