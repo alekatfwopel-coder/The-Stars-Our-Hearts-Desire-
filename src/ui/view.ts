@@ -3,7 +3,7 @@
 import {
   AUTH_COST, AUTH_MAX, CHARTER_YEARS, PROG, PROGS, PROG_ABOLISH, PROG_CREEP, PROG_FUND_MAX, PROG_RAMP, PROG_OVER, abolishCost, fundingAt, progE, progMaturity, CO, COS, authPress, IND, IND_INFO, LOCK_YEARS, MODE_LABEL, changeCost, OBL, OBL_DESC, TRAIT, YEAR, armsTerms, assaultOdds, avail, bid, charterPay,
   score, ambition, constituency, creditFrozen, chartersOf, coPower, coPress, cols, dayOfYear, eff, fleetAt, fleetEta, fleetStr, grantLabel, grantVal, holder, hostile, hullStr, imposed, laneCheck, lev,
-  levyStr, mercStr, militia, negChance, pirPress, pressures, rate, restoreOdds, sumP, sys, yearOf, PETITIONS,
+  levyStr, mercStr, militia, negChance, pirPress, pirateBase, patrolReport, pressures, rate, restoreOdds, sumP, sys, yearOf, PETITIONS,
   FOUNDER, COLONISTS, COLONY_COST, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, voyage, BOND_BLOCK, BOND_YEARS, OST_LOAN, OST_YEARS, bondCost, bondRate, bondRoom, creditPress, debtService, instalment, ostCost, ostRate, ostRefusal, totalDebt,
   EMPIRES, HOME, REALM, midName, REALM_LANES, DARK_LANES, darkOf, REGION_BOX, realmWorld, worldsOf, settledOf,
   type ProgKey, type CoId, type EmpId, type Econ, type EventType, type GameState, type IndKey, type Obl, type Pressure, type RealmWorld, type Sys,
@@ -124,7 +124,7 @@ export function map(S: GameState, ui: UI, E: Econ) {
   const mine = S.sys.filter((x) => x.k === 'cap' || (x.k === 'col' && !x.sec && !x.unaligned) || x.k === 'site');
   W.push(`<g fill="${EMPIRES[HOME].color}" opacity=".06">${mine.map((x) => `<circle cx="${x.x}" cy="${x.y}" r="175"/>`).join('')}</g>`);
   if (far) W.push(empName(HOME, s));
-  const M = S.sys.find((x) => x.k === 'haven')!;
+  const M = pirateBase(S);
   W.push(`<circle cx="${M.x}" cy="${M.y}" r="260" fill="#ff5964" fill-opacity="${Math.min(0.12, 0.02 + S.pir.str / 150).toFixed(3)}" stroke="#ff5964" stroke-opacity=".35" stroke-width="${sw(1)}" stroke-dasharray="${sw(4)} ${sw(9)}"/>`);
   for (const d of S.dark) W.push(darkLine(sys(S, d.a), sys(S, d.b), s));
   for (const l of S.lanes) {
@@ -228,7 +228,7 @@ function desk(S: GameState, ui: UI) {
 }
 
 const RL: Record<string, string> = { core: 'Core taxes at Hearth', duty: 'Trade duties', head: 'Head tax', mono: 'Shipyard monopoly fees', arms: 'State arms sales', tolls: 'State lane tolls', fees_mer: 'Charter fees from Meridian', fees_ost: 'Charter fees from House Ostrevan', outposts: 'State outposts' };
-const CL: Record<string, string> = { fleet: 'Fleet upkeep', lanes: 'Lane administration', yards: 'Running state shipyards', arsenal: 'Running state arsenals', interest: 'Interest to Meridian', advance: 'Repaying advances (at year end)', programs: 'Programs', ostrevan: 'Ostrevan loans', bonds: 'Bond interest', settlers: 'Colony support' };
+const CL: Record<string, string> = { fleet: 'Fleet upkeep', supply: 'Blockade supply', lanes: 'Lane administration', yards: 'Running state shipyards', arsenal: 'Running state arsenals', interest: 'Interest to Meridian', advance: 'Repaying advances (at year end)', programs: 'Programs', ostrevan: 'Ostrevan loans', bonds: 'Bond interest', settlers: 'Colony support' };
 export function books(E: Econ) {
   const rv = Object.entries(E.rev).filter((x) => x[1] >= 0.5), cs = Object.entries(E.cost).filter((x) => x[1] >= 0.5);
   const mx = Math.max(1, ...rv.map((x) => x[1]), ...cs.map((x) => x[1]));
@@ -434,13 +434,12 @@ function system(S: GameState, ui: UI, E: Econ) {
       <p class="small">Each warship costs 5 cr a year. Under the current arms policy a new hull has ${pct(a.q)}% quality.</p></div>`;
   }
   if (s.k === 'haven') {
-    const p = S.pir.str, PP = pirPress(S, E).filter((x) => x.v >= 0.005), g = sumP(PP);
+    const p = S.pir.str, PP = pirPress(S, E), g = sumP(PP);
     return `<div class="card"><div class="who k-pir"><span>Pirate haven</span></div><h2>${esc(s.name)}</h2><p>${esc(s.desc)}</p>
       <div class="big" data-tip="pir"><b>${r1(p)}</b><span class="dim">pirate strength</span></div>
-      ${rows(PP)}<div class="row"><span><b>Growth${fleetAt(S) === s.id ? ' (blockaded: 40%)' : ''}</b></span><span><b>${sg(fleetAt(S) === s.id ? g * 0.4 : g)} a year</b></span></div>
-      <div class="row"><span>Raids</span><span>${p < 2 ? 'Too weak to raid' : `About one every two years, at strength ${r1(p * 0.5)}`}</span></div>
-      <p class="small">They raid rich targets close to the Maw. A fleet parked here blockades them: no raids, and growth slows to 40%.</p>
-      <div class="btns">${fleetBtn}${here ? `<button data-a="assault"${dis(cool || p < 2)}>${p < 2 ? 'Nothing to storm' : cool ? 'Regrouping' : `Assault the Maw (${pct(assaultOdds(S))}% odds)`}</button>` : ''}</div></div>`;
+      ${rows(PP)}<div class="row"><span><b>Growth</b></span><span><b>${sg(g)} a year</b></span></div>
+      <p class="small" data-tip="t:maw">${patrolReport(S)} Resupply at Hearth or a member colony. Sail to a pirate camp to disperse it.</p>
+      <div class="btns">${fleetBtn}${here ? `<button data-a="assault"${dis(cool || p < 2 || !F.ships.length || pirateBase(S).k !== 'haven')}>${p < 2 ? 'Nothing to storm' : cool ? 'Regrouping' : `Assault the Maw (${pct(assaultOdds(S))}% odds)`}</button>` : ''}</div></div>`;
   }
   if (s.k === 'site') {
     const conn = S.lanes.some((l) => l.a === s.id || l.b === s.id);

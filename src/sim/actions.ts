@@ -2,7 +2,7 @@
 // a short message for the UI to show (an error or a confirmation), or undefined.
 import { AUTH_COST, CHARTER_YEARS, CO, COLONY_COST, FOUNDING, PROG, PROG_ABOLISH, PROG_FUND_MAX, PROG_OVER, PROG_RAMP, COS, GOV_NAMES, office, IND, LOCK_YEARS, OBL, YEAR } from './data';
 import {
-  armsTerms, avail, clamp, coOp, dist, emit, voyage, fleetRoute, fleetStr, grantText, grantVal, holder, laneCost, laneOf, darkOf, addLane, led, live, militia, negChance, note, sys,
+  atMaw, pirateBase, armsTerms, avail, clamp, coOp, dist, emit, voyage, fleetRoute, fleetStr, grantText, grantVal, holder, laneCost, laneOf, darkOf, addLane, led, live, militia, negChance, note, sys,
 } from './core';
 import { rand, pickIndex } from './rng';
 import type { CoId, GameState as G, IndKey, Mode, Obl, ProgKey, Sys, Trait } from './types';
@@ -313,6 +313,7 @@ export function recall(S: G, id: number): Msg {
 export const assaultOdds = (S: G) => fleetStr(S) / (fleetStr(S) + S.pir.str * 1.3);
 export function assault(S: G): Msg {
   if (S.day < S.foughtUntil) return 'The fleet is still regrouping.';
+  if (!atMaw(S) || !S.fleet.ships.length || pirateBase(S).k !== 'haven') return 'A fleet and the pirates must both be at the Maw.';
   if (S.pir.str < 2) return 'The pirates are scattered; there is nothing to storm.';
   S.foughtUntil = S.day + 60;
   const before = S.pir.str, win = rand(S) < assaultOdds(S), F = S.fleet;
@@ -325,7 +326,7 @@ export function assault(S: G): Msg {
     note(S, `The navy stormed the Maw and scattered the pirates${lost ? `, losing ${lost} warship${lost > 1 ? 's' : ''}` : ''}.`, 'good');
     return 'Victory at the Maw.';
   }
-  const lost = Math.max(1, Math.round(F.ships.length * 0.4));
+  const lost = Math.min(F.ships.length, Math.max(1, Math.round(F.ships.length * 0.4)));
   F.ships.splice(0, lost);
   S.pir.str *= 0.8;
   note(S, `The assault on the Maw failed. ${lost} warship${lost > 1 ? 's' : ''} lost.`, 'bad');
@@ -344,7 +345,7 @@ export function restore(S: G, id: number): Msg {
     note(S, `The navy restored ${c.name} to the cluster. Its compact now grants less.`, 'good');
     return `${c.name} restored.`;
   }
-  const lost = Math.max(1, Math.round(F.ships.length * 0.4));
+  const lost = Math.min(F.ships.length, Math.max(1, Math.round(F.ships.length * 0.4)));
   F.ships.splice(0, lost);
   note(S, `The attempt to restore ${c.name} failed. ${lost} warship${lost > 1 ? 's' : ''} lost.`, 'bad');
   return 'The attempt failed.';

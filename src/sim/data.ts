@@ -253,7 +253,7 @@ export const SYSTEMS = 10 + WILD.length;
 /** A new game. The seed decides everything random in it; the UI picks one, the sim never reads the clock. */
 export function newGame(seed: number): GameState {
   return {
-    v: 16, seed: seed | 0, cmds: [], rng: seed | 0, day: 0, frac: 0, years: 30,
+    v: 17, seed: seed | 0, cmds: [], rng: seed | 0, day: 0, frac: 0, years: 30,
     budget: 160, spent: 0, reserve: 0, debt: 0, loans: [], bonds: [], hist: [], defaulted: -1, adv: 0, auth: 30, tariff: 10, toll: 10,
     ind: { ships: 'state', lanes: 'state', arms: 'state', colonies: 'state' }, charters: {}, progs: {}, cooldown: {}, foughtUntil: 0, flags: {},
     sys: [
@@ -271,9 +271,9 @@ export function newGame(seed: number): GameState {
     ],
     lanes: [{ a: 0, b: 1, o: 'state' }, { a: 0, b: 2, o: 'state' }],
     dark: DARK_LANES.filter(([a, b]) => a < SYSTEMS && b < SYSTEMS).map(([a, b]) => ({ a, b })),
-    fleet: { at: 0, path: [], x: 500, y: 330, ships: [1, 1, 1] },
+    fleet: { stores: YEAR, wear: 0, at: 0, path: [], x: 500, y: 330, ships: [1, 1, 1] },
     mercs: { str: 0, until: 0 },
-    pir: { str: 3 },
+    pir: { str: 3, refuge: null, until: 0 },
     co: {
       mer: { cash: 120, op: 50, toll: 12, panicUntil: 0, prem: 0 },
       ost: { cash: 80, op: 50, toll: 8, panicUntil: 0, prem: 0 },
@@ -282,6 +282,6 @@ export function newGame(seed: number): GameState {
       { id: 1, type: 'charter', p: { k: 'ships', co: 'mer' }, due: PETITION_DAYS },
       { id: 2, type: 'tongue', p: {}, due: PETITION_DAYS },
     ],
-    pid: 3, log: [], events: [], acc: { rev: 0, cost: 0 }, lastRev: 160, over: null,
+    pid: 3, log: [], events: [], acc: { rev: 0, cost: 0 }, lastRev: 170, over: null,
   };
 }
