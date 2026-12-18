@@ -22,8 +22,8 @@ it('saves everything in the reserve, and spends from it once the budget runs out
   expect(avail(S)).toBe(S.budget + 600);
   S.spent = S.budget - 10;
   run(S, { type: 'commission' }); // costs more than the 10 cr left
-  expect(S.spent).toBe(S.budget);
-  expect(S.reserve).toBeLessThan(600);
+  expect(S.spent).toBe(S.budget); // the budget is used up, and stays as it was
+  expect(S.reserve).toBe(600 - (armsTerms(S).c - 10));
   expect(S.budget - S.spent + S.reserve).toBe(avail(S));
 });
 

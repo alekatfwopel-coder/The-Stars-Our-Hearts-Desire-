@@ -49,10 +49,10 @@ export function overflow(S: G, amt: number): string {
   return `${Math.round(amt)} cr went unspent: ${used() ? `${used()} cr to ` : ''}${what}${left >= 1 && S.overflow !== 'reserve' ? `, ${Math.round(left)} cr to the reserve` : ''}.`;
 }
 
-/** Spending beyond this year's budget comes out of the reserve. Called after every command. */
+/** Spending beyond this year's budget comes out of the reserve, so the budget shows as spent and the reserve shrinks. Called after every command. */
 export function settleSpending(S: G) {
   const over = S.spent - S.budget;
   if (over <= 0) return;
   const d = Math.min(S.reserve, over);
-  S.reserve -= d; S.budget += d;
+  S.reserve -= d; S.spent -= d;
 }

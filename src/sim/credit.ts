@@ -4,7 +4,7 @@
 // (fixed rate, interest every year, the whole sum due at maturity), the credit rating that
 // prices both, and default.
 import { AUTH_MAX, BOND_BLOCK, BOND_YEARS, DEFAULT_YEARS, OST_LOAN, OST_MIN_OP, OST_YEARS, YEAR } from './data';
-import { clamp, coOp, led, live, note, sumP, totalDebt } from './core';
+import { avail, clamp, coOp, led, live, note, sumP, totalDebt } from './core';
 import type { GameState as G, Pressure } from './types';
 import type { Msg } from './actions';
 
@@ -60,13 +60,11 @@ export function issueBonds(S: G): Msg {
 }
 
 const bond = (S: G, id: number) => S.bonds.find((b) => b.id === id);
-const avail = (S: G) => S.budget - S.spent;
-
-/** Pay a bond back out of this year's budget. */
+/** Pay a bond back out of this year's budget, or the reserve once the budget runs out. */
 export function redeem(S: G, id: number): Msg {
   const b = bond(S, id);
   if (!b) return undefined;
-  if (avail(S) < b.amt) return `Repaying needs ${Math.round(b.amt)} cr of this year's budget.`;
+  if (avail(S) < b.amt) return `Repaying needs ${Math.round(b.amt)} cr; you have ${avail(S)}, counting the reserve.`;
   S.spent += b.amt; S.bonds = S.bonds.filter((x) => x !== b);
   note(S, `Repaid ${Math.round(b.amt)} cr of treasury bonds.`);
   return undefined;
