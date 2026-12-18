@@ -1,14 +1,14 @@
 // Tooltip content. Every tooltip is named by a key on the element it explains (data-tip="..."):
 //   t:<term>   a glossary entry, e.g. t:goodwill
 //   gw:<id>, op:<co>, weight:<co>, sys:<id>, ind:<k>, neg:<id>, gov:<id>, rev:<k>, cost:<k>,
-//   auth, budget, reserve, debt, pir, fleet   live breakdowns from the simulation
+//   prog:<k>, auth, budget, reserve, debt, pir, fleet   live breakdowns from the simulation
 // Terms inside a tooltip are themselves tooltips, so the player can follow an explanation as deep as they like.
 // Pure functions of the state, like view.ts; the behaviour (hover, lock, nesting) lives in tooltip.ts.
 import {
-  AUTH_COST, AUTH_MAX, CHARTER_YEARS, CO, IND, IND_INFO, LOCK_YEARS, MODE_LABEL, OBL, PETITION_DAYS, TRAIT, armsTerms, authPress,
+  AUTH_COST, AUTH_MAX, CHARTER_YEARS, PROG, PROG_CREEP, abolishCost, progE, progFunding, progMaturity, CO, IND, IND_INFO, LOCK_YEARS, MODE_LABEL, OBL, PETITION_DAYS, TRAIT, armsTerms, authPress,
   avail, changeCost, coPress, eff, fleetAt, fleetStr, hullStr, imposed, lev, levyStr, mercStr, militia, negChance, negPress, pirPress,
   powerPress, pressures, rate, ratePress, sumP, sys,
-  type CoId, type Econ, type GameState, type IndKey, type Pressure,
+  type CoId, type Econ, type GameState, type IndKey, type Pressure, type ProgKey,
 } from '../sim';
 import { esc } from './view';
 
@@ -45,6 +45,7 @@ const TERMS: Record<string, [string, string]> = {
   meridian: ['Meridian Combine', `${CO.mer.desc} It lends to you, bids for charters, builds lanes and works, and turns to smuggling and arming pirates when shut out.`],
   ostrevan: ['House Ostrevan', `${CO.ost.desc} Its fortunes are tied to Velan Reach, which prospers when the house holds your charters.`],
   antari: ['The Antar', 'The people who ruled this sector before humans came, long-lived and proud of it. Now they are a minority across the cluster and the majority only at Velan Reach, where anything imposed on them is felt half again as strongly.'],
+  program: ['Programs', `Institutions the state funds: relief, industrialisation, research, a naval academy and more. Establishing one costs authority; abolishing one costs three times as much, and whoever it served resents it. Each program has a bureaucracy whose cost grows by itself every year, whatever the program achieves, and a budget for its work. The work has diminishing returns: the first credits do the most. A new program takes two years to reach full strength.`],
   maw: ['The Maw', 'The pirates\' haven, at the cluster\'s edge. A fleet parked there stops raids and slows the pirates\' growth to 40%.'],
   loyalist: ['Loyalist', TRAIT.loyalist[1]],
   mercantile: ['Mercantile', TRAIT.mercantile[1]],
@@ -61,7 +62,7 @@ const LINKS: [RegExp, string][] = [
   [/charters?/i, 'charter'], [/monopol(?:y|ies)/i, 'monopoly'], [/opinion/i, 'opinion'], [/tariffs?/i, 'tariff'], [/tolls?/i, 'toll'],
   [/hyperlanes?|lanes?/i, 'lane'], [/rebels?/i, 'rebels'], [/militias?/i, 'militia'], [/governors?/i, 'governor'], [/pirates?|raiders?/i, 'pirates'],
   [/the navy|the fleet|warships?/i, 'fleet'], [/remittances|remits/i, 'remits'], [/outposts?/i, 'outpost'], [/petitions?/i, 'petition'],
-  [/interest|debts?/i, 'debt'], [/loyalist/i, 'loyalist'], [/mercantile/i, 'mercantile'], [/autonomist/i, 'autonomist'], [/corrupt/i, 'corrupt'],
+  [/interest|debts?/i, 'debt'], [/programs?/i, 'program'], [/bureaucracy/i, 'program'], [/loyalist/i, 'loyalist'], [/mercantile/i, 'mercantile'], [/autonomist/i, 'autonomist'], [/corrupt/i, 'corrupt'],
 ];
 const LINK_RE = new RegExp(`\\b(?:${LINKS.map(([r]) => `(${r.source})`).join('|')})\\b`, 'gi');
 
@@ -172,6 +173,17 @@ export function tip(S: GameState, E: Econ, key: string): Tip | null {
       const t = (kind === 'rev' ? REV : COST)[arg!];
       return t ? { title: `${t[0]}: ${r0(v)} cr a year`, body: `<p>${lk(t[1])}</p>` } : null;
     }
+    case 'prog': {
+      const k = arg as ProgKey, I = PROG[k], P = S.progs[k];
+      if (!P) return { title: `${I.name} (not established)`, body: `<p>${lk(I.desc)}</p>` + row('To establish', `${I.est} authority`) + row('To abolish later', `${abolishCost(k)} authority`) + more('program') };
+      return {
+        title: `${I.name}: ${pct(progE(S, k))}% strength`,
+        body: `<p>${lk(I.desc)}</p>` + row('Work funding', `${P.fund} cr a year`) + row('What that funding achieves', `${pct(progFunding(S, k))}%`)
+          + row('Grown since it was established', `${pct(progMaturity(S, k))}%`) + total('Strength', `${pct(progE(S, k))}%`)
+          + row(lk('Bureaucracy'), `${r1(P.over)} cr a year, +${pct(PROG_CREEP)}% every year`, 'neg') + row('To abolish', `${abolishCost(k)} authority`)
+          + `<p>${lk(`Doubling the work funding never doubles the effect: ${I.scale} cr a year brings it to 63%, twice that to 86%.`)}</p>${more('program')}`,
+      };
+    }
     case 'sys': return sysTip(S, E, +arg!);
   }
   return null;
@@ -195,6 +207,7 @@ const COST: Record<string, [string, string]> = {
   arsenal: ['Running state arsenals', 'The cost of making arms yourself under state arsenals.'],
   interest: ['Interest to Meridian', 'What your debt costs each year, at the current interest rate.'],
   advance: ['Repaying advances', 'Advances cost 30% extra, taken out of next year\'s budget.'],
+  programs: ['Programs', 'What your programs cost: each one\'s bureaucracy, which grows every year, plus the funding you give its work.'],
 };
 
 function sysTip(S: GameState, E: Econ, id: number): Tip {

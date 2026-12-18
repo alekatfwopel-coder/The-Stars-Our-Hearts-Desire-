@@ -1,7 +1,7 @@
 // Entry point: game loop, input handling and saving. Rendering lives in view.ts.
 import './style.css';
 import * as sim from '../sim';
-import { DAYS_PER_SECOND, econ, migrate, newGame, type CoId, type Command, type EventType, type GameState, type IndKey, type Mode, type Obl } from '../sim';
+import { DAYS_PER_SECOND, econ, migrate, newGame, type CoId, type Command, type EventType, type GameState, type IndKey, type Mode, type Obl, type ProgKey } from '../sim';
 import * as V from './view';
 import { initTooltips } from './tooltip';
 
@@ -188,6 +188,8 @@ const A: Record<string, (d: Data) => string | undefined | void> = {
   adv: () => cmd({ type: 'takeAdvance' }),
   loan: () => cmd({ type: 'loan' }),
   repay: () => cmd({ type: 'repay' }),
+  establish: (d) => cmd({ type: 'establish', p: d.p as ProgKey }),
+  abolish: (d) => cmd({ type: 'abolish', p: d.p as ProgKey }),
   ask: () => { ui.ask = true; },
   noreset: () => { ui.ask = false; },
   reset: () => { S = freshGame(); ui.bids = null; ui.ask = false; ui.hideOver = false; ui.paused = true; ui.tab = 'pet'; ui.sel = 0; lastSave = 0; },
@@ -216,8 +218,14 @@ document.addEventListener('keydown', (e) => {
   if (['1', '2', '3'].includes(e.key) && !(t instanceof HTMLInputElement)) { ui.speed = [1, 2, 4][+e.key - 1]; renderAll(); }
 });
 document.addEventListener('input', (e) => {
-  const el = e.target as HTMLInputElement, k = el.dataset?.in as 'tariff' | 'toll' | undefined;
+  const el = e.target as HTMLInputElement, k = el.dataset?.in as 'tariff' | 'toll' | 'fund' | undefined;
   if (!k) return;
+  if (k === 'fund') {
+    const p = el.dataset.p as ProgKey;
+    if (+el.value !== S.progs[p]?.fund) cmd({ type: 'fund', p, v: +el.value });
+    $(`fund-${p}V`).textContent = `${S.progs[p]?.fund ?? 0} cr a year`;
+    renderTop(); return;
+  }
   if (+el.value !== S[k]) cmd({ type: 'rate', which: k, v: +el.value });
   $(k + 'V').textContent = S[k] + '%';
   renderTop();

@@ -3,7 +3,7 @@
 // saves keep working instead of being thrown away.
 import type { GameState } from './types';
 
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 
 type Raw = Record<string, unknown> & { v: number };
 
@@ -13,6 +13,8 @@ const MIGRATIONS: Record<number, (s: Raw) => void> = {
   3: (s) => { s.seed = null; s.cmds = []; },
   // v5 counts authority out of 100 instead of 10.
   4: (s) => { s.auth = (s.auth as number) * 10; },
+  // v6 added programs.
+  5: (s) => { s.progs = {}; },
 };
 
 /** The oldest save version that can still be loaded. */

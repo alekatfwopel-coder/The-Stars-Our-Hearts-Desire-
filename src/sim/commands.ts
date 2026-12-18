@@ -3,13 +3,13 @@
 // recorded in S.cmds with the day it was given, so a game can be replayed exactly from its
 // seed and its command log (see replay). Later, AI empires and other players issue the same commands.
 import {
-  assault, audit, buildLane, charterIndustry, commission, develop, drawReserve, grant, hireMercs, moveFleet, negotiate, recall,
+  abolish, assault, audit, establish, fundProgram, buildLane, charterIndustry, commission, develop, drawReserve, grant, hireMercs, moveFleet, negotiate, recall,
   repay, requestLoan, restore, setIndustry, setRate, takeAdvance, toggleImposition, type Msg,
 } from './actions';
 import { newGame } from './data';
 import { answer } from './petitions';
 import { advance } from './tick';
-import type { CoId, GameState as G, IndKey, Mode, Obl } from './types';
+import type { CoId, GameState as G, IndKey, Mode, Obl, ProgKey } from './types';
 
 const HANDLERS = {
   industry: (S: G, a: { k: IndKey; mode: Mode }) => setIndustry(S, a.k, a.mode),
@@ -32,6 +32,9 @@ const HANDLERS = {
   takeAdvance: (S: G) => takeAdvance(S),
   loan: (S: G) => requestLoan(S),
   repay: (S: G) => repay(S),
+  establish: (S: G, a: { p: ProgKey }) => establish(S, a.p),
+  fund: (S: G, a: { p: ProgKey; v: number }) => fundProgram(S, a.p, a.v),
+  abolish: (S: G, a: { p: ProgKey }) => abolish(S, a.p),
 } satisfies Record<string, (S: G, a: never) => Msg>;
 
 type H = typeof HANDLERS;
@@ -45,8 +48,9 @@ export type LoggedCommand = Command & { day: number };
 /** Apply a command and record it. Returns the action's message (an error or a confirmation), if any. */
 export function run(S: G, c: Command): Msg {
   const last = S.cmds[S.cmds.length - 1];
-  // Dragging a slider sends many rate commands; on the same day only the last one matters.
+  // Dragging a slider sends many rate or fund commands; on the same day only the last one matters.
   if (c.type === 'rate' && last?.type === 'rate' && last.which === c.which && last.day === S.day) S.cmds.pop();
+  if (c.type === 'fund' && last?.type === 'fund' && last.p === c.p && last.day === S.day) S.cmds.pop();
   S.cmds.push({ ...c, day: S.day });
   return (HANDLERS[c.type] as (S: G, a: Command) => Msg)(S, c);
 }

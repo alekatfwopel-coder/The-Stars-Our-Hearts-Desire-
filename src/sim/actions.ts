@@ -1,11 +1,11 @@
 // Everything the player can do. Each action checks its own rules and returns
 // a short message for the UI to show (an error or a confirmation), or undefined.
-import { AUTH_COST, CHARTER_YEARS, CO, COS, GOV_NAMES, IND, LOCK_YEARS, OBL, YEAR } from './data';
+import { AUTH_COST, CHARTER_YEARS, CO, PROG, PROG_ABOLISH, PROG_FUND_MAX, PROG_OVER, PROG_RAMP, COS, GOV_NAMES, IND, LOCK_YEARS, OBL, YEAR } from './data';
 import {
   armsTerms, avail, clamp, coOp, dist, fleetRoute, fleetStr, grantText, grantVal, holder, laneCost, laneOf, led, live, militia, negChance, note, sys,
 } from './core';
 import { rand, pickIndex } from './rng';
-import type { CoId, GameState as G, IndKey, Mode, Obl, Trait } from './types';
+import type { CoId, GameState as G, IndKey, Mode, Obl, ProgKey, Trait } from './types';
 
 export type Msg = string | undefined;
 
@@ -342,5 +342,36 @@ export function repay(S: G): Msg {
   if (x < 1) return undefined;
   S.spent += x; S.debt -= x; S.co.mer.cash += x;
   if (S.debt < 1) S.debt = 0;
+  return undefined;
+}
+
+/** Establish a program. It costs authority now, and its bureaucracy and work from then on. */
+export function establish(S: G, k: ProgKey): Msg {
+  const I = PROG[k];
+  if (S.progs[k]) return `${I.name} already exists.`;
+  if (S.auth < I.est) return `Establishing ${I.name.toLowerCase()} needs ${I.est} authority; you have ${S.auth}.`;
+  S.auth -= I.est;
+  S.progs[k] = { fund: I.scale, over: PROG_OVER, since: S.day };
+  note(S, `You established ${I.name.toLowerCase()}. It will take ${PROG_RAMP} years to reach full strength.`, 'good');
+  return undefined;
+}
+/** Set how much a program spends on its work, in cr a year. Its bureaucracy is paid regardless. */
+export function fundProgram(S: G, k: ProgKey, v: number): Msg {
+  const P = S.progs[k];
+  if (!P) return `${PROG[k].name} doesn't exist.`;
+  P.fund = clamp(Math.round(v / 5) * 5, 0, PROG_FUND_MAX);
+  return undefined;
+}
+export const abolishCost = (k: ProgKey) => PROG[k].est * PROG_ABOLISH;
+/** Abolish a program: far harder than establishing it, and those it served remember. */
+export function abolish(S: G, k: ProgKey): Msg {
+  const I = PROG[k], cost = abolishCost(k);
+  if (!S.progs[k]) return `${I.name} doesn't exist.`;
+  if (S.auth < cost) return `Abolishing ${I.name.toLowerCase()} needs ${cost} authority; you have ${S.auth}. Its staff and clients will fight for it.`;
+  S.auth -= cost;
+  delete S.progs[k];
+  if (k === 'welfare') for (const c of live(S)) led(S, c, 'The centre ended colonial relief', -6);
+  if (k === 'antari') { for (const c of live(S).filter((x) => x.min)) led(S, c, 'The centre closed the Office of Antari affairs', -8); coOp(S, 'ost', -10); }
+  note(S, `You abolished ${I.name.toLowerCase()}.`, 'bad');
   return undefined;
 }

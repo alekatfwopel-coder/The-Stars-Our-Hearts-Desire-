@@ -1,7 +1,7 @@
 // Shared helpers and the economic model. Everything here reads state; the
 // only writers are note/emit/led/coOp, which make small bookkeeping changes.
-import { ARMS, CO, COS, FLEET_SPEED, YEAR } from './data';
-import type { CoId, CoIncome, CostKey, Econ, EventType, GameState as G, IndKey, Mode, Obl, Owner, Pressure, RevKey, Sys, Tone } from './types';
+import { ARMS, CO, COS, FLEET_SPEED, PROG, PROG_RAMP, YEAR } from './data';
+import type { CoId, CoIncome, CostKey, Econ, EventType, GameState as G, IndKey, Mode, Obl, Owner, Pressure, ProgKey, RevKey, Sys, Tone } from './types';
 
 export const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 export const sys = (S: G, i: number): Sys => S.sys[i];
@@ -29,7 +29,16 @@ export const panicking = (S: G) => COS.some((co) => S.day < S.co[co].panicUntil)
 const byMode = (S: G, k: IndKey, state: number, open: number, charter: (co: CoId) => number) =>
   S.ind[k] === 'state' ? state : S.ind[k] === 'open' ? open : charter(holder(S, k)!);
 export const freight = (S: G) => byMode(S, 'ships', 0.75, 1.15, (co) => CO[co].freight) * (panicking(S) ? 0.85 : 1);
-export const innov = (S: G) => byMode(S, 'ships', 0.6, 1.35, (co) => CO[co].innov);
+/**
+ * How strong a program is, from 0 (none) to 1 (full): diminishing returns on its work funding,
+ * times how far it has grown since it was established. Bureaucracy costs money but does nothing.
+ */
+export function progFunding(S: G, k: ProgKey) { const P = S.progs[k]; return P ? 1 - Math.exp(-P.fund / PROG[k].scale) : 0; }
+export function progMaturity(S: G, k: ProgKey) { const P = S.progs[k]; return P ? Math.min(1, (S.day - P.since) / (PROG_RAMP * YEAR)) : 0; }
+export const progE = (S: G, k: ProgKey) => progFunding(S, k) * progMaturity(S, k);
+/** What all programs cost a year: bureaucracy plus work. */
+export const progCost = (S: G) => Object.values(S.progs).reduce((a, P) => a + P!.over + P!.fund, 0);
+export const innov = (S: G) => byMode(S, 'ships', 0.6, 1.35, (co) => CO[co].innov) * (1 + 0.5 * progE(S, 'research'));
 export const armsFactor = (S: G) => byMode(S, 'arms', 1, 1.5, (co) => CO[co].leak);
 /** What a new warship costs and how good it is under the current arms policy. */
 export const armsTerms = (S: G) => (S.ind.arms === 'charter' ? CO[holder(S, 'arms')!].arms : ARMS[S.ind.arms]);
@@ -56,7 +65,7 @@ export function coll(S: G, c: Sys, o: Obl): number {
   if (o === 'duty' && c.free) return 0;
   if (c.compact[o]) return 1;
   const here = fleetAt(S) === c.id;
-  let v = here ? 0.9 : 0.5;
+  let v = here ? 0.9 : 0.5 + 0.3 * progE(S, 'civil');
   if (c.gov.trait === 'autonomist' && !here) v *= 0.6; // obeys but does not comply
   return v;
 }
@@ -67,7 +76,7 @@ export function imposed(S: G, c: Sys, o: Obl): boolean {
   return c.imp[o];
 }
 export const levyStr = (S: G) => live(S).reduce((a, c) => a + (c.imp.levy ? c.pop * 0.05 * coll(S, c, 'levy') : 0), 0);
-export const hullStr = (S: G) => S.fleet.ships.reduce((a, b) => a + b, 0);
+export const hullStr = (S: G) => S.fleet.ships.reduce((a, b) => a + b, 0) * (1 + 0.3 * progE(S, 'academy'));
 export const mercStr = (S: G) => (S.day < S.mercs.until ? S.mercs.str : 0);
 export const fleetStr = (S: G) => hullStr(S) + levyStr(S) + mercStr(S);
 export const militia = (S: G, c: Sys) => (S.ind.arms === 'open' ? c.pop * 0.1 : S.ind.arms === 'charter' ? c.pop * 0.04 : 0);
@@ -195,6 +204,7 @@ export function econ(S: G): Econ {
     arsenal: S.ind.arms === 'state' ? 6 + pop * 0.06 : 0,
     interest: S.debt * rate(S),
     advance: S.adv * 1.3, // charged in one lump at year end
+    programs: progCost(S),
   };
   const revT = Object.values(rev).reduce((a, b) => a + b, 0), costT = Object.values(cost).reduce((a, b) => a + b, 0);
   return { out, tv, total, use, toll, rev, rm, rp, sk, ci, paid, cost, revT, costT, net: revT - costT };
@@ -230,6 +240,8 @@ export function pressures(S: G, c: Sys, E?: Econ): Pressure[] {
     else if (anyImp) push('A garrison enforcing unwelcome rules', -1);
   }
   if (E) { const o = E.out[c.id] || 1; push('Prosperity from trade', Math.min(2, E.tv[c.id] / o / 5)); }
+  push('Colonial relief', 3 * progE(S, 'welfare'));
+  if (c.min) push('The Office of Antari affairs', 3 * progE(S, 'antari'));
   return L;
 }
 
@@ -246,6 +258,7 @@ export function coPress(S: G, co: CoId): Pressure[] {
   if (co === 'mer' && S.debt > 0) push('You are a good client', 0.5);
   if (co === 'mer' && S.flags.council) push('Its seat on your council', 1);
   if (co === 'ost' && S.flags.precedence) push('Its ancient precedence is honoured', 1);
+  if (co === 'ost') push('The Office of Antari affairs', progE(S, 'antari'));
   return L;
 }
 export function sumP(L: Pressure[]) { return L.reduce((a, x) => a + x.v, 0); }
@@ -253,11 +266,14 @@ export function sumP(L: Pressure[]) { return L.reduce((a, x) => a + x.v, 0); }
 /** Why the pirates grow, per year (before a blockade cuts it to 40%). */
 export function pirPress(S: G, E: Econ): Pressure[] {
   const ah = holder(S, 'arms');
-  return [
+  const L: Pressure[] = [
     { t: `Arms reaching them (${S.ind.arms === 'state' ? 'state arsenals' : S.ind.arms === 'open' ? 'open market' : CO[ah!].short + ' charter'})`, v: 0.3 * armsFactor(S) },
     { t: 'Feeding on the cluster\'s trade', v: E.total * 0.0006 },
     { t: 'Arms sold by a hostile Meridian', v: hostile(S, 'mer') ? 0.3 : 0 },
   ];
+  const k = progE(S, 'constabulary');
+  if (k) L.push({ t: 'The Frontier constabulary', v: -0.6 * k * sumP(L) });
+  return L;
 }
 
 /** How your authority will change at the end of this year, and why. */
@@ -267,6 +283,8 @@ export function authPress(S: G): Pressure[] {
   const low = lv.filter((c) => c.gw < 25);
   if (low.length) L.push({ t: `Unrest in ${low.map((c) => c.name).join(', ')}`, v: -10 });
   if (S.flags.council) L.push({ t: "Meridian's seat on your council", v: -10 });
+  const pr = Math.round(10 * progE(S, 'propaganda'));
+  if (pr) L.push({ t: 'The Public information office', v: pr });
   return L;
 }
 
