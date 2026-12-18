@@ -6,7 +6,7 @@
 // Pure functions of the state, like view.ts; the behaviour (hover, lock, nesting) lives in tooltip.ts.
 import {
   AUTH_COST, AUTH_MAX, CHARTER_YEARS, PROG, PROG_CREEP, abolishCost, fundingAt, progE, progFunding, progMaturity, CO, IND, IND_INFO, LOCK_YEARS, MODE_LABEL, OBL, PETITION_DAYS, TRAIT, armsTerms, authPress,
-  avail, changeCost, coPress, eff, fleetAt, fleetStr, hullStr, imposed, lev, levyStr, mercStr, militia, negChance, negPress, pirPress,
+  avail, changeCost, coPress, consentPress, eff, fleetAt, fleetStr, hullStr, imposed, lev, levyStr, mercStr, militia, negChance, negPress, pirPress,
   powerPress, pressures, rate, score, standing, ratePress, sumP, sys, FOUNDER, BOND_BLOCK, BOND_YEARS, COLONISTS, COLONY_COST, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, voyage, DEFAULT_YEARS, OST_LOAN, OST_MIN_OP, OST_YEARS, bondRate, creditPress, debtService, ostRate, totalDebt,
   EMPIRES, midName, settledOf, realmWorld,
   type CoId, type EmpId, type Econ, type GameState, type IndKey, type Pressure, type ProgKey,
@@ -15,6 +15,7 @@ import { esc } from './view';
 
 /** Glossary: title, then text. Terms in the text are linked automatically (see lk). */
 const TERMS: Record<string, [string, string]> = {
+  relief: ['Emergency relief', 'A colony below 50 goodwill can receive up to 10 points of relief once every two years for 40 cr. This cannot raise goodwill above 50 or buy assembly consent.'],
   goodwill: ['Goodwill', 'How willing a colony is to go along with your government, from 0 to 100. It drifts back toward 50 on its own, and moves with everything in the colony\'s breakdown: obligations it never agreed to, monopolies, prosperity from trade, the navy. One-off events, like grants, raids and broken promises, are remembered and change it once. Below 30, rebels start to arm. At 10 or less, with rebels stronger than the fleet there, the colony breaks away. Colonies with high goodwill also grow faster.'],
   compact: ['Compact', 'The obligations a colony accepts that it owes you: any of trade duties, head tax, military levy and crown monopolies. You can impose obligations outside the compact, but the colony resents each one every year and pays only half of it (90% while the fleet is there). Negotiating can add an obligation to the compact for good, if the colony agrees; a colony may also vote to strike one out.'],
   authority: ['Authority', `Political capital, from 0 to ${AUTH_MAX}. You gain 10 at the end of each year for the ordinary business of government and 10 more when colonies are content, and lose 10 for unrest and 10 while Meridian sits on your council. It pays for moves that others would rather you didn't make: negotiating a compact (${AUTH_COST.negotiate}), recalling a governor (${AUTH_COST.recall}) or auditing one (${AUTH_COST.audit}), changing who runs an industry (0 to 80), and overriding some petitions. Anything above ${AUTH_MAX} is lost.`],
@@ -197,7 +198,7 @@ export function tip(S: GameState, E: Econ, key: string): Tip | null {
     }
     case 'neg': {
       const c = sys(S, +arg!), P = negPress(S, c);
-      return { title: `${c.name}: ${pct(negChance(S, c))}% chance to agree`, body: rows(P, (v) => sg(v * 100, r0) + '%') + `<p>${lk(`Never below 5% or above 90%. Negotiating costs ${AUTH_COST.negotiate} authority whether or not it agrees, and a refusal is remembered.`)}</p>${more('compact')}` };
+      return { title: `${c.name}: ${pct(negChance(S, c))}% chance to agree`, body: rows(P, (v) => sg(v * 100, r0) + '%') + '<p>Change in consent per year</p>' + rows(consentPress(S, c)) + '<p>Grants ease hardship. The assembly judges how you respect its compact. Voluntary offers need 60 consent and 70 goodwill.</p>' + `<p>${lk(`Never below 5% or above 90%. Negotiating costs ${AUTH_COST.negotiate} authority whether or not it agrees, and a refusal is remembered.`)}</p>${more('compact')}` };
     }
     case 'gov': {
       const c = sys(S, +arg!), T = c.gov.known ? TRAIT[c.gov.trait] : TRAIT.hidden;

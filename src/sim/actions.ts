@@ -230,8 +230,11 @@ export function develop(S: G, id: number): Msg {
 export function grant(S: G, id: number): Msg {
   const c = sys(S, id);
   if (c.k !== 'col' || c.sec) return undefined;
-  const v = grantVal(S, c), e = spend(S, 40);
+  const v = grantVal(S, c);
+  if (!v) return undefined;
+  const e = spend(S, 40);
   if (e) return e;
+  c.grantReady = S.day + 2 * YEAR;
   led(S, c, grantText, v);
   return undefined;
 }
@@ -253,10 +256,12 @@ export function toggleImposition(S: G, id: number, o: 'head' | 'levy'): Msg {
 }
 export function negotiate(S: G, id: number, o: Obl): Msg {
   const c = sys(S, id), n = OBL[o].toLowerCase();
+  if (c.k !== 'col' || c.sec || c.compact[o]) return 'That clause is not up for negotiation.';
   if (S.auth < AUTH_COST.negotiate) return `Negotiating needs ${AUTH_COST.negotiate} authority.`;
   S.auth -= AUTH_COST.negotiate;
   if (rand(S) < negChance(S, c)) {
     c.compact[o] = true;
+    S.pets = S.pets.filter(p => !(['offer', 'exempt'].includes(p.type) && p.p.c === id && p.p.o === o));
     led(S, c, `Agreed to add the ${n} to the compact`, 1);
     note(S, `${c.name} accepted the ${n} into its compact.`, 'good');
     return `${c.name} agreed.`;
@@ -374,7 +379,7 @@ export function land(S: G, s: Sys) {
   const gov = GOV_NAMES.find((x) => !S.sys.some((o) => o.gov.name === x)) ?? GOV_NAMES[s.id % GOV_NAMES.length];
   const by = s.by ?? 'state', F = FOUNDING[by];
   Object.assign(s, {
-    k: 'col', pop: F.pop, gw: F.gw, found: S.day, by, compact: { ...F.compact }, imp: { head: false, levy: by === 'state' }, min: F.min,
+    k: 'col', pop: F.pop, gw: F.gw, consent: F.consent, found: S.day, by, compact: { ...F.compact }, imp: { head: false, levy: by === 'state' }, min: F.min,
     gov: { name: gov, trait: F.trait, known: true },
   });
   s.base = s.prod;
