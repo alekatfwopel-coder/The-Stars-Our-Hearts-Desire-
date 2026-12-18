@@ -319,7 +319,7 @@ Each phase ends with a complete, balanced, playable game. Phases are in order, b
 |---|---|---|
 | 0 | Prototype | **Done.** One cluster, one empire, one company, three industries, pirates, 30 years. |
 | 1 | Prove the core | **Built; waiting on playtests.** The same slice, fun and readable for a new player, with two companies bidding for charters. New interface (#32). |
-| 2 | Foundations for scale | **Started** (commands, save migration, region map). The same game on a data model that can hold many empires, races and a big map. |
+| 2 | Foundations for scale | **Built** (#6, #20, #37, #38). The same game on a data model that can hold many empires, races and a big map. |
 | 3 | Expansion and the lane network | **Started** (frontier worlds, the Old Trunk, colonization as a sector, free settlers, colony ships and gateways). Lane decay; a game grows from a few worlds to twenty or more. |
 | 4 | Politics at home | **Started** (assembly consent, governors' projects and patrons, Meridian's bargaining). Government types, power blocs, leaders, more obligations, the ladder of autonomy. |
 | 5 | Neighbours | **Started** (neighbours that grow and settle, embassies, trade treaties). Rival AI empires in peace: borders, trade, treaties, companies crossing borders. The Antar as a full race. |
@@ -352,14 +352,14 @@ Each phase ends with a complete, balanced, playable game. Phases are in order, b
 
 ### Phase 2: foundations for scale
 **Goal:** change the data model once, now, so phases 3–10 don't each need a rewrite. Mostly invisible to the player.
-- `GameState` holds a list of **empires**; systems have an owner. The player is one empire among them.
-- Every action becomes a **command**, a plain object like `{ day, empire, type, args }` applied by the simulation. The player, bots and later AI empires all issue commands. This gives replays and save debugging for free, and multiplayer later. *Done (#6), without the `empire` field until there are empires.*
+- `GameState` holds a list of **empires**; systems have an owner. The player is one empire among them. *Done (#38): all 78 systems of the region are in `GameState.sys`, each with an owner; `GameState.player` names the player's empire, and the other governments are in `GameState.neighbours`. Other empires' worlds (kind `foreign`) still run on the regional model, not the colony rules: phase 5 gives them the same rules.*
+- Every action becomes a **command**, a plain object like `{ day, empire, type, args }` applied by the simulation. The player, bots and later AI empires all issue commands. This gives replays and save debugging for free, and multiplayer later. *Done (#6); every logged command names its empire (#38). Only the player's empire gives commands until phase 5.*
 - **Population groups** (race, variants, size, mood) replace the single population number. *Done (#37): each world's people are groups with a race, variants and a share of its population; moods are computed with their causes and shown, and start to drive goodwill in phase 4.*
-- Content (races, variants, empires, maps) moves into data files.
+- Content (races, variants, empires, maps) moves into data files. *Done: races and variants in `peoples.ts` (#37), empires and the region in `region.ts` (#20), the starting scenario in `data.ts`.*
 - A map that zooms and pans, ready for 60+ systems. *Done (#20): the map of the whole region, with the other empires drawn but not yet acting.*
 - Saves migrate between versions instead of breaking. *Done (#6).*
 
-**Done when:** today's scenario plays the same on the new model; a test replays a whole game from its command log and gets an identical result; a 60-system test map runs smoothly at the top speed.
+**Done when:** today's scenario plays the same on the new model; a test replays a whole game from its command log and gets an identical result; a 60-system test map runs smoothly at the top speed. *Met (2026-12-18): the balance table is identical before and after #37 and #38; `tests/sim.test.ts` replays whole games; the 78-system region simulates a year in well under a second, and the browser holds 60 frames a second at 4× (`tests/empires.test.ts`).*
 **Split:** one agent owns the model change (it touches everything, so it must have a single owner). The other works on the map view and content files, against types agreed early in a draft PR.
 
 ### Phase 3: expansion and the lane network
@@ -438,6 +438,8 @@ What comes:
 | 2026-12-18 | Programs: institutions that cost authority to found, far more to abolish, and grow their own bureaucracy | The owner's idea: little budget drains that pile up, a real bureaucratic creep. |
 | 2026-12-18 | Colonization costs an absurd amount; debt and credit are built to pay for it | Forces the player into the system of debt and credit, so whom you owe becomes a political choice. |
 | 2026-12-18 | Rising expectations for colonies and companies | Playtests showed the game getting easier with time. |
+| 2026-12-18 | Population groups store shares of a world's population; moods are computed, not stored (#37) | Growth code stays as it was, and moods can never drift from their causes. Moods drive goodwill from phase 4. |
+| 2026-12-18 | The whole region is one list of systems with owners; foreign worlds keep the regional model for now (#38) | Phase 2 asks for the data model, not new rules. Phase 5 moves the other empires onto the colony rules and commands. |
 | 2026-12-18 | No dark-lane network; one dark highway only (the Old Trunk) | Empires should build their own paths, like railroads. A full network of old lanes would just be retraced every game. |
 | 2026-12-18 | The region starts lightly settled and short of lanes: your realm has three colonies, each empire a capital and a few worlds, and most claimed worlds lie empty since the Sundering | The owner's call, so that colonization plays a bigger role. |
 | 2026-12-18 | Goodwill and assembly consent are separate; relief can't buy consent (#25) | Money should calm a colony, not buy its vote. Lifting a tax earns thanks only if the colony asked for it (#23). |

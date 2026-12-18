@@ -11,7 +11,6 @@ export interface Government {
   relations: number;
   treaty: boolean;
   missionReady: number;
-  population: Record<number, number>;
   decision: string;
   /** What the government is pursuing for now, and the day it next reviews that choice. */
   policy: Policy;
@@ -77,14 +76,14 @@ export function outlook(id: Rival): Outlook {
 export function neighbours(): Record<Rival, Government> {
   return Object.fromEntries(RIVALS.map(id => [id, {
     id, cash: 160, ships: id === 'marches' ? 7 : 3, relations: TEMPER[id].base,
-    treaty: false, missionReady: 0, population: Object.fromEntries(worldsOf(id).map(w => [w.id, w.pop])),
+    treaty: false, missionReady: 0,
     decision: 'The first budget has yet to close.', policy: 'hoard', review: 0,
   }])) as Record<Rival, Government>;
 }
 
-export function currentWorld(S: G, w: RealmWorld) {
-  if (!w.emp || w.emp === 'hearth') return w;
-  return { ...w, pop: S.neighbours[w.emp].population[w.id] };
+/** A world of the region as it is now: its map data, with the population it has today. */
+export function currentWorld(S: G, w: RealmWorld): RealmWorld {
+  return { ...w, pop: S.sys[w.id]?.pop ?? w.pop };
 }
 export const foreignWorld = (S: G, id: number) => {
   const w = REALM.find(r => r.id === id);

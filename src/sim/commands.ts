@@ -14,6 +14,7 @@ import type { Rival } from './neighbours';
 import { newGame } from './data';
 import { answer, seekAccession } from './petitions';
 import { advance } from './tick';
+import type { EmpId } from './region';
 import type { CoId, GameState as G, IndKey, Mode, Obl, ProgKey } from './types';
 
 const HANDLERS = {
@@ -57,16 +58,21 @@ export type CommandType = keyof H;
 type Args<K extends CommandType> = Parameters<H[K]> extends [G, infer A] ? A : unknown;
 /** A command, e.g. `{ type: 'grant', id: 2 }`. */
 export type Command = { [K in CommandType]: { type: K } & Args<K> }[CommandType];
-/** A command as recorded in the log: with the day it was given. */
-export type LoggedCommand = Command & { day: number };
+/** A command as recorded in the log: with the day it was given and the empire that gave it. */
+export type LoggedCommand = Command & { day: number; empire: EmpId };
 
-/** Apply a command and record it. Returns the action's message (an error or a confirmation), if any. */
-export function run(S: G, c: Command): Msg {
+/**
+ * Apply a command given by an empire (the player's, unless another is named) and record it. Returns the action's message
+ * (an error or a confirmation), if any. Today only the player's government gives commands; other empires act through
+ * the regional model (diplomacy.ts) until phase 5 gives them the same commands.
+ */
+export function run(S: G, c: Command, empire: EmpId = S.player): Msg {
+  if (empire !== S.player) return 'Only your own government gives orders in this game.';
   const last = S.cmds[S.cmds.length - 1];
   // Dragging a slider sends many rate or fund commands; on the same day only the last one matters.
   if (c.type === 'rate' && last?.type === 'rate' && last.which === c.which && last.day === S.day) S.cmds.pop();
   if (c.type === 'fund' && last?.type === 'fund' && last.p === c.p && last.day === S.day) S.cmds.pop();
-  S.cmds.push({ ...c, day: S.day });
+  S.cmds.push({ ...c, day: S.day, empire });
   const m = (HANDLERS[c.type] as (S: G, a: Command) => Msg)(S, c);
   settleSpending(S);
   return m;
@@ -78,9 +84,9 @@ export function run(S: G, c: Command): Msg {
  */
 export function replay(seed: number, cmds: LoggedCommand[], until?: number): G {
   const S = newGame(seed);
-  for (const { day, ...c } of cmds) {
+  for (const { day, empire, ...c } of cmds) {
     if (day > S.day) advance(S, day - S.day);
-    run(S, c as Command);
+    run(S, c as Command, empire);
   }
   if (until != null && until > S.day) advance(S, until - S.day);
   return S;

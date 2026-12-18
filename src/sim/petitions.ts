@@ -38,7 +38,7 @@ export const PETITIONS: Record<string, (S: G, p: PetitionParams) => PetitionView
   accession: (S, p) => {
     const c = sys(S, p.c!);
     const join = (works: boolean) => {
-      c.unaligned = false;
+      c.unaligned = false; c.owner = S.player;
       c.compact.duty = works;
       if (works) { S.spent += 120; c.prod += 0.1; }
       led(S, c, works ? 'The centre built a port in exchange for duties' : 'Joined under home rule', works ? 5 : 10);

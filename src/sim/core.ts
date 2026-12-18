@@ -8,6 +8,10 @@ import type { CoId, CoIncome, CostKey, Econ, EventType, GameState as G, IndKey, 
 
 export const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 export const sys = (S: G, i: number): Sys => S.sys[i];
+/** Is this one of the systems the player's economy, lanes and fleet work on: not a world of another empire or a free world? */
+export const local = (S: G, i: number) => !!S.sys[i] && S.sys[i].k !== 'foreign';
+/** How many local systems there are. They come first in S.sys (ids 0..n-1); the rest of the region follows. */
+export const nLocal = (S: G) => { let n = 0; while (n < S.sys.length && S.sys[n].k !== 'foreign') n++; return n; };
 export const cols = (S: G) => S.sys.filter((s) => s.k === 'col' && !s.unaligned);
 export const live = (S: G) => cols(S).filter((c) => !c.sec);
 /** What you can spend now: what is left of this year's budget, then the reserve. */
@@ -163,7 +167,7 @@ export const charterPay = (S: G, E: Econ, k: IndKey) => { const ch = S.charters[
 
 /** Trade, revenue, costs and company income at the current moment (per year). */
 export function econ(S: G): Econ {
-  const n = S.sys.length, M = pirateBase(S), W: number[][] = [], O: (Owner | null)[][] = [];
+  const n = nLocal(S), M = pirateBase(S), W: number[][] = [], O: (Owner | null)[][] = [];
   for (let i = 0; i < n; i++) {
     W.push([]); O.push([]);
     for (let j = 0; j < n; j++) {
@@ -175,7 +179,7 @@ export function econ(S: G): Econ {
       W[i].push(c); O[i].push(l ? l.o : null);
     }
   }
-  const out = S.sys.map(outOf), fr = freight(S), tv = Array(n).fill(0) as number[], use: Record<string, number> = {};
+  const out = S.sys.slice(0, n).map(outOf), fr = freight(S), tv = Array(n).fill(0) as number[], use: Record<string, number> = {};
   const toll: Record<Owner, number> = { state: 0, mer: 0, ost: 0, ind: 0 };
   let total = 0;
   for (let i = 0; i < n; i++) {
@@ -378,7 +382,7 @@ export function ratePress(S: G): Pressure[] {
 
 /** Shortest distances using lanes only, for every pair. */
 export function laneDist(S: G): number[][] {
-  const n = S.sys.length, W: number[][] = [];
+  const n = nLocal(S), W: number[][] = [];
   for (let i = 0; i < n; i++) { W.push([]); for (let j = 0; j < n; j++) W[i].push(i !== j && laneOf(S, i, j) ? dist(sys(S, i), sys(S, j)) : Infinity); }
   return W.map((_, i) => dijk(W, i).d);
 }
@@ -396,7 +400,8 @@ export function addLane(S: G, l: Lane) {
 export function bestLane(S: G, who: CoId | 'ind', E: Econ) {
   let best: { a: number; b: number; sc: number; cost: number } | null = null;
   const LD = laneDist(S);
-  for (let i = 0; i < S.sys.length; i++) for (let j = i + 1; j < S.sys.length; j++) {
+  const n = nLocal(S);
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
     const a = sys(S, i), b = sys(S, j);
     if (a.k === 'haven' || b.k === 'haven' || laneOf(S, i, j)) continue;
     const d = dist(a, b);
@@ -417,7 +422,7 @@ export function bestLane(S: G, who: CoId | 'ind', E: Econ) {
 
 /** Fastest fleet route as a list of waypoints (excluding the start) and its length in days. */
 export function fleetRoute(S: G, from: number, to: number) {
-  const n = S.sys.length, W: number[][] = [];
+  const n = nLocal(S), W: number[][] = [];
   for (let i = 0; i < n; i++) {
     W.push([]);
     for (let j = 0; j < n; j++) {

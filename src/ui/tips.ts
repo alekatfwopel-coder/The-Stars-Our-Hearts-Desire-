@@ -131,11 +131,13 @@ export function tip(S: GameState, E: Econ, key: string): Tip | null {
     case 'grp': {
       const [id, n] = (arg ?? '').split('-').map(Number), s = S.sys.find((x) => x.id === id), x = s?.groups[n];
       if (!s || !x) return null;
+      const about = `<p>${lk(RACES[x.race].desc)}</p>${x.vars.map((v) => `<p><b>${VARIANTS[v].name}.</b> ${lk(VARIANTS[v].desc)}</p>`).join('')}${more('peoples')}`;
+      if (s.k === 'foreign') return { title: `${groupName(x)} on ${s.name}`, body: row('People', `about ${mil(groupSize(s, x))} million, ${Math.round(x.share * 100)}% of the world`) + about };
       const P = moodPress(S, s, x);
       return {
         title: `${groupName(x)} on ${s.name}: mood ${mood(S, s, x)}`,
         body: row('People', `${mil(groupSize(s, x))} million, ${Math.round(x.share * 100)}% of the world`) + rows(P, (v) => sg(v, r0)) + total('Mood', `${mood(S, s, x)}/100`)
-          + `<p>${lk(RACES[x.race].desc)}</p>${x.vars.map((v) => `<p><b>${VARIANTS[v].name}.</b> ${lk(VARIANTS[v].desc)}</p>`).join('')}${more('peoples')}`,
+          + about,
       };
     }
     case 'op': {
@@ -303,7 +305,7 @@ function empTip(S: GameState, e: EmpId): Tip | null {
 }
 
 function sysTip(S: GameState, E: Econ, id: number): Tip | null {
-  if (!S.sys[id]) {
+  if (!S.sys[id] || S.sys[id].k === 'foreign') {
     const r = foreignWorld(S, id);
     if (!r) return null;
     if (!r.emp) return { title: `${r.name}, a free world`, body: row('Population', `about ${mil(r.pop)} million`) + `<p>${lk(r.desc ?? '')}</p>` };

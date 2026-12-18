@@ -29,7 +29,7 @@ export function mayLight(S: G, by: Owner) {
 /** The lit gateway nearest a world, which a new gateway there would link to. */
 export function nearestGate(S: G, id: number): Sys | undefined {
   const s = sys(S, id);
-  return S.sys.filter((o) => o.gate && o.id !== id && o.k !== 'haven').sort((a, b) => dist(a, s) - dist(b, s))[0];
+  return S.sys.filter((o) => o.gate && o.id !== id && o.k !== 'haven' && o.k !== 'foreign').sort((a, b) => dist(a, s) - dist(b, s))[0];
 }
 /** Stretches of the Old Trunk a gateway here would wake: those whose other end already has a gateway. */
 export const trunkWakes = (S: G, id: number) =>
@@ -94,7 +94,7 @@ export function arrivals(S: G, land: (S: G, s: Sys, kit: boolean) => void) {
 export function bestGate(S: G, who: CoId | 'ind', E: Econ) {
   let best: { id: number; to: number; sc: number } | null = null;
   for (const s of S.sys) {
-    if (s.gate || s.k === 'haven' || s.k === 'wild' || s.sec || gateBound(S, s.id)) continue;
+    if (s.gate || s.k === 'haven' || s.k === 'wild' || s.k === 'foreign' || s.sec || gateBound(S, s.id)) continue;
     if (who === 'ind' && s.k !== 'col') continue;
     const g = nearestGate(S, s.id);
     if (!g) continue;

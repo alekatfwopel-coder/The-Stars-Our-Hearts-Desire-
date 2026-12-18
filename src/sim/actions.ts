@@ -2,7 +2,7 @@
 // a short message for the UI to show (an error or a confirmation), or undefined.
 import { AUTH_COST, CHARTER_YEARS, CO, FOUNDING, PROG, PROG_ABOLISH, PROG_FUND_MAX, PROG_OVER, PROG_RAMP, COS, GOV_NAMES, office, IND, LOCK_YEARS, OBL, YEAR } from './data';
 import {
-  atMaw, pirateBase, armsTerms, avail, clamp, coOp, dist, emit, fleetRoute, fleetStr, grantText, grantVal, holder, laneCost, laneOf, darkOf, led, live, militia, negChance, note, sys,
+  atMaw, pirateBase, armsTerms, avail, clamp, coOp, dist, emit, fleetRoute, fleetStr, grantText, grantVal, holder, laneCost, laneOf, darkOf, led, live, local, militia, negChance, note, sys,
 } from './core';
 import { rand, pickIndex } from './rng';
 import { FOUNDING_GROUPS, groupsFor } from './peoples';
@@ -184,7 +184,7 @@ export function setRate(S: G, which: 'tariff' | 'toll', v: number) {
 }
 
 export function laneCheck(S: G, a: number, b: number): { ok: boolean; cost: number; why?: string } {
-  if (!S.sys[a] || !S.sys[b]) return { ok: false, cost: 0, why: 'That world belongs to another realm. Commercial treaties do not grant lane rights.' };
+  if (!local(S, a) || !local(S, b)) return { ok: false, cost: 0, why: 'That world belongs to another realm. Commercial treaties do not grant lane rights.' };
   const A = sys(S, a), B = sys(S, b), cost = laneCost(S, a, b), h = holder(S, 'lanes');
   if (h) return { ok: false, cost, why: `${CO[h].short} holds the lane charter: only it may build.` };
   if (A.k === 'haven' || B.k === 'haven') return { ok: false, cost, why: 'No one will build a lane to the Maw.' };
@@ -209,7 +209,7 @@ export function sendGateway(S: G, id: number): Msg {
 }
 
 export function moveFleet(S: G, to: number): Msg {
-  if (!S.sys[to]) return 'The navy cannot enter another realm. Defend the contested port on your side of the border.';
+  if (!local(S, to)) return 'The navy cannot enter another realm. Defend the contested port on your side of the border.';
   const F = S.fleet;
   if (!F.path.length && F.at === to) return 'The fleet is already there.';
   if (F.path.length) {
@@ -346,7 +346,7 @@ export function restore(S: G, id: number): Msg {
   if (S.day < S.foughtUntil) return 'The fleet is still regrouping.';
   S.foughtUntil = S.day + 60;
   if (rand(S) < restoreOdds(S, id)) {
-    c.sec = false; c.gw = 25; c.rebels = 0; c.warned = false; c.compact.head = false; c.compact.mono = false;
+    c.sec = false; c.owner = S.player; c.gw = 25; c.rebels = 0; c.warned = false; c.compact.head = false; c.compact.mono = false;
     led(S, c, 'Reconquered by force', -10);
     for (const o of live(S)) if (o !== c) led(S, o, `Watched the reconquest of ${c.name}`, -3);
     note(S, `The navy restored ${c.name} to the cluster. Its compact now grants less.`, 'good');
@@ -406,7 +406,7 @@ export function land(S: G, s: Sys, kit = false) {
   const gov = GOV_NAMES.find((x) => !S.sys.some((o) => o.gov.name === x)) ?? GOV_NAMES[s.id % GOV_NAMES.length];
   const by = s.by ?? 'state', F = FOUNDING[by];
   Object.assign(s, {
-    k: 'col', unaligned: by === 'ind', pop: F.pop * (kit ? KIT_POP : 1), groups: groupsFor(FOUNDING_GROUPS[by]), kit, gw: F.gw, consent: F.consent, found: S.day, by, compact: { ...F.compact }, imp: { head: false, levy: by === 'state' }, min: F.min,
+    k: 'col', owner: by === 'ind' ? null : S.player, unaligned: by === 'ind', pop: F.pop * (kit ? KIT_POP : 1), groups: groupsFor(FOUNDING_GROUPS[by]), kit, gw: F.gw, consent: F.consent, found: S.day, by, compact: { ...F.compact }, imp: { head: false, levy: by === 'state' }, min: F.min,
     gov: { ...office(S.day + 3 * YEAR), name: gov, trait: F.trait, known: true },
   });
   s.base = s.prod;
