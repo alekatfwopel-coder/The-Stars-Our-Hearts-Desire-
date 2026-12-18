@@ -19,10 +19,10 @@ export const GOV_TYPES: Record<GovType, { name: string; leader: string; desc: st
     blocs: ['chancery', 'navy', 'families'],
   },
 };
-export const BLOCS: Record<BlocId, { name: string; short: string; desc: string }> = {
+export const BLOCS: Record<BlocId, { name: string; short: string; desc: string; many?: true }> = {
   chancery: { name: 'The Chancery', short: 'Chancery', desc: 'The bureaucracy that runs the state. It wants work: programs and state monopolies. Charters and open markets take work from it, and unrest it must police wears it down.' },
   navy: { name: 'The navy', short: 'Navy', desc: 'The admirals and their crews. They want a strong fleet, pirates kept down and victories, and resent mercenaries doing their work.' },
-  families: { name: 'The old families', short: 'Old families', desc: 'The landed families of Hearth and the first colonies. They want the old colonies content, no favours for the Antar, and no debts they will be taxed to pay.' },
+  families: { name: 'The old families', short: 'Old families', many: true, desc: 'The landed families of Hearth and the first colonies. They want the old colonies content, no favours for the Antar, and no debts they will be taxed to pay.' },
 };
 
 /** How far a bloc's support drifts back toward 50 each year. */
@@ -71,7 +71,7 @@ export function authPress(S: G): Pressure[] {
   const R = S.regime, L: Pressure[] = [{ t: 'The ordinary business of government', v: 10 }];
   for (const b of GOV_TYPES[R.type].blocs) {
     const fav = R.leader.lean === b, v = blocAuth(R.blocs[b]) * (fav ? 1.5 : 1), s = Math.round(R.blocs[b]);
-    if (Math.abs(v) >= 0.5) L.push({ t: `${BLOCS[b].name} ${v >= 0 ? 'supports' : 'opposes'} you (support ${s})${fav ? `, and the ${GOV_TYPES[R.type].leader.toLowerCase()} listens to it` : ''}`, v: Math.round(v) });
+    if (Math.abs(v) >= 0.5) L.push({ t: `${BLOCS[b].name} ${v >= 0 ? 'support' : 'oppose'}${BLOCS[b].many ? '' : 's'} you (support ${s})${fav ? `, and the ${GOV_TYPES[R.type].leader.toLowerCase()} listens to it` : ''}`, v: Math.round(v) });
   }
   if (S.day < S.flags.observerUntil) L.push({ t: 'Meridian council observer', v: -5 });
   const pr = Math.round(10 * progE(S, 'propaganda'));
