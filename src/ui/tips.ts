@@ -1,0 +1,220 @@
+// Tooltip content. Every tooltip is named by a key on the element it explains (data-tip="..."):
+//   t:<term>   a glossary entry, e.g. t:goodwill
+//   gw:<id>, op:<co>, weight:<co>, sys:<id>, ind:<k>, neg:<id>, gov:<id>, rev:<k>, cost:<k>,
+//   auth, budget, reserve, debt, pir, fleet   live breakdowns from the simulation
+// Terms inside a tooltip are themselves tooltips, so the player can follow an explanation as deep as they like.
+// Pure functions of the state, like view.ts; the behaviour (hover, lock, nesting) lives in tooltip.ts.
+import {
+  AUTH_COST, AUTH_MAX, CHARTER_YEARS, CO, IND, IND_INFO, LOCK_YEARS, MODE_LABEL, OBL, PETITION_DAYS, TRAIT, armsTerms, authPress,
+  avail, changeCost, coPress, eff, fleetAt, fleetStr, hullStr, imposed, lev, levyStr, mercStr, militia, negChance, negPress, pirPress,
+  powerPress, pressures, rate, ratePress, sumP, sys,
+  type CoId, type Econ, type GameState, type IndKey, type Pressure,
+} from '../sim';
+import { esc } from './view';
+
+/** Glossary: title, then text. Terms in the text are linked automatically (see lk). */
+const TERMS: Record<string, [string, string]> = {
+  goodwill: ['Goodwill', 'How willing a colony is to go along with your government, from 0 to 100. It drifts back toward 50 on its own, and moves with everything in the colony\'s breakdown: obligations it never agreed to, monopolies, prosperity from trade, the navy. One-off events, like grants, raids and broken promises, are remembered and change it once. Below 30, rebels start to arm. At 10 or less, with rebels stronger than the fleet there, the colony breaks away. Colonies with high goodwill also grow faster.'],
+  compact: ['Compact', 'The obligations a colony accepts that it owes you: any of trade duties, head tax, military levy and crown monopolies. You can impose obligations outside the compact, but the colony resents each one every year and pays only half of it (90% while the fleet is there). Negotiating can add an obligation to the compact for good, if the colony agrees; a colony may also vote to strike one out.'],
+  authority: ['Authority', `Political capital, from 0 to ${AUTH_MAX}. You gain 10 at the end of each year for the ordinary business of government and 10 more when colonies are content, and lose 10 for unrest and 10 while Meridian sits on your council. It pays for moves that others would rather you didn't make: negotiating a compact (${AUTH_COST.negotiate}), recalling a governor (${AUTH_COST.recall}) or auditing one (${AUTH_COST.audit}), changing who runs an industry (0 to 80), and overriding some petitions. Anything above ${AUTH_MAX} is lost.`],
+  budget: ['Budget', 'What you can spend this year. Each new year\'s budget is what your revenue actually brought in, minus running costs: fleet upkeep, lane administration, state shipyards and arsenals, interest, and repaying advances. Money left unspent at the end of the year goes to the reserve. If costs exceed revenue, the gap is drawn from the reserve, and then borrowed from Meridian.'],
+  reserve: ['Reserve', 'Savings carried from year to year. Unspent budget goes into it, but the fuller it is, the less of new savings it keeps: everything when empty, half at 300 cr, a third at 600 cr. You can draw 50 cr at a time into this year\'s budget.'],
+  advance: ['Advance', 'Money taken early from next year\'s budget, 60 cr at a time and up to 120 a year. It costs 30% extra: an advance of 60 takes 78 out of next year.'],
+  debt: ['Debt to Meridian', 'Money borrowed from Meridian, 100 cr at a time. Each year you pay interest on it: a base of 6%, more the more you owe against your revenue, and a penalty if you have refused to repay when asked. Debt gives Meridian leverage over you. If it grows past 300 cr and four times your revenue, Meridian takes over the treasury and the game ends.'],
+  leverage: ['Leverage', 'What you owe Meridian, measured against a year of your revenue. With leverage above 1.4 and a cool opinion of you, Meridian may call in its loans; above 1.2, if it holds the lane charter, it raises its tolls.'],
+  charter: ['Charter', `An exclusive right to run an industry for ${CHARTER_YEARS} years, sold to a company. It pays a fee up front and a share of what it earns from the industry every year. To colonies a charter is still a monopoly, but they resent it half as much as a state monopoly. When a charter runs out you can renew it, give it to the other company or open the market, without spending authority. Ending one early costs authority and angers the holder.`],
+  monopoly: ['State monopoly', 'Only the state runs the industry. You keep its income and pay its running costs. Colonies whose compact doesn\'t include crown monopolies resent every monopoly, and the companies resent being shut out. Monopolies are hard to change: turning an open market into a monopoly costs 40 to 60 authority, and giving one up costs 20.'],
+  open: ['Open market', `Anyone may run the industry: both companies and independent haulers. You earn nothing directly from it, but trade and growth are fastest and colonies don't resent it. Rebels and pirates arm more easily. Making an open market a monopoly again costs 40 to 60 authority. After any change an industry stays as it is for ${LOCK_YEARS} years.`],
+  opinion: ['Opinion', 'What a company thinks of you, from 0 to 100. It drifts back toward 50 (House Ostrevan more slowly: it remembers) and moves with charters, tariffs and monopolies. Below 25 a company turns cold: it funds your opposition and stops bidding for charters. Meridian below 20 is hostile, and runs contraband yards and sells arms to the pirates. Above 70 a company is friendly.'],
+  weight: ['Political weight', 'How much a company counts in the cluster: 25 for each charter it holds, a tenth of its cash, 4 for each lane it owns and 6 for each works it runs at an outpost. The heavier a company, the bolder its demands: Meridian starts asking for things at 70 and wants a seat on your council at 110; House Ostrevan asks for its ancient precedence at 60.'],
+  tariff: ['Tariff', 'A duty on trade passing through your colonies, from 0 to 30%. Colonies whose compact doesn\'t include trade duties resent it, more the higher it is, and free ports don\'t pay it. Mercantile governors and both companies dislike any tariff above 12%.'],
+  toll: ['Toll', 'What haulers pay to use a lane, as a share of the trade they carry. You set the toll on state lanes; companies set their own, and independent lanes charge 5%. Higher tolls earn more per hauler but slow the trade along that lane.'],
+  lane: ['Hyperlane', 'A permanent route between two systems. Trade flows along lanes, and the fleet travels more than twice as fast on them. Whoever owns a lane collects its tolls. An outpost can only be developed once a lane reaches it.'],
+  rebels: ['Rebels', 'Armed opposition in a colony. They gather while goodwill is below 30, faster when ships and arms are easy to get (open markets), and melt away once it recovers. When goodwill is 10 or less, and the rebels plus half the militia outnumber the fleet there by more than 3, the colony declares independence.'],
+  militia: ['Militia', 'Colonists armed through the arms trade: a tenth of the population under an open arms market, 4% under a charter, none under state arsenals. Militias drive off pirates, but join the rebels if the colony breaks away.'],
+  governor: ['Governor', 'Each colony has a governor with a character: loyalist, mercantile, autonomist or corrupt. A corrupt governor passes for a pragmatic one until audited. Recalling a governor appoints a new one of a different character.'],
+  pirates: ['Pirates', 'Raiders based at the Maw. They grow every year, faster when arms leak to them and as the cluster\'s trade grows. Above strength 2 they raid rich targets close to the Maw, about one raid every two years, cutting output and goodwill there. The fleet parked at the Maw blockades them; an assault can break them.'],
+  fleet: ['The navy', 'Your strength at arms: warships (their quality depends on who runs arms), crews levied from colonies that pay the military levy, and mercenaries. Where the fleet is parked, a colony pays 90% of obligations outside its compact, pirates are driven off, and rebels can\'t break away while they are weaker than it. Each warship costs 5 cr a year.'],
+  duty: ['Trade duties', 'The tariff, collected on trade through a colony. A colony whose compact includes trade duties pays them without complaint; otherwise it resents them every year, more the higher the tariff.'],
+  head: ['Head tax', 'A tax on each colonist, imposed colony by colony. Resented every year unless it is in the colony\'s compact.'],
+  levy: ['Military levy', 'Crews for your navy, raised colony by colony: 5% of the population counts toward fleet strength. Resented every year unless it is in the colony\'s compact.'],
+  mono: ['Crown monopolies', 'A colony\'s acceptance of state monopolies and charters. Without it, a colony resents each state monopoly every year, and each charter half as much, and smuggles around shipyard fees.'],
+  remits: ['Remittances', 'What a colony sends you each year: the trade duties, shipyard fees, arms sales and head tax collected there, minus whatever a corrupt governor keeps.'],
+  outpost: ['Outpost', 'An unclaimed system with a resource. Once a lane reaches it, a company with the cash develops works there; you can found a state outpost first, which pays you 12 cr a year. Its output trades through the cluster and pays duties.'],
+  petition: ['Petitions', `Requests waiting on your desk. Each option shows what it will do. A petition waits ${PETITION_DAYS} days; if you haven't answered by then, the cautious option is taken for you.`],
+  meridian: ['Meridian Combine', `${CO.mer.desc} It lends to you, bids for charters, builds lanes and works, and turns to smuggling and arming pirates when shut out.`],
+  ostrevan: ['House Ostrevan', `${CO.ost.desc} Its fortunes are tied to Velan Reach, which prospers when the house holds your charters.`],
+  antari: ['The Antar', 'The people who ruled this sector before humans came, long-lived and proud of it. Now they are a minority across the cluster and the majority only at Velan Reach, where anything imposed on them is felt half again as strongly.'],
+  maw: ['The Maw', 'The pirates\' haven, at the cluster\'s edge. A fleet parked there stops raids and slows the pirates\' growth to 40%.'],
+  loyalist: ['Loyalist', TRAIT.loyalist[1]],
+  mercantile: ['Mercantile', TRAIT.mercantile[1]],
+  autonomist: ['Autonomist', TRAIT.autonomist[1]],
+  corrupt: ['Corrupt', TRAIT.corrupt[1] + ' Only an audit reveals it.'],
+};
+
+/** Words in running text that link to a glossary entry. Longer phrases come first so they win. */
+const LINKS: [RegExp, string][] = [
+  [/crown monopol(?:y|ies)/i, 'mono'], [/state monopol(?:y|ies)/i, 'monopoly'], [/open markets?/i, 'open'], [/trade duties/i, 'duty'],
+  [/head tax/i, 'head'], [/military levy|levied crews|levies|levy/i, 'levy'], [/political weight/i, 'weight'], [/meridian(?: combine)?/i, 'meridian'],
+  [/(?:house )?ostrevan/i, 'ostrevan'], [/the maw/i, 'maw'], [/antar(?:i)?/i, 'antari'], [/goodwill/i, 'goodwill'], [/compacts?/i, 'compact'],
+  [/authority/i, 'authority'], [/budget/i, 'budget'], [/reserve/i, 'reserve'], [/advances?/i, 'advance'], [/leverage/i, 'leverage'],
+  [/charters?/i, 'charter'], [/monopol(?:y|ies)/i, 'monopoly'], [/opinion/i, 'opinion'], [/tariffs?/i, 'tariff'], [/tolls?/i, 'toll'],
+  [/hyperlanes?|lanes?/i, 'lane'], [/rebels?/i, 'rebels'], [/militias?/i, 'militia'], [/governors?/i, 'governor'], [/pirates?|raiders?/i, 'pirates'],
+  [/the navy|the fleet|warships?/i, 'fleet'], [/remittances|remits/i, 'remits'], [/outposts?/i, 'outpost'], [/petitions?/i, 'petition'],
+  [/interest|debts?/i, 'debt'], [/loyalist/i, 'loyalist'], [/mercantile/i, 'mercantile'], [/autonomist/i, 'autonomist'], [/corrupt/i, 'corrupt'],
+];
+const LINK_RE = new RegExp(`\\b(?:${LINKS.map(([r]) => `(${r.source})`).join('|')})\\b`, 'gi');
+
+/** Plain text to HTML, with the first mention of each glossary term linked to its tooltip. */
+export function lk(text: string, skip?: string): string {
+  const used = new Set<string>(skip ? [skip] : []);
+  let out = '', last = 0;
+  for (const m of text.matchAll(LINK_RE)) {
+    const key = LINKS[m.slice(1).findIndex((g) => g !== undefined)][1];
+    if (used.has(key)) continue;
+    used.add(key);
+    out += esc(text.slice(last, m.index)) + `<span class="tt" data-tip="t:${key}">${esc(m[0])}</span>`;
+    last = m.index! + m[0].length;
+  }
+  return out + esc(text.slice(last));
+}
+
+const r0 = Math.round, r1 = (v: number) => Math.round(v * 10) / 10, pct = (v: number) => Math.round(v * 100);
+const sg = (v: number, f: (v: number) => number | string = r1) => (v < 0 ? '−' : '+') + f(Math.abs(v));
+const row = (l: string, v: string, c = '') => `<div class="tr"><span>${l}</span><span class="${c}">${v}</span></div>`;
+const rows = (L: Pressure[], f: (v: number) => string = (v) => sg(v) + ' a year') => L.map((x) => row(lk(x.t), f(x.v), x.v >= 0 ? 'pos' : 'neg')).join('');
+const total = (l: string, v: string) => `<div class="tr tot"><span>${l}</span><span>${v}</span></div>`;
+const more = (...keys: string[]) => `<p class="tmore">See also: ${keys.map((k) => `<span class="tt" data-tip="t:${k}">${TERMS[k][0]}</span>`).join(' · ')}</p>`;
+
+export interface Tip { title: string; body: string }
+
+/** The tooltip for a key, or null if it means nothing (any more). */
+export function tip(S: GameState, E: Econ, key: string): Tip | null {
+  const [kind, arg] = key.split(':') as [string, string | undefined];
+  switch (kind) {
+    case 't': {
+      const T = TERMS[arg!];
+      return T ? { title: T[0], body: `<p>${lk(T[1], arg)}</p>` } : null;
+    }
+    case 'gw': {
+      const c = sys(S, +arg!);
+      if (c.k !== 'col') return null;
+      if (c.sec) return { title: `${c.name} is independent`, body: `<p>${lk(`It broke away from your government. Rebels hold it with strength ${r1(c.rebels)}; the fleet can try to restore it by force.`)}</p>` };
+      const P = pressures(S, c, E);
+      return {
+        title: `${c.name}: goodwill ${r0(c.gw)}`,
+        body: rows(P) + total('Change per year', sg(sumP(P)))
+          + `<p>${lk(c.gw < 30 ? 'Below 30: rebels are arming. At 10 or less they can take the colony out of your government.' : 'Above 30, rebels melt away. Remembered events (grants, raids, refusals) are not listed here: they changed goodwill once, when they happened.')}</p>${more('goodwill', 'compact')}`,
+      };
+    }
+    case 'op': {
+      const co = arg as CoId, C = S.co[co], P = coPress(S, co);
+      return { title: `${CO[co].name}: opinion ${r0(C.op)}`, body: rows(P) + total('Change per year', sg(sumP(P))) + more('opinion', co === 'mer' ? 'meridian' : 'ostrevan') };
+    }
+    case 'weight': {
+      const co = arg as CoId, P = powerPress(S, co);
+      return { title: `${CO[co].short}'s political weight: ${r0(sumP(P))}`, body: rows(P, (v) => `${r0(v)}`) + more('weight') };
+    }
+    case 'auth': {
+      const P = authPress(S);
+      return { title: `Authority: ${S.auth} of ${AUTH_MAX}`, body: rows(P, (v) => sg(v, r0)) + total('At the end of the year', sg(sumP(P), r0)) + `<p>${lk(TERMS.authority[1], 'authority')}</p>` };
+    }
+    case 'budget':
+      return {
+        title: `Budget: ${avail(S)} cr left`,
+        body: row('This year\'s budget', `${S.budget} cr`) + row('Spent so far', `${r0(S.spent)} cr`) + (S.adv ? row(lk('Advanced from next year'), `${S.adv} cr`) : '')
+          + total('Left to spend', `${avail(S)} cr`) + row('Revenue at today\'s rates', `${r0(E.revT)} cr a year`, 'pos') + row('Costs at today\'s rates', `${r0(E.costT)} cr a year`, 'neg')
+          + `<p>${lk(TERMS.budget[1], 'budget')}</p>`,
+      };
+    case 'reserve':
+      return { title: `Reserve: ${r0(S.reserve)} cr`, body: row('New savings it keeps', `${pct(eff(S))}%`) + `<p>${lk(TERMS.reserve[1], 'reserve')}</p>` };
+    case 'debt': {
+      if (!S.debt) return { title: 'No debt', body: `<p>${lk(TERMS.debt[1], 'debt')}</p>` };
+      return {
+        title: `Owed to Meridian: ${r0(S.debt)} cr`,
+        body: rows(ratePress(S), (v) => `${r1(v * 100)}%`) + total('Interest rate', `${pct(rate(S))}% a year`)
+          + row('Interest this year', `${r0(E.cost.interest)} cr`, 'neg') + row(lk('Leverage'), `${lev(S).toFixed(1)}×`) + `<p>${lk(TERMS.debt[1], 'debt')}</p>`,
+      };
+    }
+    case 'pir': {
+      const P = pirPress(S, E).filter((x) => x.v >= 0.005), maw = S.sys.find((s) => s.k === 'haven')!;
+      return {
+        title: `Pirate strength: ${r1(S.pir.str)}`,
+        body: rows(P, (v) => '+' + r1(v) + ' a year') + (fleetAt(S) === maw.id ? row('Blockaded by your fleet', 'growth at 40%', 'pos') : '')
+          + `<p>${lk(S.pir.str < 2 ? 'Too weak to raid for now.' : `Raids strike with strength ${r1(S.pir.str * 0.5)}, about once every two years.`)}</p>${more('pirates', 'maw')}`,
+      };
+    }
+    case 'fleet':
+      return {
+        title: `The navy: strength ${r1(fleetStr(S))}`,
+        body: row(lk(`Warships (${S.fleet.ships.length})`), r1(hullStr(S)).toString()) + row(lk('Levied crews'), r1(levyStr(S)).toString())
+          + (mercStr(S) ? row('Mercenaries', `${mercStr(S)}`) : '') + `<p>${lk(`A new warship costs ${armsTerms(S).c} cr at ${pct(armsTerms(S).q)}% quality under the current arms policy.`)}</p>${more('fleet')}`,
+      };
+    case 'ind': {
+      const k = arg as IndKey, m = S.ind[k], ch = S.charters[k];
+      const opts = (['state', 'open'] as const).filter((x) => x !== m).map((x) => row(MODE_LABEL[x], `${changeCost(S, k, x)} authority`));
+      return {
+        title: `${IND[k]}: ${ch ? `chartered to ${CO[ch.co].short}` : MODE_LABEL[m].toLowerCase()}`,
+        body: `<p>${lk(IND_INFO[k][m])}</p>` + opts.join('') + (m !== 'charter' ? row('Charter', `${changeCost(S, k, 'mer')} authority`) : '')
+          + `<p>${lk(`After any change it stays as it is for ${LOCK_YEARS} years.`)}</p>`,
+      };
+    }
+    case 'neg': {
+      const c = sys(S, +arg!), P = negPress(S, c);
+      return { title: `${c.name}: ${pct(negChance(S, c))}% chance to agree`, body: rows(P, (v) => sg(v * 100, r0) + '%') + `<p>${lk(`Never below 5% or above 90%. Negotiating costs ${AUTH_COST.negotiate} authority whether or not it agrees, and a refusal is remembered.`)}</p>${more('compact')}` };
+    }
+    case 'gov': {
+      const c = sys(S, +arg!), T = c.gov.known ? TRAIT[c.gov.trait] : TRAIT.hidden;
+      return { title: `Governor ${c.gov.name}: ${T[0].toLowerCase()}`, body: `<p>${lk(T[1])}</p>${c.gov.known ? '' : `<p>${lk('Not audited yet.')}</p>`}${more('governor')}` };
+    }
+    case 'rev': case 'cost': {
+      const v = kind === 'rev' ? E.rev[arg as keyof Econ['rev']] : E.cost[arg as keyof Econ['cost']];
+      const t = (kind === 'rev' ? REV : COST)[arg!];
+      return t ? { title: `${t[0]}: ${r0(v)} cr a year`, body: `<p>${lk(t[1])}</p>` } : null;
+    }
+    case 'sys': return sysTip(S, E, +arg!);
+  }
+  return null;
+}
+
+const REV: Record<string, [string, string]> = {
+  core: ['Core taxes at Hearth', 'Taxes from the capital itself. They are always yours, and grow with Hearth\'s output.'],
+  duty: ['Trade duties', 'The tariff on trade through colonies and outposts. Colonies only pay part of it when duties are outside their compact, and none at free ports.'],
+  head: ['Head tax', 'Collected where you impose it, from each colonist.'],
+  mono: ['Shipyard monopoly fees', 'Under a state shipbuilding monopoly, a fee on trade carried in your hulls. Colonies without crown monopolies in their compact smuggle around part of it.'],
+  arms: ['State arms sales', 'Under state arsenals, arms sales to the colonies.'],
+  tolls: ['State lane tolls', 'Tolls on the lanes you own, at the rate you set.'],
+  fees_mer: ['Charter fees from Meridian', 'Meridian\'s yearly share of what it earns from the charters it holds.'],
+  fees_ost: ['Charter fees from House Ostrevan', 'Ostrevan\'s yearly share of what it earns from the charters it holds.'],
+  outposts: ['State outposts', 'Each state outpost pays you 12 cr a year.'],
+};
+const COST: Record<string, [string, string]> = {
+  fleet: ['Fleet upkeep', 'Each warship costs 5 cr a year.'],
+  lanes: ['Lane administration', 'Running state lanes. Each lane you run costs more than the last.'],
+  yards: ['Running state shipyards', 'The cost of building every hull yourself under a state shipbuilding monopoly.'],
+  arsenal: ['Running state arsenals', 'The cost of making arms yourself under state arsenals.'],
+  interest: ['Interest to Meridian', 'What your debt costs each year, at the current interest rate.'],
+  advance: ['Repaying advances', 'Advances cost 30% extra, taken out of next year\'s budget.'],
+};
+
+function sysTip(S: GameState, E: Econ, id: number): Tip {
+  const s = sys(S, id);
+  if (s.k === 'cap') return { title: `${s.name}, the capital`, body: row('Population', `${r1(s.pop)}m`) + row('Output', r0(E.out[0]).toString()) + row(lk('The navy'), r1(fleetStr(S)).toString()) + `<p>${lk(s.desc)}</p>` };
+  if (s.k === 'haven') return tip(S, E, 'pir')!;
+  if (s.k === 'site') {
+    const who = s.dev === 'state' ? 'A state outpost' : s.dev ? `${CO[s.dev].name} works` : 'Undeveloped';
+    return { title: `${s.name}: ${s.res.toLowerCase()}`, body: row('Run by', lk(who)) + (s.dev ? row('Output', r0(E.out[s.id]).toString()) : '') + more('outpost') };
+  }
+  if (s.sec) return tip(S, E, 'gw:' + id)!;
+  const P = pressures(S, s, E).sort((a, b) => Math.abs(b.v) - Math.abs(a.v)).slice(0, 3);
+  const owed = (['duty', 'head', 'levy', 'mono'] as const).filter((o) => imposed(S, s, o) && !s.compact[o]).map((o) => OBL[o].toLowerCase());
+  return {
+    title: `${s.name}: goodwill ${r0(s.gw)} (${sg(s.trend)} a year)`,
+    body: rows(P) + row(lk('Remits to you'), `${r0(E.rm[s.id] || 0)} cr a year`) + (militia(S, s) ? row(lk('Militia'), r1(militia(S, s)).toString()) : '')
+      + (s.rebels > 0.05 ? row(lk('Rebels'), r1(s.rebels).toString(), 'neg') : '')
+      + `<p>${lk(owed.length ? `Paying outside its compact: ${owed.join(', ')}.` : 'Pays nothing outside its compact.')}</p><p class="tmore">Click to open. Hover <span class="tt" data-tip="gw:${id}">goodwill</span> for every cause.</p>`,
+  };
+}
+
+/** Every glossary key, for tests. */
+export const TERM_KEYS = Object.keys(TERMS);

@@ -33,6 +33,8 @@ src/ui/     Rendering and input. Reads state, sends commands. No game rules.
   view.ts       Pure functions: (state, ui state) -> HTML/SVG strings.
   main.ts       Game loop, input, saving.
   guide.ts      First-game hints: which one to show, from the state. Seen hints live in localStorage.
+  tips.ts       Tooltip content: a glossary and live breakdowns, keyed by data-tip="...". lk() links terms in text.
+  tooltip.ts    Tooltip behaviour: hover, middle-click to lock, nested tooltips.
 scripts/    bots.ts (scripted players), balance.ts (balance report)
 tests/      Vitest invariants (determinism, save/load, no NaN, full games)
 docs/       DESIGN.md (pillars), GRAND_DESIGN.md (long-term plan and roadmap),
@@ -44,7 +46,7 @@ docs/       DESIGN.md (pillars), GRAND_DESIGN.md (long-term plan and roadmap),
 1. **Rules go in `src/sim`, never in `src/ui`.** If the UI needs a number, add a function to the sim that computes it.
 2. **Never use `Math.random`, `Date` or the DOM in `src/sim`.** Use `rand(S)` from `rng.ts`. The game must replay exactly from a seed. A test checks this.
 3. **Game state stays plain JSON.** No classes, Maps, Sets or functions in `GameState`. Saves are `JSON.stringify(S)`. If you change the shape of `GameState`, bump `v` in `types.ts` and `SAVE_VERSION` in `save.ts`, and add a step to `MIGRATIONS` there that upgrades a save of the previous version. Don't change the save key.
-4. **Every number the player sees must show its causes.** If something changes goodwill, opinion, revenue or pirate strength, it must appear in a breakdown (`pressures()`, `coPress()`, `econ().rev` / `econ().cost`) with a plain-language label. This is a core design pillar, not polish.
+4. **Every number the player sees must show its causes.** If something changes goodwill, opinion, revenue or pirate strength, it must appear in a breakdown (`pressures()`, `coPress()`, `econ().rev` / `econ().cost`) with a plain-language label. Give it a tooltip too (`data-tip`, content in `src/ui/tips.ts`), so the player can follow any number or term to its explanation. This is a core design pillar, not polish.
 5. **Change the game only through commands.** The UI and the bots call `run(S, { type, ... })`, never an action directly, so every game can be replayed from its seed and command log (a test checks this). A new player action needs a handler in `commands.ts`. Tests may call actions directly.
 6. **Rates are per year.** Continuous changes are applied daily as `rate * (1 / YEAR)`. One-off events go through `led()` for colonies, so the colony remembers them.
 7. **Run `npm run check` before every PR.** If the balance check fails, do not loosen its thresholds to make it pass. Fix the balance, or explain in the PR why the rule itself is wrong and let the owner decide.
