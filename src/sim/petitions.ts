@@ -12,6 +12,8 @@ export interface PetitionView { who: string; k: CoId | 'col'; title: string; tex
 
 /** A company that comes to you with a charter offer pays this much more than its usual bid. */
 const OFFER_EXTRA = 20;
+/** After you decline a company's charter offer, it waits a year before offering anything, and this many years before offering that industry again. */
+const OFFER_PAUSE = 3;
 
 const pct = (v: number) => Math.round(v * 100);
 const lc = (o: Obl) => OBL[o].toLowerCase();
@@ -26,7 +28,7 @@ export const PETITIONS: Record<string, (S: G, p: PetitionParams) => PetitionView
       text: `${I.short} offers ${fee} cr for the exclusive ${nm} charter for ${CHARTER_YEARS} years, plus ${pct(I.share)}% of what it earns from it each year. ${I.run[k]}${k === 'lanes' && S.lanes.some((l) => l.o === 'state') ? ' Your state lanes would be sold to it at 25 cr each.' : ''}`,
       opts: [
         { l: 'Grant the charter', h: `+${fee} cr now · ${cost} authority · ${I.short} opinion +8`, ok, f: () => { if (!charterIndustry(S, k, co, OFFER_EXTRA)) coOp(S, co, 2); } },
-        { l: 'Decline', h: `${I.short} opinion −4`, f: () => coOp(S, co, -4) },
+        { l: 'Decline', h: `${I.short} opinion −4 · it won't ask again for a year, or for this industry for ${OFFER_PAUSE}`, f: () => { coOp(S, co, -4); S.flags[`declined_${co}_${k}`] = S.flags[`declined_${co}`] = S.day; } },
       ], d: 1,
     };
   },
@@ -233,7 +235,9 @@ export function maybePetition(S: G) {
   const nonCh = (Object.keys(S.ind) as IndKey[]).filter((k) => S.ind[k] !== 'charter' && (S.cooldown[k] ?? 0) <= S.day);
   for (const co of COS) {
     const c = S.co[co];
-    if (nonCh.length && c.op >= 30 && c.cash >= CO[co].fee + OFFER_EXTRA) C.push(['charter', { k: nonCh[pickIndex(S, nonCh.length)], co }, co === 'mer' ? 1.6 : 1]);
+    const open = nonCh.filter((k) => S.day - (S.flags[`declined_${co}_${k}`] ?? -1e9) >= OFFER_PAUSE * YEAR); // a refused company waits before asking again
+    const recent = S.day - (S.flags[`declined_${co}`] ?? -1e9) < YEAR;
+    if (open.length && !recent && c.op >= 30 && c.cash >= CO[co].fee + OFFER_EXTRA) C.push(['charter', { k: open[pickIndex(S, open.length)], co }, co === 'mer' ? 1.6 : 1]);
   }
   if (m.cash >= 150 && m.op >= 25 && (avail(S) < 60 || rand(S) < 0.2)) C.push(['loan', {}, 1.2]);
   for (const c of live(S)) {
