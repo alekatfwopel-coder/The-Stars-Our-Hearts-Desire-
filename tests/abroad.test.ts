@@ -12,7 +12,7 @@ it('lets the companies trade in some of the other empires, earning more where yo
   expect(branchIncome(S, 'mer', 'vantor')).toBeGreaterThan(before);
   expect(econ(S).ci.mer.abroad).toBe(abroadIncome(S, 'mer'));
   // Nothing while you are at war there.
-  S.war = { enemy: 'vantor', front: 1, battle: 0, wins: 0, losses: 0 };
+  S.war = { enemy: 'vantor', front: 1, battle: 0, wins: 0, losses: 0, hired: [], report: [] };
   expect(branchIncome(S, 'mer', 'vantor')).toBe(0);
   expect(abroadPress(S, 'mer').some((p) => p.t.includes('war with Vantor') && p.v < 0)).toBe(true);
 });
