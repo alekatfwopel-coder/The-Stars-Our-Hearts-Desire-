@@ -1,6 +1,6 @@
 // Shared helpers and the economic model. Everything here reads state; the
 // only writers are note/emit/led/coOp, which make small bookkeeping changes.
-import { customs } from './neighbours';
+import { customs, RIVALS } from './neighbours';
 /** Years of support a colony founded with construction materials needs (gateways.ts). */
 const KIT_SUPPORT_YEARS = 5;
 import { OBL, OBLS, IMPOSABLE, OUTSIDE, ARMS, CO, COMPANY_TOWN_CUT, TRADE_INDS, COLONY_OUTFIT, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, COS, EXPECT_CO, EXPECT_COL, FLEET_SPEED, PROG, PROG_RAMP, YEAR } from './data';
@@ -330,6 +330,7 @@ export function coPress(S: G, co: CoId): Pressure[] {
   if (mine) push('Charters it holds', mine * 1.5);
   if (theirs) push(`Charters you gave ${CO[rival(co)].short}`, -theirs * 0.75 * I.care);
   if (ns) push('State monopolies shutting it out', -ns * I.care);
+  if (holder(S, 'lanes') === co) { const n = RIVALS.filter((id) => S.neighbours[id].lanes).length; if (n) push(`Foreign traders pay tolls on its lanes (${n} ${n === 1 ? 'empire' : 'empires'})`, 0.5 * n); }
   if (co === 'mer' && S.debt > 0) push('You are a good client', 0.5);
   if (co === 'ost' && S.loans.length) push('You owe it money', 0.5);
   if (co === 'mer' && S.flags.council) push('Its seat on your council', 1);

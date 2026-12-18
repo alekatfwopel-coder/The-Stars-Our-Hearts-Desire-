@@ -5,7 +5,7 @@ import {
   score, forces, declarationBlock, frontier, ambition, constituency, creditFrozen, chartersOf, coPower, coPress, cols, dayOfYear, budgetLeft, OVERFLOW, OVERFLOWS, fleetAt, fleetEta, fleetStr, grantLabel, grantVal, holder, hostile, hullStr, imposed, lev,
   levyStr, mercStr, militia, negChance, pirPress, pirateBase, patrolReport, pressures, rate, restoreOdds, sumP, sys, yearOf, PETITIONS,
   FOUNDER, COLONISTS, COLONY_COST, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, voyage, BOND_BLOCK, BOND_YEARS, OST_LOAN, OST_YEARS, bondCost, bondRate, bondRoom, creditPress, debtService, instalment, ostCost, ostRate, ostRefusal, totalDebt,
-  EMPIRES, HOME, REALM, midName, REALM_LANES, DARK_LANES, REGION_BOX, realmWorld, worldsOf, foreignColonies, foreignWorld, currentWorld, canTrade, tradeIncome, dispatchCost, outlook, relPress, POLICY, others, tie, borders, foreignTariff, tariffOnYou,
+  EMPIRES, HOME, REALM, midName, REALM_LANES, DARK_LANES, REGION_BOX, realmWorld, worldsOf, foreignColonies, foreignWorld, currentWorld, canTrade, tradeIncome, dispatchCost, outlook, relPress, POLICY, others, tie, borders, foreignTariff, tariffOnYou, canNap, canOpenLanes, transit, LANES_AT, NAP_AT, NAP_COST,
   COMMS, COMMS_LIST, COMMS_COST, COMMS_LOCK, commsBlock,
   OBLS, IMPOSABLE, EMIG, EMIGS, EMIG_COST, EMIG_LOCK, emigBlock,
   RUNGS, INTEGRATE_COST, appointsGov, art, integrateBlock, looser, mayImpose, tighter,
@@ -501,11 +501,15 @@ function realmPanel(S: GameState, r: RealmWorld) {
     <p>${g.ships} warships · ${r0(g.cash)} cr held. ${esc(g.decision)}</p>
     <h3>Its relations with the others</h3><div class="sub-rows">${others(g.id).map((x) => {
       const t = tie(S, g.id, x), c = t.rel >= 55 ? 'pos' : t.rel < 35 ? 'neg' : '';
-      return `<div class="row tt" data-tip="tie:${g.id}-${x}"><span>${esc(EMPIRES[x].short)}${borders(g.id, x) ? ' · neighbour' : ''}</span><span><b class="${c}">${r0(t.rel)}</b>${t.pact ? ' · treaty' : ''}</span></div>`;
+      return `<div class="row tt" data-tip="tie:${g.id}-${x}"><span>${esc(EMPIRES[x].short)}${borders(g.id, x) ? ' · neighbour' : ''}</span><span><b class="${c}">${r0(t.rel)}</b>${t.pact ? ' · treaty' : ''}${t.nap ? ' · pact' : ''}</span></div>`;
     }).join('')}</div>
     <div class="btns"><button data-a="diplomacy" data-e="${g.id}" data-order="mission"${dis(S.war?.enemy === g.id || S.day < g.missionReady || avail(S) < dispatchCost)}>Embassy (60 cr, +15 relations)</button>
     ${g.treaty ? `<button data-a="diplomacy" data-e="${g.id}" data-order="withdraw">Leave treaty (−20 relations, lose ${tradeIncome(S, g)} cr a year)</button>`
-      : `<button data-a="diplomacy" data-e="${g.id}" data-order="trade"${dis(!canTrade(S,g))}>Trade (55 relations, 10 authority, +${tradeIncome(S, g)} cr a year)</button>`}</div>
+      : `<button data-a="diplomacy" data-e="${g.id}" data-order="trade"${dis(!canTrade(S,g))}>Trade (55 relations, 10 authority, +${tradeIncome(S, g)} cr a year)</button>`}
+    ${g.nap ? `<button data-a="diplomacy" data-e="${g.id}" data-order="leave_nap" data-tip="t:nap">Give notice on the pact (−10 relations, ends in a year)</button>`
+      : `<button data-a="diplomacy" data-e="${g.id}" data-order="nap" data-tip="t:nap"${dis(!canNap(S, g))}>Non-aggression pact (${NAP_AT} relations, ${NAP_COST} authority)</button>`}
+    ${g.lanes ? `<button data-a="diplomacy" data-e="${g.id}" data-order="close_lanes" data-tip="t:lane_access">Close your lanes to it (−5 relations)</button>`
+      : `<button data-a="diplomacy" data-e="${g.id}" data-order="lanes" data-tip="t:lane_access"${dis(!canOpenLanes(g))}>Open your lanes (treaty, ${LANES_AT} relations, ${transit({ ...g, lanes: true })} cr a year in tolls)</button>`}</div>
     <p data-tip="t:war">Border war · ${dispute}</p>`;
   const I = EMPIRES[r.emp], W = foreignColonies(S, r.emp), pop = W.reduce((a, x) => a + x.pop, 0), claims = worldsOf(r.emp).length - W.length;
   return `<div class="card"><div class="who"><span style="color:${I.color}">${!r.pop ? `Unsettled world claimed by ${esc(midName(r.emp))}` : `${r.cap ? 'Capital' : 'World'} of ${esc(midName(r.emp))}`}</span></div><h2>${esc(r.name)}</h2>${r.desc ? `<p>${esc(r.desc)}</p>` : ''}

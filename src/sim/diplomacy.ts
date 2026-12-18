@@ -2,7 +2,7 @@ import { avail, clamp, fleetStr, note, sys, totalDebt } from './core';
 import { sinceDefault } from './credit';
 import { YEAR } from './data';
 import {
-  ARM_SHIPS, canTrade, foreignTariff, dispatchCost, openness, outlook, pactCost, POLICY, RIVALS, TEMPER, tariffEffect, tradeIncome, WARY_BELOW,
+  ARM_SHIPS, canNap, canOpenLanes, canTrade, distrustsYou, foreignTariff, LANES_AT, NAP_AT, NAP_BREAK, NAP_COST, transit, dispatchCost, openness, outlook, pactCost, POLICY, RIVALS, TEMPER, tariffEffect, tradeIncome, WARY_BELOW,
   type Government, type Policy, type Rival,
 } from './neighbours';
 import { EMPIRES, worldsOf } from './region';
@@ -27,6 +27,8 @@ export function relPress(S: G, g: Government): Pressure[] {
   const counts = O.trade === 1 ? '' : O.trade === 2 ? ', counted twice' : O.trade < 1 ? ', counted half' : ', counted half again';
   add(`Your ${S.tariff}% tariff${counts}`, tariffEffect(S) * O.trade);
   if (g.treaty) add('Your trade treaty', 1);
+  if (g.nap) add('Your non-aggression pact', 0.5);
+  if (g.lanes) add('Its traders use your lanes', 0.5);
   if (g.policy === 'trade') add('Its trade policy', 1);
   add(`Drifts back toward its usual view of you (${O.base})`, (O.base - g.relations) / 10);
   if (g.id === 'throne') {
@@ -61,7 +63,7 @@ export function policyWeights(S: G, g: Government): Record<Policy, number> {
   const lean = TEMPER[g.id].lean, claims = worldsOf(g.id).some((w) => isClaim(S.sys[w.id]) && S.sys[w.id].found < 0);
   return {
     expand: claims ? lean.expand : 0,
-    arm: lean.arm * (g.relations < WARY_BELOW || rivalsOf(S, g.id).length ? 2 : 1),
+    arm: lean.arm * (distrustsYou(g) || rivalsOf(S, g.id).length ? 2 : 1),
     trade: lean.trade * (g.treaty ? 1.5 : 1),
     hoard: lean.hoard * (g.cash < 100 ? 1.5 : 1),
   };
@@ -77,7 +79,8 @@ function review(S: G, g: Government) {
   g.review = S.day + years * YEAR;
 }
 
-export type DiplomaticOrder = 'mission' | 'trade' | 'withdraw';
+export type DiplomaticOrder = 'mission' | 'trade' | 'withdraw' | 'nap' | 'leave_nap' | 'lanes' | 'close_lanes';
+const LANE_HOLDER: Record<string, string> = { state: 'your treasury', charter: 'the company that holds your lanes', open: 'the haulers who run your lanes' };
 export function diplomacy(S: G, id: Rival, order: DiplomaticOrder) {
   if (!RIVALS.includes(id)) return 'No such government.';
   if (S.war?.enemy === id) return 'Negotiate peace first.';
@@ -94,9 +97,28 @@ export function diplomacy(S: G, id: Rival, order: DiplomaticOrder) {
     g.treaty = true;
     note(S, `A treaty with ${name} opens trade worth ${tradeIncome(S, g)} cr a year to each partner.`, 'good');
   } else if (order === 'withdraw' && g.treaty) {
-    g.treaty = false;
+    g.treaty = false; g.lanes = false;
     g.relations = Math.max(0, g.relations - 20);
     note(S, `You left the treaty with ${name}. Relations −20.`, 'bad');
+  } else if (order === 'nap') {
+    if (!canNap(S, g)) return `A non-aggression pact needs ${NAP_AT} relations and ${NAP_COST} authority.`;
+    S.auth -= NAP_COST;
+    g.nap = true;
+    delete S.flags['napEnd_' + id];
+    note(S, `You signed a non-aggression pact with ${name}. Neither of you may challenge the other while it lasts.`, 'good');
+  } else if (order === 'leave_nap' && g.nap) {
+    g.nap = false;
+    g.relations = Math.max(0, g.relations - 10);
+    S.flags['napEnd_' + id] = S.day + YEAR;
+    note(S, `You gave notice on the pact with ${name}: it ends in a year. Relations −10.`, 'bad');
+  } else if (order === 'lanes') {
+    if (!canOpenLanes(g)) return `Opening your lanes needs a trade treaty and ${LANES_AT} relations.`;
+    g.lanes = true;
+    note(S, `${name}'s traders may now use your lanes, paying ${transit(g)} cr a year in tolls to ${LANE_HOLDER[S.ind.lanes]}.`, 'good');
+  } else if (order === 'close_lanes' && g.lanes) {
+    g.lanes = false;
+    g.relations = Math.max(0, g.relations - 5);
+    note(S, `You closed your lanes to ${name}'s traders. Relations −5.`, 'bad');
   }
   S.pets = S.pets.filter(p => p.type !== 'treaty' || p.p.realm !== id || !g.treaty);
 }
@@ -112,12 +134,12 @@ function invest(S: G, g: Government) {
     if (s.pop) s.pop = Math.round(100 * s.pop * (s.pop < 10 ? 1.08 : 1.01)) / 100;
   }
   const tax = Math.round(2 * openness(g) * worlds.reduce((a, w) => a + S.sys[w.id].pop, 0));
-  const trade = (g.treaty ? tradeIncome(S, g) : 0) + tieTrade(S, g.id), duties = dutiesOf(S, g), net = tax + duties + trade - 5 * g.ships;
+  const trade = (g.treaty ? tradeIncome(S, g) : 0) + (g.lanes ? 3 : 0) + tieTrade(S, g.id), duties = dutiesOf(S, g), net = tax + duties + trade - 5 * g.ships;
   g.cash = Math.max(0, g.cash + net);
   const target = worlds.filter(w => !S.sys[w.id].pop && S.sys[w.id].found < 0).sort((a,b) =>
     Math.hypot(a.x - capital.x, a.y - capital.y) - Math.hypot(b.x - capital.x, b.y - capital.y))[0];
-  const foes = rivalsOf(S, g.id), desired = O.patrol + (g.policy === 'arm' || g.relations < WARY_BELOW || foes.length ? ARM_SHIPS : 0);
-  const why = g.policy === 'arm' ? ', as it is rearming' : g.relations < WARY_BELOW ? ', as it distrusts you' : foes.length ? `, as it distrusts ${foes.map((f) => EMPIRES[f].short).join(' and ')} next door` : '';
+  const foes = rivalsOf(S, g.id), desired = O.patrol + (g.policy === 'arm' || distrustsYou(g) || foes.length ? ARM_SHIPS : 0);
+  const why = g.policy === 'arm' ? ', as it is rearming' : distrustsYou(g) ? ', as it distrusts you' : foes.length ? `, as it distrusts ${foes.map((f) => EMPIRES[f].short).join(' and ')} next door` : '';
   const keep = g.policy === 'expand' ? 0 : O.reserve;
   if (g.ships < desired && g.cash >= O.ship && net >= 5) {
     g.cash -= O.ship; g.ships++;
@@ -142,8 +164,13 @@ export function foreignYear(S: G) {
     const g = S.neighbours[id];
     if (S.day >= g.review) review(S, g);
     g.relations = clamp(g.relations + relPress(S, g).reduce((a, p) => a + p.v, 0), 0, 100);
+    if (g.nap && g.relations < NAP_BREAK) {
+      g.nap = false;
+      S.flags['napEnd_' + id] = S.day + YEAR;
+      note(S, `${EMPIRES[id].name} renounced its non-aggression pact with you. It ends in a year.`, 'bad');
+    }
     if (g.treaty && g.relations < 40) {
-      g.treaty = false;
+      g.treaty = false; g.lanes = false;
       note(S, `${EMPIRES[id].name} left the treaty as relations fell below 40.`, 'bad');
     }
     invest(S, g);

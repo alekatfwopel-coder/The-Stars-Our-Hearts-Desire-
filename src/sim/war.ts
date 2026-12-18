@@ -1,7 +1,7 @@
 // Limited border wars over access to a member port. One active front, first side to two victories.
 import { avail, dist, emit, fleetAt, fleetStr, led, live, militia, note, sys } from './core';
 import { YEAR } from './data';
-import { RIVALS, type Rival } from './neighbours';
+import { napNotice, RIVALS, type Rival } from './neighbours';
 import { EMPIRES, worldsOf } from './region';
 import { rand } from './rng';
 import type { GameState as G } from './types';
@@ -18,6 +18,8 @@ export function declarationBlock(S: G, id: Rival) {
   if (!RIVALS.includes(id)) return 'Unknown empire.';
   if (S.war) return 'A campaign is already under way.';
   if (S.neighbours[id].treaty) return 'Leave the trade treaty first.';
+  if (S.neighbours[id].nap) return 'Give notice on the non-aggression pact first.';
+  if (napNotice(S, id)) return `The non-aggression pact runs ${napNotice(S, id)} more days.`;
   if (truceDays(S, id)) return `Truce for ${truceDays(S, id)} days.`;
   if (!frontier(S, id)) return 'No member port remains.';
 }

@@ -10,7 +10,7 @@ import { claimProd } from './claims';
 import { startRegime } from './government';
 import { startTies } from './ties';
 
-export const SAVE_VERSION = 33;
+export const SAVE_VERSION = 34;
 
 type Raw = Record<string, unknown> & { v: number };
 
@@ -81,6 +81,11 @@ const MIGRATIONS: Record<number, (s: Raw) => void> = {
   31: (s) => { s.comms = 'company'; },
   // v33: the other governments deal with each other. Each pair starts at its usual standing, without treaties.
   32: (s) => { s.ties = startTies(); },
+  // v34: non-aggression pacts (with you and between neighbours) and lane access.
+  33: (s) => {
+    for (const g of Object.values(s.neighbours as Record<string, Record<string, unknown>>)) Object.assign(g, { nap: false, lanes: false });
+    for (const t of Object.values(s.ties as Record<string, Record<string, unknown>>)) t.nap = false;
+  },
   30: (s) => {
     for (const x of s.sys as Sys[]) {
       Object.assign(x.compact, { creed: false, aid: false, courts: false, appoint: x.k === 'col' && x.rung !== 'autonomous' && x.rung !== 'protectorate' });

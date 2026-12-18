@@ -23,6 +23,8 @@ import { esc } from './view';
 
 /** Glossary: title, then text. Terms in the text are linked automatically (see lk). */
 const TERMS: Record<string, [string, string]> = {
+  nap: ['Non-aggression pact', 'A promise that neither side will challenge the other. It needs 45 relations and 5 authority, and adds half a point of relations a year. A government that distrusts you does not arm against you while it lasts. Either side may end it, but only after a year\'s notice: you by giving notice (−10 relations), a government when its relations with you fall below 20. Neighbouring governments sign pacts with each other at 45; a pact replaces the friction of a shared border.'],
+  lane_access: ['Lane access', 'Lets a trade partner\'s merchants use your lanes. It needs a trade treaty and 50 relations, and adds half a point of relations a year. Their tolls go to whoever runs your lanes: your treasury under a state monopoly, the charter holder (who likes it) under a charter, the haulers under an open market. Leaving the trade treaty closes the lanes too.'],
   war: ['Border war', 'At 15 relations or less, a neighbour with four ships and 60 cr can mobilise (the Khlalomn Choirs never start a war). The nearest member port faces battle in a year, then every 180 days. Your share of combined strength is your chance of victory. Two wins or destruction of their fleet earns up to 150 cr. Defeat costs 40 cr a year for three years. Peace lasts five years.'],
   relief: ['Emergency relief', 'A colony below 50 goodwill can receive up to 10 points of relief once every two years for 40 cr. This cannot raise goodwill above 50 or buy assembly consent.'],
   goodwill: ['Goodwill', 'How willing a colony is to go along with your government, from 0 to 100. It drifts back toward 50 on its own, and moves with everything in the colony\'s breakdown: obligations it never agreed to, monopolies, prosperity from trade, the navy. One-off events, like grants, raids and broken promises, are remembered and change it once. Below 30, rebels start to arm. At 10 or less, with rebels stronger than the fleet there, the colony breaks away. Colonies with high goodwill also grow faster.'],
@@ -107,7 +109,7 @@ const LINKS: [RegExp, string][] = [
   [/head tax/i, 'head'], [/military levy|levied crews|levies|levy/i, 'levy'], [/political weight/i, 'weight'], [/meridian(?: combine)?/i, 'meridian'],
   [/(?:house )?ostrevan/i, 'ostrevan'], [/the maw/i, 'maw'], [/peoples|population groups?/i, 'peoples'], [/antar(?:i)?/i, 'antari'], [/goodwill/i, 'goodwill'], [/compacts?/i, 'compact'],
   [/authority/i, 'authority'], [/power blocs?|blocs?/i, 'blocs'], [/bureaucratic monarchy/i, 'monarchy'], [/constitutional assembly/i, 'assembly'], [/constitutional reform/i, 'reform'], [/revolutions?/i, 'revolution'], [/ladder of autonomy|home rule/i, 'ladder'], [/official creed/i, 'creed'], [/emergency aid/i, 'aid'], [/appeals to your courts|your courts/i, 'courts'], [/emigration/i, 'emigration'], [/relays|communications/i, 'comms'], [/censorship/i, 'comms_censor'], [/migrat(?:ion|e|es|ing)/i, 'migration'], [/core provinces?/i, 'rung_core'], [/chartered colon(?:y|ies)/i, 'rung_chartered'], [/autonomous colon(?:y|ies)/i, 'rung_autonomous'], [/protectorates?/i, 'rung_protectorate'], [/puppets?/i, 'rung_puppet'], [/budget/i, 'budget'], [/reserve/i, 'reserve'], [/advances?/i, 'advance'], [/leverage/i, 'leverage'],
-  [/charters?/i, 'charter'], [/monopol(?:y|ies)/i, 'monopoly'], [/opinion/i, 'opinion'], [/tariffs?/i, 'tariff'], [/tolls?/i, 'toll'],
+  [/charters?/i, 'charter'], [/monopol(?:y|ies)/i, 'monopoly'], [/opinion/i, 'opinion'], [/tariffs?/i, 'tariff'], [/tolls?/i, 'toll'], [/non-aggression pacts?/i, 'nap'], [/lane access/i, 'lane_access'],
   [/upkeep|decay(?:s|ing)?|goes dark|gone dark/i, 'decay'], [/old trunk|dark lanes?|old lanes?/i, 'dark'], [/hyperlanes?|lanes?/i, 'lane'], [/gateways?/i, 'gate'], [/rebels?/i, 'rebels'], [/militias?/i, 'militia'], [/governors?/i, 'governor'], [/pirates?|raiders?/i, 'pirates'],
   [/the navy|the fleet|warships?/i, 'fleet'], [/remittances|remits/i, 'remits'], [/outposts?/i, 'outpost'], [/petitions?/i, 'petition'],
   [/treasury bonds?|bonds?/i, 'bonds'], [/credit/i, 'credit'], [/standing/i, 'standing'], [/default(?:ed|s)?/i, 'default'], [/interest|debts?/i, 'debt'], [/programs?/i, 'program'], [/found(?:ing)? a colony|new colon(?:y|ies)|young colon(?:y|ies)/i, 'colony'], [/rising expectations|grown used to its weight/i, 'expect'], [/bureaucracy/i, 'program'], [/loyalist/i, 'loyalist'], [/mercantile/i, 'mercantile'], [/autonomist/i, 'autonomist'], [/corrupt/i, 'corrupt'],
@@ -330,7 +332,8 @@ export function tip(S: GameState, E: Econ, key: string): Tip | null {
           + row('Usual standing', `${B.v}`) + B.why.map((w) => `<p>${lk(w)}</p>`).join('')
           + (borders(a, b) ? '<p>They are neighbours. Neighbours who fall below 35 arm against each other.</p>' : '<p>Their worlds are far apart.</p>')
           + (t.pact ? row('Their trade treaty', `${tieIncome(S, a, b)} cr a year to each`) : '')
-          + `<p>${lk(`Two governments sign a trade treaty at ${TIE_PACT} and let it lapse below ${TIE_BREAK}. Your own trade with one of them pleases its treaty partners and annoys those it distrusts.`)}</p>`,
+          + (t.nap ? '<p>They have a non-aggression pact.</p>' : '')
+          + `<p>${lk(`Two governments sign a trade treaty at ${TIE_PACT} and let it lapse below ${TIE_BREAK}. Neighbours sign a non-aggression pact at 45. Your own trade with one of them pleases its treaty partners and annoys those it distrusts.`)}</p>`,
       };
     }
   }
@@ -338,7 +341,7 @@ export function tip(S: GameState, E: Econ, key: string): Tip | null {
 }
 
 const REV: Record<string, [string, string]> = {
-  customs: ['Treaty receipts', 'Each trade partner pays 6 plus a tenth of relations per year, scaled by its shipbuilding efficiency and by its tariff on your goods (a 10% tariff leaves it as it is, each point less adds 2%, each point more takes 2%). Relations below 40 end a pact.'],
+  customs: ['Treaty receipts', 'Each trade partner pays 6 plus a tenth of relations per year, scaled by its shipbuilding efficiency and by its tariff on your goods (a 10% tariff leaves it as it is, each point less adds 2%, each point more takes 2%). Relations below 40 end a pact. With state lanes, the tolls paid by foreign traders you let onto your lanes count here too.'],
   core: ['Core taxes at Hearth', 'Taxes from the capital itself. They are always yours, and grow with Hearth\'s output.'],
   duty: ['Trade duties', 'The tariff on trade through colonies and outposts. Colonies only pay part of it when duties are outside their compact, and none at free ports.'],
   head: ['Head tax', 'Collected where you impose it, from each colonist.'],

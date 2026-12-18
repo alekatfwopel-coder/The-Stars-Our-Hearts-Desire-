@@ -2,11 +2,12 @@
 // listed cause by cause, like their view of you. Pairs that like each other sign trade treaties; pairs that border
 // and distrust each other arm against each other.
 import { clamp, note } from './core';
-import { RIVALS, TEMPER, foreignTariff, openness, tariffFactor, WARY_BELOW, type Rival } from './neighbours';
+import { NAP_AT, NAP_BREAK, RIVALS, TEMPER, foreignTariff, openness, tariffFactor, WARY_BELOW, type Rival } from './neighbours';
 import { EMPIRES, REALM } from './region';
 import type { GameState as G, Pressure } from './types';
 
-export interface Tie { rel: number; pact: boolean }
+/** pact: a trade treaty. nap: a non-aggression pact, which only neighbours sign. */
+export interface Tie { rel: number; pact: boolean; nap: boolean }
 
 /** Two governments are neighbours if any of their worlds lie within this distance of each other. */
 const BORDER_REACH = 650;
@@ -41,7 +42,7 @@ export function tieBase(a: Rival, b: Rival): { v: number; why: string[] } {
 }
 
 export function startTies(): Record<string, Tie> {
-  return Object.fromEntries(PAIRS.map(([a, b]) => [tieKey(a, b), { rel: tieBase(a, b).v, pact: false }]));
+  return Object.fromEntries(PAIRS.map(([a, b]) => [tieKey(a, b), { rel: tieBase(a, b).v, pact: false, nap: false }]));
 }
 
 /** Why the standing between two governments moves each year, already scaled by how fast they change their minds. */
@@ -51,7 +52,8 @@ export function tiePress(S: G, a: Rival, b: Rival): Pressure[] {
   const A = S.neighbours[a], B = S.neighbours[b], base = tieBase(a, b).v;
   add(`Drifts back toward their usual standing (${base})`, (base - t.rel) / 10);
   if (borders(a, b)) {
-    add('They share a border', -0.5);
+    if (t.nap) add('Their non-aggression pact', 0.5);
+    else add('They share a border', -0.5);
     for (const [x, y] of [[A, b], [B, a]] as const) if (x.policy === 'arm') add(`${EMPIRES[x.id].short} is rearming next to ${EMPIRES[y].short}`, -1);
   }
   for (const [x, y] of [[A, b], [B, a]] as const) {
@@ -72,7 +74,7 @@ export const tieIncome = (S: G, a: Rival, b: Rival) => {
 export const tieTrade = (S: G, a: Rival) => others(a).reduce((s, b) => s + (tie(S, a, b).pact ? tieIncome(S, a, b) : 0), 0);
 export const partners = (S: G, a: Rival) => others(a).filter((b) => tie(S, a, b).pact);
 /** The neighbours a government distrusts enough to arm against. */
-export const rivalsOf = (S: G, a: Rival) => others(a).filter((b) => borders(a, b) && tie(S, a, b).rel < WARY_BELOW);
+export const rivalsOf = (S: G, a: Rival) => others(a).filter((b) => borders(a, b) && !tie(S, a, b).nap && tie(S, a, b).rel < WARY_BELOW);
 
 /** Each year every pair's standing moves, and treaties are signed or broken. */
 export function tiesYear(S: G) {
@@ -86,6 +88,13 @@ export function tiesYear(S: G) {
     } else if (t.pact && t.rel < TIE_BREAK) {
       t.pact = false;
       note(S, `The treaty between ${names} lapsed as their relations fell below ${TIE_BREAK}.`);
+    }
+    if (borders(a, b) && !t.nap && t.rel >= NAP_AT && S.war?.enemy !== a && S.war?.enemy !== b) {
+      t.nap = true;
+      note(S, `${names} signed a non-aggression pact.`);
+    } else if (t.nap && t.rel < NAP_BREAK) {
+      t.nap = false;
+      note(S, `${names} renounced their non-aggression pact.`);
     }
   }
 }
