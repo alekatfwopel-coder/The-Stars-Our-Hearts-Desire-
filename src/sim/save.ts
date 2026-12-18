@@ -4,7 +4,7 @@
 import { newGame } from './data';
 import type { GameState, Sys } from './types';
 
-export const SAVE_VERSION = 7;
+export const SAVE_VERSION = 8;
 
 type Raw = Record<string, unknown> & { v: number };
 
@@ -18,6 +18,8 @@ const MIGRATIONS: Record<number, (s: Raw) => void> = {
   5: (s) => { s.progs = {}; },
   // v7 remembers each system's starting output per head, for rising expectations. Every game starts on the same map.
   6: (s) => { const start = newGame(0).sys; for (const x of s.sys as Sys[]) { const o = start.find((y) => y.id === x.id); x.base = o ? o.base : x.prod; } },
+  // v8 added lenders besides Meridian: Ostrevan loans, treasury bonds, and default.
+  7: (s) => { s.loans = []; s.bonds = []; s.defaulted = -1; },
 };
 
 /** The oldest save version that can still be loaded. */

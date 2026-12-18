@@ -1,12 +1,13 @@
 // The clock. advance() moves the world forward in whole days. Slow processes
 // (goodwill, growth, pirate strength, money) change a little every day; Meridian
 // and petitions act monthly; the budget rolls over yearly.
-import { CO, COS, FLEET_SPEED, PROG_CREEP, RENEW_NOTICE, YEAR, AUTH_MAX } from './data';
+import { CO, COS, FLEET_SPEED, PETITION_DAYS, PROG_CREEP, RENEW_NOTICE, YEAR, AUTH_MAX } from './data';
 import {
   armsFactor, authPress, bestLane, clamp, coOp, coPress, cols, dist, econ, emit, fleetAt, fleetStr, holder, innov, laneOf, led, lev,
   militia, note, pirPress, pressures, progE, score, sumP, sys, yearOf,
 } from './core';
 import { expirePetitions, addPetition, maybePetition } from './petitions';
+import { creditDaily, rollOver } from './credit';
 import { rand } from './rng';
 import type { Econ, GameState as G, IndKey } from './types';
 
@@ -25,6 +26,7 @@ export function dailyStep(S: G) {
   const E = econ(S);
   S.acc.rev += E.revT * dt;
   S.acc.cost += (E.costT - E.cost.advance) * dt;
+  creditDaily(S, dt);
   for (const co of COS) {
     S.co[co].cash += (Object.values(E.ci[co]).reduce((a, b) => a + b, 0) - E.paid[co]) * dt;
     coOp(S, co, sumP(coPress(S, co)) * dt);
@@ -130,6 +132,10 @@ function monthly(S: G, E: Econ) {
   }
   // Charters coming to an end go on the desk.
   for (const k of Object.keys(S.charters) as IndKey[]) if (S.charters[k]!.until - S.day <= RENEW_NOTICE) addPetition(S, 'renew', { k });
+  for (const b of [...S.bonds]) {
+    if (b.due <= S.day && !S.pets.some((x) => x.type === 'bonds' && x.p.b === b.id)) rollOver(S, b.id); // overdue and unanswered: rolled over
+    else if (b.due - S.day <= PETITION_DAYS) addPetition(S, 'bonds', { b: b.id });
+  }
   if (holder(S, 'lanes') === 'mer' && S.day % 180 === 0 && m.toll < 35 && (m.op < 30 || lev(S) > 1.2) && S.lanes.some((l) => l.o === 'mer')) {
     m.toll += 5;
     addPetition(S, 'tollhike');

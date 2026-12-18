@@ -25,6 +25,7 @@ src/sim/    The simulation. Pure TypeScript, no DOM. All game rules live here.
   core.ts       Helpers, econ() (trade/revenue model), pressures() (why goodwill moves).
   actions.ts    Everything the player can do. Each returns a message or undefined.
   petitions.ts  Requests that wait on the player's desk.
+  credit.ts     Lenders besides Meridian: Ostrevan loans, treasury bonds, the credit rating, default.
   tick.ts       The clock: advance(S, days) -> daily, monthly and yearly steps.
   rng.ts        Seeded RNG. The only source of randomness in src/sim.
   commands.ts   run(S, command): the one way to change the game. Logs every command; replay() rebuilds a game from it.

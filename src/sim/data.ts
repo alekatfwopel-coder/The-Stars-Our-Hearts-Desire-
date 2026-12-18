@@ -88,6 +88,15 @@ export const CHARTER_YEARS = 10;
 export const LOCK_YEARS = 5;
 /** A renewal petition arrives this many days before a charter runs out. */
 export const RENEW_NOTICE = 180;
+/** Treasury bonds are sold in blocks of this many cr, and fall due this many years later. */
+export const BOND_BLOCK = 100;
+export const BOND_YEARS = 10;
+/** House Ostrevan lends this much at a time, repaid in equal yearly instalments over this many years, and only above this opinion. */
+export const OST_LOAN = 200;
+export const OST_YEARS = 15;
+export const OST_MIN_OP = 40;
+/** After a default, lenders charge more for this many years, the extra shrinking to nothing. */
+export const DEFAULT_YEARS = 10;
 
 /** The companies' fixed character. Their changing state is GameState.co. */
 export interface CoInfo {
@@ -168,8 +177,8 @@ export const EXPECT_CO = 0.5;
 /** A new game. The seed decides everything random in it; the UI picks one, the sim never reads the clock. */
 export function newGame(seed: number): GameState {
   return {
-    v: 7, seed: seed | 0, cmds: [], rng: seed | 0, day: 0, frac: 0, years: 30,
-    budget: 160, spent: 0, reserve: 0, debt: 0, adv: 0, auth: 30, tariff: 10, toll: 10,
+    v: 8, seed: seed | 0, cmds: [], rng: seed | 0, day: 0, frac: 0, years: 30,
+    budget: 160, spent: 0, reserve: 0, debt: 0, loans: [], bonds: [], defaulted: -1, adv: 0, auth: 30, tariff: 10, toll: 10,
     ind: { ships: 'state', lanes: 'state', arms: 'state' }, charters: {}, progs: {}, cooldown: {}, foughtUntil: 0, flags: {},
     sys: [
       makeSystem({ id: 0, name: 'Hearth', k: 'cap', x: 500, y: 330, pop: 40, prod: 1, desc: 'Your capital. Its core taxes are always yours, and the navy is based here.' }),

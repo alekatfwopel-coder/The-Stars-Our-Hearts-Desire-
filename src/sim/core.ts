@@ -37,6 +37,13 @@ export function progFunding(S: G, k: ProgKey) { const P = S.progs[k]; return P ?
 export function progMaturity(S: G, k: ProgKey) { const P = S.progs[k]; return P ? Math.min(1, (S.day - P.since) / (PROG_RAMP * YEAR)) : 0; }
 export const progE = (S: G, k: ProgKey) => progFunding(S, k) * progMaturity(S, k);
 /** What all programs cost a year: bureaucracy plus work. */
+/** Yearly instalments to House Ostrevan, and yearly interest on treasury bonds. */
+export const ostCost = (S: G) => S.loans.reduce((a, L) => a + L.pay, 0);
+export const bondCost = (S: G) => S.bonds.reduce((a, b) => a + b.amt * b.rate, 0);
+/** Everything you owe: Meridian, Ostrevan and bondholders. */
+export const totalDebt = (S: G) => S.debt + S.loans.reduce((a, L) => a + L.left, 0) + S.bonds.reduce((a, b) => a + b.amt, 0);
+/** What all your debts cost a year: Meridian's interest, Ostrevan's instalments, bond interest. */
+export const debtService = (S: G) => S.debt * rate(S) + ostCost(S) + bondCost(S);
 export const progCost = (S: G) => Object.values(S.progs).reduce((a, P) => a + P!.over + P!.fund, 0);
 export const innov = (S: G) => byMode(S, 'ships', 0.6, 1.35, (co) => CO[co].innov) * (1 + 0.5 * progE(S, 'research'));
 export const armsFactor = (S: G) => byMode(S, 'arms', 1, 1.5, (co) => CO[co].leak);
@@ -205,6 +212,8 @@ export function econ(S: G): Econ {
     interest: S.debt * rate(S),
     advance: S.adv * 1.3, // charged in one lump at year end
     programs: progCost(S),
+    ostrevan: ostCost(S),
+    bonds: bondCost(S),
   };
   const revT = Object.values(rev).reduce((a, b) => a + b, 0), costT = Object.values(cost).reduce((a, b) => a + b, 0);
   return { out, tv, total, use, toll, rev, rm, rp, sk, ci, paid, cost, revT, costT, net: revT - costT };
@@ -258,6 +267,7 @@ export function coPress(S: G, co: CoId): Pressure[] {
   if (theirs) push(`Charters you gave ${CO[rival(co)].short}`, -theirs * 0.75 * I.care);
   if (ns) push('State monopolies shutting it out', -ns * I.care);
   if (co === 'mer' && S.debt > 0) push('You are a good client', 0.5);
+  if (co === 'ost' && S.loans.length) push('You owe it money', 0.5);
   if (co === 'mer' && S.flags.council) push('Its seat on your council', 1);
   if (co === 'ost' && S.flags.precedence) push('Its ancient precedence is honoured', 1);
   if (co === 'ost') push('The Office of Antari affairs', progE(S, 'antari'));
@@ -363,6 +373,6 @@ export function gdp(S: G) {
 }
 export function score(S: G) {
   const lv = live(S), sec = cols(S).length - lv.length, avg = lv.reduce((a, c) => a + c.gw, 0) / Math.max(1, lv.length);
-  return { score: Math.round(gdp(S) * 2 + avg * 3 - S.debt / 4 - sec * 60), gdp: Math.round(gdp(S)), avg: Math.round(avg), debt: Math.round(S.debt), held: lv.length };
+  return { score: Math.round(gdp(S) * 2 + avg * 3 - totalDebt(S) / 4 - sec * 60), gdp: Math.round(gdp(S)), avg: Math.round(avg), debt: Math.round(totalDebt(S)), held: lv.length };
 }
 export type { IndKey };

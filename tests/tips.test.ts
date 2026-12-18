@@ -9,9 +9,11 @@ describe('tooltips', () => {
   while (S.day < 9 * YEAR) { BOTS.broker(S); advance(S, 30); S.events.length = 0; }
   S.debt = 120; // make sure the debt breakdown has something to show
   S.auth = 100; run(S, { type: 'establish', p: 'research' }); // and one program is running
+  S.co.ost.op = 60; S.co.ost.cash += 300; run(S, { type: 'ostLoan' }); run(S, { type: 'bonds' }); // and every lender
+  S.defaulted = S.day - YEAR;
   const E = econ(S);
   const keys = [
-    ...TERM_KEYS.map((k) => 't:' + k), 'auth', 'budget', 'reserve', 'debt', 'pir', 'fleet',
+    ...TERM_KEYS.map((k) => 't:' + k), 'auth', 'budget', 'reserve', 'debt', 'mer-debt', 'credit', 'pir', 'fleet',
     ...S.sys.map((s) => 'sys:' + s.id), ...S.sys.filter((s) => s.k === 'col').flatMap((c) => ['gw:' + c.id, 'neg:' + c.id, 'gov:' + c.id]),
     ...COS.flatMap((co) => ['op:' + co, 'weight:' + co]), ...(Object.keys(IND) as IndKey[]).map((k) => 'ind:' + k),
     ...Object.keys(E.rev).map((k) => 'rev:' + k), ...Object.keys(E.cost).map((k) => 'cost:' + k), ...PROGS.map((k) => 'prog:' + k),
