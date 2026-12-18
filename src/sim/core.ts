@@ -8,10 +8,11 @@ export const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b
 export const sys = (S: G, i: number): Sys => S.sys[i];
 export const cols = (S: G) => S.sys.filter((s) => s.k === 'col' && !s.unaligned);
 export const live = (S: G) => cols(S).filter((c) => !c.sec);
-export const avail = (S: G) => S.budget - S.spent;
+/** What you can spend now: what is left of this year's budget, then the reserve. */
+export const avail = (S: G) => Math.floor(S.budget - S.spent + S.reserve);
+export const budgetLeft = (S: G) => S.budget - S.spent;
 export const yearOf = (S: G) => Math.floor(S.day / YEAR) + 1;
 export const dayOfYear = (S: G) => S.day % YEAR;
-export const eff = (S: G) => 1 / (1 + S.reserve / 300);
 export const lev = (S: G) => S.debt / Math.max(60, S.lastRev);
 export const rateAt = (S: G, d: number) => (d > 0 ? 0.06 + (0.03 * d) / Math.max(60, S.lastRev) + S.co.mer.prem : 0);
 export const rate = (S: G) => rateAt(S, S.debt);
@@ -37,7 +38,7 @@ export const freight = (S: G) => byMode(S, 'ships', 0.75, 1.15, (co) => CO[co].f
  */
 /** What share of a program's full effect a given work funding buys, once the program is fully grown. Diminishing returns. */
 export const fundingAt = (k: ProgKey, fund: number) => 1 - Math.exp(-fund / PROG[k].scale);
-export function progFunding(S: G, k: ProgKey) { const P = S.progs[k]; return P ? fundingAt(k, P.fund) : 0; }
+export function progFunding(S: G, k: ProgKey) { const P = S.progs[k]; return P ? fundingAt(k, P.fund + (P.bonus ?? 0)) : 0; }
 export function progMaturity(S: G, k: ProgKey) { const P = S.progs[k]; return P ? Math.min(1, (S.day - P.since) / (PROG_RAMP * YEAR)) : 0; }
 export const progE = (S: G, k: ProgKey) => progFunding(S, k) * progMaturity(S, k);
 /** What all programs cost a year: bureaucracy plus work. */

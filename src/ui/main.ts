@@ -4,7 +4,7 @@ import './hearth.css';
 import { seals } from './insignia';
 document.getElementById('crest')!.innerHTML = seals[0];
 import * as sim from '../sim';
-import { DAYS_PER_SECOND, REGION_BOX, econ, migrate, newGame, type CoId, type Rival, type DiplomaticOrder, type Command, type EventType, type GameState, type IndKey, type Mode, type Obl, type ProgKey } from '../sim';
+import { DAYS_PER_SECOND, REGION_BOX, econ, migrate, newGame, type CoId, type Rival, type DiplomaticOrder, type Overflow, type Command, type EventType, type GameState, type IndKey, type Mode, type Obl, type ProgKey } from '../sim';
 import * as V from './view';
 import { initTooltips } from './tooltip';
 
@@ -270,6 +270,7 @@ const A: Record<string, (d: Data) => string | undefined | void> = {
   assault: () => cmd({ type: 'assault' }),
   restore: (d) => cmd({ type: 'restore', id: +d.id! }),
   draw: () => cmd({ type: 'draw' }),
+  overflow: (d) => cmd({ type: 'overflow', to: d.to as Overflow }),
   adv: () => cmd({ type: 'takeAdvance' }),
   loan: () => cmd({ type: 'loan' }),
   repay: () => cmd({ type: 'repay' }),

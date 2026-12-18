@@ -7,6 +7,7 @@ import {
   repay, requestLoan, restore, setIndustry, setRate, takeAdvance, toggleImposition, type Msg,
 } from './actions';
 import { borrowOst, issueBonds, redeem } from './credit';
+import { OVERFLOWS, settleSpending, type Overflow } from './overflow';
 import { concede, declare } from './war';
 import { diplomacy, type DiplomaticOrder } from './diplomacy';
 import type { Rival } from './neighbours';
@@ -36,6 +37,7 @@ const HANDLERS = {
   assault: (S: G) => assault(S),
   restore: (S: G, a: { id: number }) => restore(S, a.id),
   draw: (S: G) => drawReserve(S),
+  overflow: (S: G, a: { to: Overflow }) => { if (!OVERFLOWS.includes(a.to)) return 'No such service.'; S.overflow = a.to; return undefined; },
   takeAdvance: (S: G) => takeAdvance(S),
   loan: (S: G) => requestLoan(S),
   repay: (S: G) => repay(S),
@@ -64,7 +66,9 @@ export function run(S: G, c: Command): Msg {
   if (c.type === 'rate' && last?.type === 'rate' && last.which === c.which && last.day === S.day) S.cmds.pop();
   if (c.type === 'fund' && last?.type === 'fund' && last.p === c.p && last.day === S.day) S.cmds.pop();
   S.cmds.push({ ...c, day: S.day });
-  return (HANDLERS[c.type] as (S: G, a: Command) => Msg)(S, c);
+  const m = (HANDLERS[c.type] as (S: G, a: Command) => Msg)(S, c);
+  settleSpending(S);
+  return m;
 }
 
 /**
