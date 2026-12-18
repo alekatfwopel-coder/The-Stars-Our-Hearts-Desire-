@@ -32,7 +32,7 @@ const opener = (S: GameState, ks: IndKey[]) => {
   answerAll(S, (t) => (t === 'charter' ? 1 : t === 'renew' ? 2 : (t === 'loan' && S.debt > 100) || (t === 'lobby' && S.fleet.ships.length >= 6) ? 1 : 0));
   if (avail(S) >= 42 && S.fleet.ships.length < 6) run(S, { type: 'commission' });
 };
-const lowest = (S: GameState) => S.sys.filter((s) => s.k === 'col' && !s.sec).sort((a, b) => a.gw - b.gw)[0];
+const lowest = (S: GameState) => S.sys.filter((s) => s.k === 'col' && !s.sec && !s.unaligned).sort((a, b) => a.gw - b.gw)[0];
 const answerAll = (S: GameState, pick: (type: string, P: Petition) => number) => {
   for (const P of [...S.pets]) run(S, { type: 'answer', id: P.id, i: pick(P.type, P) });
 };
@@ -101,7 +101,7 @@ export const BOTS: Record<string, Bot> = {
   /** Squeezes everyone: high tariff, head tax and levy everywhere, refuses relief. Should lose or score badly. */
   greedy: (S) => {
     if (S.tariff !== 25) run(S, { type: 'rate', which: 'tariff', v: 25 });
-    for (const c of S.sys) if (c.k === 'col' && !c.sec) for (const o of ['head', 'levy'] as const) if (!c.imp[o]) run(S, { type: 'impose', id: c.id, o });
+    for (const c of S.sys) if (c.k === 'col' && !c.sec && !c.unaligned) for (const o of ['head', 'levy'] as const) if (!c.imp[o]) run(S, { type: 'impose', id: c.id, o });
     answerAll(S, (t) => (t === 'exempt' ? 2 : t === 'repudiate' ? 1 : t === 'aid' ? 1 : 0));
   },
 };

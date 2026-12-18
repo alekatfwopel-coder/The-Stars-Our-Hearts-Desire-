@@ -8,7 +8,7 @@ import {
 } from './actions';
 import { borrowOst, issueBonds, redeem } from './credit';
 import { newGame } from './data';
-import { answer } from './petitions';
+import { answer, seekAccession } from './petitions';
 import { advance } from './tick';
 import type { CoId, GameState as G, IndKey, Mode, Obl, ProgKey } from './types';
 
@@ -33,6 +33,7 @@ const HANDLERS = {
   takeAdvance: (S: G) => takeAdvance(S),
   loan: (S: G) => requestLoan(S),
   repay: (S: G) => repay(S),
+  accession: (S: G, a: { id: number }) => seekAccession(S, a.id),
   colonize: (S: G, a: { id: number }) => colonize(S, a.id),
   ostLoan: (S: G) => borrowOst(S),
   bonds: (S: G) => issueBonds(S),

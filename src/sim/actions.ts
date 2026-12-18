@@ -239,7 +239,7 @@ export function develop(S: G, id: number): Msg {
 }
 export function grant(S: G, id: number): Msg {
   const c = sys(S, id);
-  if (c.k !== 'col' || c.sec) return undefined;
+  if (!c || c.k !== 'col' || c.unaligned || c.sec) return undefined;
   const v = grantVal(S, c);
   if (!v) return undefined;
   const e = spend(S, 40);
@@ -255,7 +255,7 @@ export function grantExemption(S: G, c: Sys, o: Obl) {
 }
 export function toggleImposition(S: G, id: number, o: 'head' | 'levy'): Msg {
   const c = sys(S, id);
-  if (c.k !== 'col' || c.sec) return undefined;
+  if (!c || c.k !== 'col' || c.unaligned || c.sec) return undefined;
   // Lifting a burden stops its daily pressure. Only a requested exemption earns a favour.
   const request = S.pets.find((p) => p.type === 'exempt' && p.p.c === id && p.p.o === o);
   if (c.imp[o] && request) {
@@ -266,7 +266,7 @@ export function toggleImposition(S: G, id: number, o: 'head' | 'levy'): Msg {
 }
 export function negotiate(S: G, id: number, o: Obl): Msg {
   const c = sys(S, id), n = OBL[o].toLowerCase();
-  if (c.k !== 'col' || c.sec || c.compact[o]) return 'That clause is not up for negotiation.';
+  if (!c || c.k !== 'col' || c.unaligned || c.sec || c.compact[o]) return 'That clause is not up for negotiation.';
   if (S.auth < AUTH_COST.negotiate) return `Negotiating needs ${AUTH_COST.negotiate} authority.`;
   S.auth -= AUTH_COST.negotiate;
   if (rand(S) < negChance(S, c)) {
@@ -282,6 +282,7 @@ export function negotiate(S: G, id: number, o: Obl): Msg {
 }
 export function audit(S: G, id: number): Msg {
   const c = sys(S, id);
+  if (!c || c.k !== 'col' || c.unaligned || c.sec) return 'Outside your jurisdiction.';
   if (S.auth < AUTH_COST.audit) return `An audit needs ${AUTH_COST.audit} authority.`;
   const e = spend(S, 25);
   if (e) return e;
@@ -295,6 +296,7 @@ export function audit(S: G, id: number): Msg {
 }
 export function recall(S: G, id: number): Msg {
   const c = sys(S, id);
+  if (!c || c.k !== 'col' || c.unaligned || c.sec) return 'Outside your jurisdiction.';
   if (S.auth < AUTH_COST.recall) return `Recalling a governor needs ${AUTH_COST.recall} authority.`;
   S.auth -= AUTH_COST.recall;
   const old = c.gov, popular = old.trait === 'autonomist' && c.min;
@@ -330,6 +332,7 @@ export function assault(S: G): Msg {
 export const restoreOdds = (S: G, id: number) => { const c = sys(S, id), fs = fleetStr(S); return fs / (fs + c.rebels * 1.2 + militia(S, c)); };
 export function restore(S: G, id: number): Msg {
   const c = sys(S, id), F = S.fleet;
+  if (!c?.sec || F.path.length || F.at !== id) return 'Bring the fleet to a breakaway colony first.';
   if (S.day < S.foughtUntil) return 'The fleet is still regrouping.';
   S.foughtUntil = S.day + 60;
   if (rand(S) < restoreOdds(S, id)) {
@@ -390,11 +393,11 @@ export function land(S: G, s: Sys) {
   const gov = GOV_NAMES.find((x) => !S.sys.some((o) => o.gov.name === x)) ?? GOV_NAMES[s.id % GOV_NAMES.length];
   const by = s.by ?? 'state', F = FOUNDING[by];
   Object.assign(s, {
-    k: 'col', pop: F.pop, gw: F.gw, consent: F.consent, found: S.day, by, compact: { ...F.compact }, imp: { head: false, levy: by === 'state' }, min: F.min,
+    k: 'col', unaligned: by === 'ind', pop: F.pop, gw: F.gw, consent: F.consent, found: S.day, by, compact: { ...F.compact }, imp: { head: false, levy: by === 'state' }, min: F.min,
     gov: { name: gov, trait: F.trait, known: true },
   });
   s.base = s.prod;
-  const near = S.sys.filter((o) => o !== s && (o.k === 'cap' || (o.k === 'col' && !o.sec))).sort((a, b) => dist(a, s) - dist(b, s))[0];
+  const near = S.sys.filter((o) => o !== s && (o.k === 'cap' || (o.k === 'col' && !o.sec && !o.unaligned))).sort((a, b) => dist(a, s) - dist(b, s))[0];
   if (near && !laneOf(S, near.id, s.id)) {
     const o = S.ind.lanes === 'state' ? 'state' : S.ind.lanes === 'charter' ? holder(S, 'lanes')! : 'ind';
     addLane(S, { a: near.id, b: s.id, o });

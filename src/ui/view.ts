@@ -121,7 +121,7 @@ export function mapBg(S: GameState, ui: UI) {
 /** Your realm, live: lanes, worlds, the fleet. */
 export function map(S: GameState, ui: UI, E: Econ) {
   const W: string[] = [], s = glyphScale(ui), far = ui.view.w / 1000 >= FAR, sw = (v: number) => (v * s).toFixed(1);
-  const mine = S.sys.filter((x) => x.k === 'cap' || (x.k === 'col' && !x.sec) || x.k === 'site');
+  const mine = S.sys.filter((x) => x.k === 'cap' || (x.k === 'col' && !x.sec && !x.unaligned) || x.k === 'site');
   W.push(`<g fill="${EMPIRES[HOME].color}" opacity=".06">${mine.map((x) => `<circle cx="${x.x}" cy="${x.y}" r="175"/>`).join('')}</g>`);
   if (far) W.push(empName(HOME, s));
   const M = S.sys.find((x) => x.k === 'haven')!;
@@ -148,7 +148,7 @@ export function map(S: GameState, ui: UI, E: Econ) {
     if (x.k === 'cap') g = `<ellipse rx="${r + 12}" ry="${(r + 12) * 0.32}" fill="none" stroke="#f1e6cc" stroke-opacity=".55" stroke-width="2" transform="rotate(-18)"/><circle r="${r}" fill="url(#gcap)"/><path d="M${-(r + 12)},0 A${r + 12},${(r + 12) * 0.32} 0 0 0 ${r + 12},0" fill="none" stroke="#f1e6cc" stroke-width="2" transform="rotate(-18)"/>`;
     else if (x.k === 'col') {
       const R2 = r + 6, C = 2 * Math.PI * R2, cl = x.gw >= 55 ? 'gw-hi' : x.gw >= 30 ? 'gw-mid' : 'gw-lo';
-      g = x.sec ? `<circle r="${R2}" fill="none" stroke="#ff5964" stroke-width="2.5" stroke-dasharray="5 5"/>`
+      g = x.unaligned ? `<circle r="${R2}" fill="none" stroke="var(--ind)" stroke-width="2" stroke-dasharray="3 4"/>` : x.sec ? `<circle r="${R2}" fill="none" stroke="#ff5964" stroke-width="2.5" stroke-dasharray="5 5"/>`
         : `<circle r="${R2}" fill="none" stroke="#ffffff22" stroke-width="3"/><circle class="${cl}" r="${R2}" fill="none" stroke-width="3.5" stroke-dasharray="${((C * x.gw) / 100).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90)" stroke-linecap="round"/>`;
       g += `<circle r="${r}" fill="url(#g${x.id})"/><path d="M${-r * 0.7},${-r * 0.2} q${r * 0.7},${r * 0.35} ${r * 1.4},0" fill="none" stroke="#ffffff" stroke-opacity=".18" stroke-width="2"/>`;
     } else if (x.k === 'site') {
@@ -165,7 +165,7 @@ export function map(S: GameState, ui: UI, E: Econ) {
     if (ui.sel === x.id && ui.tab === 'sys') g += `<circle r="${r + 17}" fill="none" stroke="#f1e6cc" stroke-width="1.5" stroke-dasharray="6 5"/>`;
     if (ui.pick === x.id) g += `<circle r="${r + 17}" fill="none" stroke="#3cc3cb" stroke-width="2.5"/>`;
     if (ui.attn.sys.includes(x.id)) g += `<circle class="attn-ring" r="${r + 24}"/>`;
-    const sub = x.k === 'cap' ? 'Capital' : x.k === 'col' ? (x.sec ? 'Independent' : `Goodwill ${r0(x.gw)}`)
+    const sub = x.k === 'cap' ? 'Capital' : x.k === 'col' ? (x.unaligned ? 'Free settlement' : x.sec ? 'Independent' : `Goodwill ${r0(x.gw)}`)
       : x.k === 'site' ? x.res + (x.dev === 'state' ? ' · state' : x.dev ? ' · ' + CO[x.dev].short : '')
       : x.k === 'wild' ? (x.found >= 0 ? `${x.by === 'state' ? 'Your colonists' : x.by === 'ind' ? 'Settlers' : CO[x.by as CoId].short} in ${x.found - S.day} days` : 'Unsettled') : `Pirates ${r1(S.pir.str)}`;
     W.push(`<g class="sys" data-a="sel" data-id="${x.id}" data-tip="sys:${x.id}" transform="translate(${x.x},${x.y}) scale(${s.toFixed(3)})" tabindex="0" role="button" aria-label="${esc(x.name)}">${g}<circle class="hit" r="38"/><text class="lbl" y="${r + 28}" text-anchor="middle">${esc(x.name)}</text>${far ? '' : `<text class="sub" y="${r + 49}" text-anchor="middle">${esc(sub)}</text>`}</g>`);
@@ -461,6 +461,8 @@ function system(S: GameState, ui: UI, E: Econ) {
       ${s.found < 0 && chartered ? `<p class="small">${lk(`Colonization is chartered to ${CO[holder(S, 'colonies')!].name}: only it may found a colony here, with its own money, when it can afford to.`)}</p>`
       : s.found < 0 ? `<p class="small">${lk((S.ind.colonies === 'open' ? 'Colonization is open: the companies and free settlers may get here first. ' : '') + (short > 0 ? `You have ${avail(S)} cr of this year's budget: ${short} cr short. Borrow it (Ostrevan loans, treasury bonds or Meridian), draw on the reserve, or take an advance; the Treasury card on the Policy tab has all of them.` : `You have the money. ${COLONISTS} million colonists would land in ${days(v)}, loyal, and grow fast.`))}</p>` : ''}</div>`;
   }
+  if (s.unaligned) return `<div class="card"><h2>${esc(s.name)}</h2><p data-tip="t:colony">Free settlement · ${r1(s.pop)}m people. It trades with you but pays no taxes and adds no standing. The assembly must agree to join.</p>
+    <div class="btns"><button data-a="accession" data-id="${s.id}">Request terms</button>${fleetBtn}${laneBtn}</div></div>`;
   const c = s, P = pressures(S, c, E), d = sumP(P), T = c.gov.known ? TRAIT[c.gov.trait] : TRAIT.hidden;
   const obl = (['duty', 'head', 'levy', 'mono'] as Obl[]).map((o) => {
     const inC = c.compact[o], imp = imposed(S, c, o), neg = `<button data-a="neg" data-id="${c.id}" data-o="${o}"${dis(S.auth < AUTH_COST.negotiate)}>Negotiate</button>`;

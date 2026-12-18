@@ -36,6 +36,7 @@ export interface Sys {
   lastRaid: number;     // day of the last successful raid, -1 if never
   // colonies
   gw: number;           // goodwill 0..100
+  unaligned: boolean;  // free settlement that has never joined the realm
   consent: number;     // assembly willingness to grant new powers, independent of personal goodwill
   grantReady: number;  // first day another relief grant is allowed
   trend: number;        // goodwill change per year at the last tick
@@ -105,7 +106,7 @@ export interface Loan { id: number; left: number; rate: number; pay: number; day
 export interface Bond { id: number; amt: number; rate: number; due: number; day: number }
 
 export interface GameState {
-  v: 14;
+  v: 15;
   seed: number | null;       // the seed the game started from; null for a game migrated from an older save, which can't be replayed
   rng: number;               // seeded RNG state (see rng.ts)
   day: number;               // whole days elapsed; a year is YEAR days

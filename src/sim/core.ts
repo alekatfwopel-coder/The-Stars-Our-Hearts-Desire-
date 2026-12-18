@@ -5,7 +5,7 @@ import type { CoId, CoIncome, CostKey, Econ, EventType, GameState as G, IndKey, 
 
 export const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 export const sys = (S: G, i: number): Sys => S.sys[i];
-export const cols = (S: G) => S.sys.filter((s) => s.k === 'col');
+export const cols = (S: G) => S.sys.filter((s) => s.k === 'col' && !s.unaligned);
 export const live = (S: G) => cols(S).filter((c) => !c.sec);
 export const avail = (S: G) => S.budget - S.spent;
 export const yearOf = (S: G) => Math.floor(S.day / YEAR) + 1;
@@ -75,7 +75,7 @@ export const coOp = (S: G, co: CoId, v: number) => { S.co[co].op = clamp(S.co[co
 /** Share of an obligation actually collected at a colony. */
 export function coll(S: G, c: Sys, o: Obl): number {
   if (c.k !== 'col') return 1;
-  if (c.sec) return 0;
+  if (c.sec || c.unaligned) return 0;
   if (o === 'duty' && c.free) return 0;
   if (c.compact[o]) return 1;
   const here = fleetAt(S) === c.id;
@@ -247,7 +247,7 @@ export function econ(S: G): Econ {
 
 /** Why a colony's goodwill is moving, per year. The UI shows this list verbatim. */
 export function pressures(S: G, c: Sys, E?: Econ): Pressure[] {
-  if (c.sec) return [];
+  if (c.sec || c.unaligned) return [];
   const L: Pressure[] = [], m = (c.min ? 1.5 : 1) * (c.gov.trait === 'loyalist' ? 0.7 : 1);
   const push = (t: string, v: number) => { if (Math.abs(v) >= 0.05) L.push({ t, v }); };
   push('Settling back toward neutral', (50 - c.gw) * 0.1);
@@ -257,6 +257,12 @@ export function pressures(S: G, c: Sys, E?: Econ): Pressure[] {
     const ns = indCount(S, 'state'), nc = indCount(S, 'charter');
     if (ns + nc) push(`Monopolies never agreed to (${ns} state, ${nc} charter)`, -(ns + nc * 0.5) * m);
   }
+  if (c.by === 'mer' || c.by === 'ost') {
+    const co = c.by;
+    push(`Loyalty to founding company (${CO[co].short})`, (S.co[co].op - 50) / 20);
+    if (holder(S, 'colonies') === rival(co)) push('A rival holds the colonization charter', -1);
+  }
+  if (c.by === 'ind') push('Independent settler traditions', -1);
   if (c.gov.trait === 'mercantile') {
     if (S.tariff > 12) push('Merchant houses resent the tariff', -(S.tariff - 12) * 0.3);
     const nc = chartersOf(S, 'mer').length;

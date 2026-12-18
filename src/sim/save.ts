@@ -4,7 +4,7 @@
 import { FOUNDING, newGame } from './data';
 import type { GameState, Lane, Sys } from './types';
 
-export const SAVE_VERSION = 14;
+export const SAVE_VERSION = 15;
 
 type Raw = Record<string, unknown> & { v: number };
 
@@ -31,6 +31,7 @@ const MIGRATIONS: Record<number, (s: Raw) => void> = {
   // v13 added the dark lanes left by the Sundering, except where a lane has been built since.
   12: (s) => { const L = s.lanes as Lane[]; s.dark = newGame(0).dark.filter((d) => !L.some((l) => (l.a === d.a && l.b === d.b) || (l.a === d.b && l.b === d.a))); },
   13: (s) => { const start = newGame(0).sys; for (const c of s.sys as Sys[]) { c.consent = c.by ? FOUNDING[c.by].consent : start[c.id]?.consent ?? 50; c.grantReady = 0; } },
+  14: (s) => { for (const c of s.sys as Sys[]) c.unaligned = false; },
 };
 
 /** The oldest save version that can still be loaded. */

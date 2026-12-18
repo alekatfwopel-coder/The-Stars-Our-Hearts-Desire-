@@ -28,7 +28,10 @@ export function dailyStep(S: G) {
   S.acc.rev += E.revT * dt;
   S.acc.cost += (E.costT - E.cost.advance) * dt;
   creditDaily(S, dt);
-  for (const s of S.sys) if (s.k === 'wild' && s.found >= 0 && S.day >= s.found) land(S, s);
+  for (const s of S.sys) if (s.k === 'wild' && s.found >= 0 && S.day >= s.found) {
+    land(S, s);
+    if (s.unaligned) addPetition(S, 'accession', { c: s.id });
+  }
   for (const co of COS) {
     S.co[co].cash += (Object.values(E.ci[co]).reduce((a, b) => a + b, 0) - E.paid[co]) * dt;
     coOp(S, co, sumP(coPress(S, co)) * dt);
@@ -47,11 +50,12 @@ export function dailyStep(S: G) {
 
 function colonyStep(S: G, E: Econ, dt: number) {
   const rebF = (S.ind.ships === 'open' ? 1.3 : 1) * (S.ind.arms === 'open' ? 1.4 : armsFactor(S)); // how easily rebels arm
-  for (const c of cols(S)) {
+  for (const c of S.sys) {
+    if (c.k !== 'col') continue;
     const o = E.out[c.id] || 1;
     c.pop *= 1 + (0.01 + (c.sec ? 0 : (c.gw - 50) / 3000) + (c.found >= 0 ? FRONTIER * FOUNDING[c.by ?? 'state'].grow * Math.max(0, 1 - c.pop / FRONTIER_POP) : 0)) * dt; // young colonies grow fast
     c.prod += (Math.min(0.015, (E.tv[c.id] / o) * 0.0015) * innov(S) + 0.012 * progE(S, 'industry')) * dt;
-    if (c.sec) continue;
+    if (c.sec || c.unaligned) continue;
     c.consent = clamp(c.consent + sumP(consentPress(S, c)) * dt, 0, 100);
     const d = sumP(pressures(S, c, E));
     c.trend = d;
@@ -78,7 +82,7 @@ function pirateStep(S: G, E: Econ, dt: number) {
   if (fleetAt(S) === maw.id) { P.str += grow * 0.4 * dt; return; } // blockade
   P.str += grow * dt;
   if (P.str < 2 || rand(S) > 0.55 * dt) return; // ~0.55 raids a year
-  const T = S.sys.filter((s) => (s.k === 'col' && !s.sec) || (s.k === 'site' && s.dev));
+  const T = S.sys.filter((s) => (s.k === 'col' && !s.sec && !s.unaligned) || (s.k === 'site' && s.dev));
   if (!T.length) return;
   const w = T.map((s) => E.out[s.id] / (dist(s, maw) / 200) ** 2), tot = w.reduce((a, b) => a + b, 0);
   let r = rand(S) * tot, i = 0;
@@ -122,11 +126,13 @@ function foundings(S: G) {
   if (m === 'state' || !free().length) return;
   for (const co of COS) {
     const may = m === 'open' || holder(S, 'colonies') === co, C = S.co[co];
-    if (!may || C.cash < CO_COLONY_CASH || S.sys.some((s) => s.k === 'wild' && s.by === co) || rand(S) > 0.3) continue;
+    // Exclusive settlement rights attract outside investment. The house pools family capital.
+    const backing = m === 'charter' ? (co === 'ost' ? 300 : 200) : 0;
+    if (!may || C.cash < CO_COLONY_CASH - backing || S.sys.some((s) => s.k === 'wild' && s.by === co) || rand(S) > 0.3) continue;
     const w = free().sort((a, b) => voyage(S, a.id) - voyage(S, b.id))[0];
     if (!w) return;
-    C.cash -= CO_COLONY_COST; w.found = S.day + voyage(S, w.id); w.by = co;
-    note(S, `${CO[co].name} is sending colonists to ${w.name}.`);
+    C.cash -= CO_COLONY_COST - backing; w.found = S.day + voyage(S, w.id); w.by = co;
+    note(S, `${CO[co].name} is sending colonists to ${w.name} for ${CO_COLONY_COST - backing} cr${backing ? ` plus ${backing} cr from investors` : ''}.`);
   }
   if (m === 'open' && S.day >= YEAR && free().length && rand(S) < SETTLER_CHANCE) {
     const f = free(), w = f[pickIndex(S, f.length)];
@@ -142,7 +148,8 @@ function monthly(S: G, E: Econ) {
     const C = S.co[co];
     if ((S.ind.lanes === 'open' || holder(S, 'lanes') === co) && S.day % CO[co].laneEvery === 0) {
       const c = bestLane(S, co, E);
-      if (c && C.cash >= c.cost + 30) { C.cash -= c.cost; addLane(S, { a: c.a, b: c.b, o: co }); note(S, `${CO[co].short} opened a lane: ${sys(S, c.a).name} – ${sys(S, c.b).name}.`); }
+      const saving = holder(S, 'colonies') === co && S.sys.some(s => s.k === 'wild' && s.found < 0);
+      if (c && !saving && C.cash >= c.cost + 30) { C.cash -= c.cost; addLane(S, { a: c.a, b: c.b, o: co }); note(S, `${CO[co].short} opened a lane: ${sys(S, c.a).name} – ${sys(S, c.b).name}.`); }
     }
   }
   // A site reached by a lane gets developed: first by a company that owns a lane to it, otherwise by the richer one.
