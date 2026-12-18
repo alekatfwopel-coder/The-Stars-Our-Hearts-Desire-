@@ -1,7 +1,7 @@
 // Invariants for the simulation. Run with `npm test`.
 import { describe, expect, it } from 'vitest';
 import {
-  advance, answer, authPress, BOND_YEARS, COLONISTS, COLONY_COST, COLONY_SUPPORT, voyage, coPress, creditPress, OST_LOAN, OST_YEARS, ostRefusal, pressures, changeCost, charterIndustry, CHARTER_YEARS, econ, LOCK_YEARS, migrate, newGame, rate, ratePress, RENEW_NOTICE, replay, run, SAVE_VERSION, setIndustry, sumP, YEAR, type GameState,
+  advance, answer, authPress, score, standing, BOND_YEARS, COLONISTS, COLONY_COST, COLONY_SUPPORT, voyage, coPress, creditPress, OST_LOAN, OST_YEARS, ostRefusal, pressures, changeCost, charterIndustry, CHARTER_YEARS, econ, LOCK_YEARS, migrate, newGame, rate, ratePress, RENEW_NOTICE, replay, run, SAVE_VERSION, setIndustry, sumP, YEAR, type GameState,
 } from '../src/sim';
 import { BOTS, playGame } from '../scripts/bots';
 
@@ -205,6 +205,13 @@ describe('simulation', () => {
     expect(S.lanes.some((l) => l.a === w.id || l.b === w.id)).toBe(true);
     expect(econ(S).cost.settlers).toBe(COLONY_SUPPORT);
     expect(pressures(S, w).find((x) => x.t.startsWith('Rising'))).toBeUndefined(); // more people is not richer
+  });
+
+  it('standing is the score, its causes add up, and each year is remembered', () => {
+    const S = newGame(8);
+    advance(S, 3 * YEAR + 10);
+    expect(S.hist.length).toBe(3);
+    expect(Math.round(sumP(standing(S)))).toBe(score(S).score);
   });
 
   it('breakdowns add up to the numbers the player sees', () => {

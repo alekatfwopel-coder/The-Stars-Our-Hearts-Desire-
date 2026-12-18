@@ -378,8 +378,16 @@ export function fleetEta(S: G, to: number): number {
 export function gdp(S: G) {
   return outOf(sys(S, 0)) + live(S).reduce((a, c) => a + outOf(c), 0) + S.sys.filter((s) => s.k === 'site' && s.dev).length * 10;
 }
+/** Your standing (the score), broken down. */
+export function standing(S: G): Pressure[] {
+  const lv = live(S), sec = cols(S).length - lv.length, avg = lv.reduce((a, c) => a + c.gw, 0) / Math.max(1, lv.length), d = totalDebt(S);
+  const L: Pressure[] = [{ t: `Cluster output ${Math.round(gdp(S))}, counted twice`, v: gdp(S) * 2 }, { t: `Average goodwill ${Math.round(avg)}, counted three times`, v: avg * 3 }];
+  if (d >= 1) L.push({ t: `Debt ${Math.round(d)} cr, a point for every 4 cr`, v: -d / 4 });
+  if (sec) L.push({ t: `${sec} colon${sec > 1 ? 'ies' : 'y'} lost, 60 each`, v: -sec * 60 });
+  return L;
+}
 export function score(S: G) {
-  const lv = live(S), sec = cols(S).length - lv.length, avg = lv.reduce((a, c) => a + c.gw, 0) / Math.max(1, lv.length);
-  return { score: Math.round(gdp(S) * 2 + avg * 3 - totalDebt(S) / 4 - sec * 60), gdp: Math.round(gdp(S)), avg: Math.round(avg), debt: Math.round(totalDebt(S)), held: lv.length };
+  const lv = live(S), avg = lv.reduce((a, c) => a + c.gw, 0) / Math.max(1, lv.length);
+  return { score: Math.round(sumP(standing(S))), gdp: Math.round(gdp(S)), avg: Math.round(avg), debt: Math.round(totalDebt(S)), held: lv.length };
 }
 export type { IndKey };

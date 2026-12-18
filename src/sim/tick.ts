@@ -164,6 +164,7 @@ function yearEnd(S: G) {
   if (nb < 0) { S.debt += -nb; S.co.mer.cash += nb; note(S, `Emergency borrowing from Meridian: ${Math.round(-nb)} cr.`, 'bad'); nb = 0; }
   note(S, `Year ${yearOf(S) - 1} closed. Revenue ${Math.round(S.acc.rev)} cr, costs ${Math.round(S.acc.cost)} cr. New budget: ${Math.round(nb)} cr.`);
   S.budget = Math.round(nb); S.spent = 0; S.adv = 0; S.acc = { rev: 0, cost: 0 };
+  S.hist.push(score(S).score);
   checkOver(S);
   emit(S, 'year', `Year ${yearOf(S)} begins. Budget: ${S.budget} cr.`);
 }

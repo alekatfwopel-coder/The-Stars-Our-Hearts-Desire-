@@ -2,7 +2,7 @@
 // No game rules live here; anything the player can learn comes from src/sim.
 import {
   AUTH_COST, AUTH_MAX, CHARTER_YEARS, PROG, PROGS, PROG_ABOLISH, PROG_CREEP, PROG_FUND_MAX, PROG_RAMP, PROG_OVER, abolishCost, fundingAt, progE, progMaturity, CO, COS, authPress, IND, IND_INFO, LOCK_YEARS, MODE_LABEL, changeCost, OBL, OBL_DESC, TRAIT, YEAR, armsTerms, assaultOdds, avail, bid, charterPay,
-  chartersOf, coPower, coPress, cols, dayOfYear, eff, fleetAt, fleetEta, fleetStr, grantVal, holder, hostile, hullStr, imposed, laneCheck, lev,
+  score, chartersOf, coPower, coPress, cols, dayOfYear, eff, fleetAt, fleetEta, fleetStr, grantVal, holder, hostile, hullStr, imposed, laneCheck, lev,
   levyStr, mercStr, militia, negChance, pirPress, pressures, rate, restoreOdds, sumP, sys, yearOf, PETITIONS,
   COLONISTS, COLONY_COST, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, voyage, BOND_BLOCK, BOND_YEARS, OST_LOAN, OST_YEARS, bondCost, bondRate, bondRoom, creditPress, debtService, instalment, ostCost, ostRate, ostRefusal, totalDebt,
   type ProgKey, type CoId, type Econ, type EventType, type GameState, type IndKey, type Obl, type Pressure, type Sys,
@@ -46,7 +46,20 @@ export function clock(S: GameState, ui: UI) {
 export function stats(S: GameState) {
   const st = (f: string, tip: string, l: string, v: string | number, sm: string) => `<button class="st" data-a="tab" data-t="pol" data-f="${f}" data-tip="${tip}"><span>${l}</span><b class="n">${v}</b><small>${sm}</small></button>`;
   return st('books', 'budget', 'Budget left', avail(S), `of ${S.budget} cr`) + st('treasury', 'reserve', 'Reserve', r0(S.reserve), `saves at ${pct(eff(S))}%`)
-    + st('treasury', 'debt', 'Debt', r0(totalDebt(S)), totalDebt(S) ? `${r0(debtService(S))} cr a year` : 'none') + st('auth', 'auth', 'Authority', S.auth, `of ${AUTH_MAX}`);
+    + st('treasury', 'debt', 'Debt', r0(totalDebt(S)), totalDebt(S) ? `${r0(debtService(S))} cr a year` : 'none') + st('auth', 'auth', 'Authority', S.auth, `of ${AUTH_MAX}`)
+    + `<div class="st" data-tip="standing" tabindex="0"><span>Standing</span><b class="n">${score(S).score}</b><small>${sinceLast(S)}</small></div>`;
+}
+/** How standing moved since the end of last year. */
+function sinceLast(S: GameState) {
+  const h = S.hist[S.hist.length - 1];
+  return h == null ? 'your score' : `${sg(score(S).score - h)} this year`;
+}
+/** A line of standing, year by year, ending with today. */
+export function spark(S: GameState, w = 300, h = 60) {
+  const v = [...S.hist, score(S).score];
+  if (v.length < 2) return '';
+  const lo = Math.min(0, ...v), hi = Math.max(...v, 1), x = (i: number) => (i / (v.length - 1)) * w, y = (n: number) => h - ((n - lo) / (hi - lo)) * h;
+  return `<svg class="spark" viewBox="-2 -4 ${w + 4} ${h + 8}" width="${w}" height="${h}" role="img" aria-label="Standing year by year"><polyline points="${v.map((n, i) => `${x(i).toFixed(1)},${y(n).toFixed(1)}`).join(' ')}" fill="none" stroke="#f1e6cc" stroke-width="2"/>${lo < 0 ? `<line x1="0" x2="${w}" y1="${y(0)}" y2="${y(0)}" stroke="#ffffff33" stroke-dasharray="3 4"/>` : ''}</svg>`;
 }
 
 /* ---------- map ---------- */
@@ -409,8 +422,8 @@ function logTab(S: GameState, ui: UI) {
 export function overModal(S: GameState) {
   const o = S.over!, s = o.st;
   return `<div class="card" role="dialog" aria-modal="true" aria-labelledby="ovt"><div class="who"><span>Year ${Math.min(yearOf(S), S.years)}</span></div><h2 id="ovt">${esc(o.t)}</h2><p>${esc(o.x)}</p>
-    <div class="big" style="margin:10px 0"><b>${s.score}</b><span class="dim">score</span></div>
-    <div class="row"><span>Cluster output</span><span>${s.gdp}</span></div><div class="row"><span>Colonies still held</span><span>${s.held} of 4</span></div>
+    <div class="big" style="margin:10px 0" data-tip="standing"><b>${s.score}</b><span class="dim">standing</span></div>${spark(S)}
+    <div class="row"><span>Cluster output</span><span>${s.gdp}</span></div><div class="row"><span>Colonies still held</span><span>${s.held} of ${cols(S).length}</span></div>
     <div class="row"><span>Average goodwill</span><span>${s.avg}</span></div><div class="row"><span>Debt</span><span>${s.debt} cr</span></div>
     <div class="btns"><button class="play" data-a="reset">Play again</button><button data-a="view">Look at the map</button></div></div>`;
 }

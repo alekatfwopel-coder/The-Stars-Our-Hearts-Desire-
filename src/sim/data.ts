@@ -201,8 +201,8 @@ export const FRONTIER_POP = 20;
 /** A new game. The seed decides everything random in it; the UI picks one, the sim never reads the clock. */
 export function newGame(seed: number): GameState {
   return {
-    v: 9, seed: seed | 0, cmds: [], rng: seed | 0, day: 0, frac: 0, years: 30,
-    budget: 160, spent: 0, reserve: 0, debt: 0, loans: [], bonds: [], defaulted: -1, adv: 0, auth: 30, tariff: 10, toll: 10,
+    v: 10, seed: seed | 0, cmds: [], rng: seed | 0, day: 0, frac: 0, years: 30,
+    budget: 160, spent: 0, reserve: 0, debt: 0, loans: [], bonds: [], hist: [], defaulted: -1, adv: 0, auth: 30, tariff: 10, toll: 10,
     ind: { ships: 'state', lanes: 'state', arms: 'state' }, charters: {}, progs: {}, cooldown: {}, foughtUntil: 0, flags: {},
     sys: [
       makeSystem({ id: 0, name: 'Hearth', k: 'cap', x: 500, y: 330, pop: 40, prod: 1, desc: 'Your capital. Its core taxes are always yours, and the navy is based here.' }),

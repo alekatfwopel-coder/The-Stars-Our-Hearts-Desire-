@@ -7,7 +7,7 @@
 import {
   AUTH_COST, AUTH_MAX, CHARTER_YEARS, PROG, PROG_CREEP, abolishCost, fundingAt, progE, progFunding, progMaturity, CO, IND, IND_INFO, LOCK_YEARS, MODE_LABEL, OBL, PETITION_DAYS, TRAIT, armsTerms, authPress,
   avail, changeCost, coPress, eff, fleetAt, fleetStr, hullStr, imposed, lev, levyStr, mercStr, militia, negChance, negPress, pirPress,
-  powerPress, pressures, rate, ratePress, sumP, sys, BOND_BLOCK, BOND_YEARS, COLONISTS, COLONY_COST, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, voyage, DEFAULT_YEARS, OST_LOAN, OST_MIN_OP, OST_YEARS, bondRate, creditPress, debtService, ostRate, totalDebt,
+  powerPress, pressures, rate, score, standing, ratePress, sumP, sys, BOND_BLOCK, BOND_YEARS, COLONISTS, COLONY_COST, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, voyage, DEFAULT_YEARS, OST_LOAN, OST_MIN_OP, OST_YEARS, bondRate, creditPress, debtService, ostRate, totalDebt,
   type CoId, type Econ, type GameState, type IndKey, type Pressure, type ProgKey,
 } from '../sim';
 import { esc } from './view';
@@ -21,6 +21,7 @@ const TERMS: Record<string, [string, string]> = {
   reserve: ['Reserve', 'Savings carried from year to year. Unspent budget goes into it, but the fuller it is, the less of new savings it keeps: everything when empty, half at 300 cr, a third at 600 cr. You can draw 50 cr at a time into this year\'s budget.'],
   advance: ['Advance', 'Money taken early from next year\'s budget, 60 cr at a time and up to 120 a year. It costs 30% extra: an advance of 60 takes 78 out of next year.'],
   debt: ['Debt', 'Everything the state owes. You can borrow from three lenders, each with its own price: Meridian\'s credit line (flexible, but it buys Meridian leverage over you), House Ostrevan\'s long loans (fixed instalments, only while Ostrevan thinks well of you) and treasury bonds sold to your own people (cheap while your credit is good, but the whole sum falls due at once). Every 4 cr of debt at the end of the game costs a point of score.'],
+  standing: ['Standing', `How well the cluster is governed, as one number: its output counted twice, the colonies' average goodwill three times, less a point for every 4 cr of debt and 60 for every colony lost. When the game ends, your standing is your score. Money in the reserve doesn't count; what it builds does.`],
   credit: ['Credit', `How lenders see you, as the rate new treasury bonds would pay: a base of 4%, more the more you owe against your revenue, less if you keep a reserve or have plenty of authority, and much more for ${DEFAULT_YEARS} years after a default. House Ostrevan charges a point more, less if it likes you. Meridian prices its credit line on its own.`],
   ostloan: ['House Ostrevan\'s loans', `House Ostrevan lends ${OST_LOAN} cr at a time at a fixed rate, repaid in equal yearly instalments over ${OST_YEARS} years: no lump to refinance, and nothing to repay early. It lends only while its opinion of you is ${OST_MIN_OP} or more, and never after a default. What you pay it makes it richer, and so heavier.`],
   bonds: ['Treasury bonds', `Debt sold to your own people in blocks of ${BOND_BLOCK} cr: about a year\'s revenue of new bonds each year at most. Each pays a fixed rate, set by your credit on the day you sell it, and the whole sum falls due ${BOND_YEARS} years later. Then you repay it from the budget, roll it over into new bonds at whatever your credit is by then, or refuse to pay, which is a default. No company gains leverage from bonds.`],
@@ -69,7 +70,7 @@ const LINKS: [RegExp, string][] = [
   [/charters?/i, 'charter'], [/monopol(?:y|ies)/i, 'monopoly'], [/opinion/i, 'opinion'], [/tariffs?/i, 'tariff'], [/tolls?/i, 'toll'],
   [/hyperlanes?|lanes?/i, 'lane'], [/rebels?/i, 'rebels'], [/militias?/i, 'militia'], [/governors?/i, 'governor'], [/pirates?|raiders?/i, 'pirates'],
   [/the navy|the fleet|warships?/i, 'fleet'], [/remittances|remits/i, 'remits'], [/outposts?/i, 'outpost'], [/petitions?/i, 'petition'],
-  [/treasury bonds?|bonds?/i, 'bonds'], [/credit/i, 'credit'], [/default(?:ed|s)?/i, 'default'], [/interest|debts?/i, 'debt'], [/programs?/i, 'program'], [/found(?:ing)? a colony|new colon(?:y|ies)|young colon(?:y|ies)/i, 'colony'], [/rising expectations|grown used to its weight/i, 'expect'], [/bureaucracy/i, 'program'], [/loyalist/i, 'loyalist'], [/mercantile/i, 'mercantile'], [/autonomist/i, 'autonomist'], [/corrupt/i, 'corrupt'],
+  [/treasury bonds?|bonds?/i, 'bonds'], [/credit/i, 'credit'], [/standing/i, 'standing'], [/default(?:ed|s)?/i, 'default'], [/interest|debts?/i, 'debt'], [/programs?/i, 'program'], [/found(?:ing)? a colony|new colon(?:y|ies)|young colon(?:y|ies)/i, 'colony'], [/rising expectations|grown used to its weight/i, 'expect'], [/bureaucracy/i, 'program'], [/loyalist/i, 'loyalist'], [/mercantile/i, 'mercantile'], [/autonomist/i, 'autonomist'], [/corrupt/i, 'corrupt'],
 ];
 const LINK_RE = new RegExp(`\\b(?:${LINKS.map(([r]) => `(${r.source})`).join('|')})\\b`, 'gi');
 
@@ -144,6 +145,15 @@ export function tip(S: GameState, E: Econ, key: string): Tip | null {
         title: `Debt: ${r0(totalDebt(S))} cr`,
         body: row(lk('Owed to Meridian'), `${r0(S.debt)} cr`) + row(lk('Owed to House Ostrevan'), `${r0(ost)} cr`) + row(lk('Treasury bonds'), `${r0(b)} cr`)
           + total('What it costs a year', `${r0(debtService(S))} cr`) + `<p>${lk(TERMS.debt[1], 'debt')}</p>`,
+      };
+    }
+    case 'standing': {
+      const h = S.hist;
+      return {
+        title: `Standing: ${score(S).score}`,
+        body: rows(standing(S), (v) => sg(v, r0)) + total('Standing', `${score(S).score}`)
+          + (h.length ? row('At the end of last year', `${h[h.length - 1]}`) + (h.length > 1 ? row('Best year so far', `${Math.max(...h)}`) : '') : '')
+          + `<p>${lk(TERMS.standing[1], 'standing')}</p>`,
       };
     }
     case 'credit':

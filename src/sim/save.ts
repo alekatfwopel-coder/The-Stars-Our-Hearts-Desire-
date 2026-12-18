@@ -4,7 +4,7 @@
 import { newGame } from './data';
 import type { GameState, Sys } from './types';
 
-export const SAVE_VERSION = 9;
+export const SAVE_VERSION = 10;
 
 type Raw = Record<string, unknown> & { v: number };
 
@@ -22,6 +22,8 @@ const MIGRATIONS: Record<number, (s: Raw) => void> = {
   7: (s) => { s.loans = []; s.bonds = []; s.defaulted = -1; },
   // v9 added unsettled worlds to found colonies on.
   8: (s) => { const L = s.sys as Sys[]; for (const x of L) x.found = -1; for (const w of newGame(0).sys) if (!L.some((x) => x.id === w.id)) L.push(w); },
+  // v10 keeps a history of standing, year by year.
+  9: (s) => { s.hist = []; },
 };
 
 /** The oldest save version that can still be loaded. */
