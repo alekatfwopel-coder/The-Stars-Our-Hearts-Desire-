@@ -62,18 +62,20 @@ export const AUTH_COST = { negotiate: 20, audit: 10, recall: 20 };
 export interface ProgInfo {
   name: string;
   desc: string;   // what it does at full strength
+  effect: (e: number) => string; // what it does at strength e (0..1), in plain words
   est: number;    // authority to establish; abolishing costs PROG_ABOLISH times as much
   scale: number;  // cr a year of work funding that brings it to 63% strength (diminishing returns)
 }
+const r1 = (v: number) => Math.round(v * 10) / 10, pc = (v: number) => Math.round(v * 100);
 export const PROG: Record<ProgKey, ProgInfo> = {
-  welfare: { name: 'Colonial relief', desc: 'Grain, medicine and hardship pay for the colonies. At full strength, goodwill +3 a year in every colony.', est: 20, scale: 40 },
-  industry: { name: 'Industrialisation', desc: 'State credit and engineers for colonial industry. At full strength, colonies grow more productive by 1.2% of their output a year, Hearth by 0.6%.', est: 30, scale: 50 },
-  research: { name: 'Research', desc: 'State laboratories and grants to scholars. At full strength, innovation everywhere +50%.', est: 30, scale: 50 },
-  academy: { name: 'Naval academy', desc: 'Trains officers for the navy. At full strength, warships fight 30% harder.', est: 20, scale: 30 },
-  constabulary: { name: 'Frontier constabulary', desc: 'Patrols the lanes near the Maw. At full strength, pirates grow 60% more slowly.', est: 20, scale: 30 },
-  civil: { name: 'Colonial civil service', desc: 'Clerks and inspectors in every colony. At full strength, colonies pay 80% of obligations outside their compact instead of half.', est: 30, scale: 40 },
-  propaganda: { name: 'Public information office', desc: 'Pamphlets, broadcasts and parades for the government. At full strength, authority +10 a year.', est: 20, scale: 40 },
-  antari: { name: 'Office of Antari affairs', desc: 'Schools, courts and translators for the Antar. At full strength, goodwill +3 a year at Velan Reach, and House Ostrevan warms to you.', est: 20, scale: 25 },
+  welfare: { name: 'Colonial relief', desc: 'Grain, medicine and hardship pay for the colonies. At full strength, goodwill +3 a year in every colony.', est: 20, scale: 40, effect: (e) => `goodwill +${r1(3 * e)} a year in every colony` },
+  industry: { name: 'Industrialisation', desc: 'State credit and engineers for colonial industry. At full strength, colonies grow more productive by 1.2% of their output a year, Hearth by 0.6%.', est: 30, scale: 50, effect: (e) => `colonies grow ${r1(1.2 * e)}% more productive a year, Hearth ${r1(0.6 * e)}%` },
+  research: { name: 'Research', desc: 'State laboratories and grants to scholars. At full strength, innovation everywhere +50%.', est: 30, scale: 50, effect: (e) => `innovation +${pc(0.5 * e)}% everywhere` },
+  academy: { name: 'Naval academy', desc: 'Trains officers for the navy. At full strength, warships fight 30% harder.', est: 20, scale: 30, effect: (e) => `warships fight ${pc(0.3 * e)}% harder` },
+  constabulary: { name: 'Frontier constabulary', desc: 'Patrols the lanes near the Maw. At full strength, pirates grow 60% more slowly.', est: 20, scale: 30, effect: (e) => `pirates grow ${pc(0.6 * e)}% more slowly` },
+  civil: { name: 'Colonial civil service', desc: 'Clerks and inspectors in every colony. At full strength, colonies pay 80% of obligations outside their compact instead of half.', est: 30, scale: 40, effect: (e) => `colonies pay ${pc(0.5 + 0.3 * e)}% of obligations outside their compact, instead of 50%` },
+  propaganda: { name: 'Public information office', desc: 'Pamphlets, broadcasts and parades for the government. At full strength, authority +10 a year.', est: 20, scale: 40, effect: (e) => `authority +${Math.round(10 * e)} a year` },
+  antari: { name: 'Office of Antari affairs', desc: 'Schools, courts and translators for the Antar. At full strength, goodwill +3 a year at Velan Reach, and House Ostrevan warms to you.', est: 20, scale: 25, effect: (e) => `goodwill +${r1(3 * e)} a year at Velan Reach, Ostrevan opinion +${r1(e)} a year` },
 };
 export const PROGS = Object.keys(PROG) as ProgKey[];
 /** Abolishing a program costs this many times the authority it took to establish. */

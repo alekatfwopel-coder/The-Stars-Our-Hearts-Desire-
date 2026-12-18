@@ -33,7 +33,9 @@ export const freight = (S: G) => byMode(S, 'ships', 0.75, 1.15, (co) => CO[co].f
  * How strong a program is, from 0 (none) to 1 (full): diminishing returns on its work funding,
  * times how far it has grown since it was established. Bureaucracy costs money but does nothing.
  */
-export function progFunding(S: G, k: ProgKey) { const P = S.progs[k]; return P ? 1 - Math.exp(-P.fund / PROG[k].scale) : 0; }
+/** What share of a program's full effect a given work funding buys, once the program is fully grown. Diminishing returns. */
+export const fundingAt = (k: ProgKey, fund: number) => 1 - Math.exp(-fund / PROG[k].scale);
+export function progFunding(S: G, k: ProgKey) { const P = S.progs[k]; return P ? fundingAt(k, P.fund) : 0; }
 export function progMaturity(S: G, k: ProgKey) { const P = S.progs[k]; return P ? Math.min(1, (S.day - P.since) / (PROG_RAMP * YEAR)) : 0; }
 export const progE = (S: G, k: ProgKey) => progFunding(S, k) * progMaturity(S, k);
 /** What all programs cost a year: bureaucracy plus work. */

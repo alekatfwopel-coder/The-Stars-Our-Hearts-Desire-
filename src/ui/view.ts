@@ -1,11 +1,11 @@
 // Rendering: pure functions from (game state, UI state) to HTML/SVG strings.
 // No game rules live here; anything the player can learn comes from src/sim.
 import {
-  AUTH_COST, AUTH_MAX, CHARTER_YEARS, PROG, PROGS, PROG_ABOLISH, PROG_CREEP, PROG_FUND_MAX, PROG_RAMP, abolishCost, progE, progMaturity, CO, COS, authPress, IND, IND_INFO, LOCK_YEARS, MODE_LABEL, changeCost, OBL, OBL_DESC, TRAIT, YEAR, armsTerms, assaultOdds, avail, bid, charterPay,
+  AUTH_COST, AUTH_MAX, CHARTER_YEARS, PROG, PROGS, PROG_ABOLISH, PROG_CREEP, PROG_FUND_MAX, PROG_RAMP, PROG_OVER, abolishCost, fundingAt, progE, progMaturity, CO, COS, authPress, IND, IND_INFO, LOCK_YEARS, MODE_LABEL, changeCost, OBL, OBL_DESC, TRAIT, YEAR, armsTerms, assaultOdds, avail, bid, charterPay,
   chartersOf, coPower, coPress, cols, dayOfYear, eff, fleetAt, fleetEta, fleetStr, grantVal, holder, hostile, hullStr, imposed, laneCheck, lev,
   levyStr, mercStr, militia, negChance, pirPress, pressures, rate, restoreOdds, sumP, sys, yearOf, PETITIONS,
   COLONISTS, COLONY_COST, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, voyage, BOND_BLOCK, BOND_YEARS, OST_LOAN, OST_YEARS, bondCost, bondRate, bondRoom, creditPress, debtService, instalment, ostCost, ostRate, ostRefusal, totalDebt,
-  type CoId, type Econ, type EventType, type GameState, type IndKey, type Obl, type Pressure, type Sys,
+  type ProgKey, type CoId, type Econ, type EventType, type GameState, type IndKey, type Obl, type Pressure, type Sys,
 } from '../sim';
 import { nextHint } from './guide';
 import { lk } from './tips';
@@ -227,16 +227,37 @@ function authority(S: GameState) {
 }
 
 /** The programs card: those running, with their funding, and those you could establish. */
+/** Funding levels shown on a program's curve, in cr a year. */
+const CURVE = [0, 10, 20, 30, 40, 50, 60, 80, 100, 125, 150];
+/** The funding slider's label and what that funding buys once the program is fully grown. Also used while dragging. */
+export function fundText(k: ProgKey, fund: number) {
+  const f = fundingAt(k, fund), next = fundingAt(k, Math.min(PROG_FUND_MAX, fund + 10)) - f;
+  return {
+    v: `${fund} cr a year · ${pct(f)}% of full effect`,
+    e: esc(`Fully grown, this funding gives: ${PROG[k].effect(f)}.${fund < PROG_FUND_MAX ? ` Another 10 cr a year would add ${r1(next * 100)}% of the full effect.` : ''}`),
+  };
+}
+/** Bars: what share of the full effect each funding level buys. The bar at or just below the current funding is lit. */
+export function curve(k: ProgKey, fund: number) {
+  const on = Math.max(...CURVE.filter((f) => f <= fund));
+  return CURVE.map((f) => `<span class="${f === on ? 'on' : ''}"><i style="height:${Math.max(2, pct(fundingAt(k, f)) * 0.7)}%"></i><small>${f}</small></span>`).join('');
+}
+/** A program's yearly cost line: bureaucracy plus work. */
+export const progCostRow = (over: number, fund: number) => `<span>Costs ${r0(over + fund)} cr a year (${r1((over + fund) / 12)} a month)</span><span class="dim">bureaucracy ${r0(over)} · work ${fund}</span>`;
 function programs(S: GameState) {
   const have = PROGS.filter((k) => S.progs[k]), not = PROGS.filter((k) => !S.progs[k]);
   const run = have.map((k) => {
-    const P = S.progs[k]!, I = PROG[k], m = progMaturity(S, k), tot = P.over + P.fund;
+    const P = S.progs[k]!, I = PROG[k], m = progMaturity(S, k);
     return `<div class="prog"><div class="h"><b class="tt" data-tip="prog:${k}">${I.name}</b><span class="small" style="margin:0">${pct(progE(S, k))}% strength${m < 1 ? ` · growing, full in ${days(Math.ceil((1 - m) * PROG_RAMP * YEAR))}` : ''}</span></div>
-      <div class="row"><span>Costs ${r0(tot)} cr a year (${r1(tot / 12)} a month)</span><span class="dim">bureaucracy ${r0(P.over)} · work ${P.fund}</span></div>
-      <div class="rl"><label for="fund-${k}">Funding for its work</label><b id="fund-${k}V">${P.fund} cr a year</b></div><input type="range" id="fund-${k}" data-in="fund" data-p="${k}" min="0" max="${PROG_FUND_MAX}" step="5" value="${P.fund}">
+      <div class="row" id="fund-${k}K">${progCostRow(P.over, P.fund)}</div>
+      <p class="eff">${m < 1 ? 'Now, still growing' : 'Now'}: ${esc(I.effect(progE(S, k)))}.</p>
+      <div class="rl"><label for="fund-${k}">Funding for its work</label><b id="fund-${k}V">${fundText(k, P.fund).v}</b></div><input type="range" id="fund-${k}" data-in="fund" data-p="${k}" min="0" max="${PROG_FUND_MAX}" step="5" value="${P.fund}">
+      <p class="small" id="fund-${k}E">${fundText(k, P.fund).e}</p>
+      <div class="curvel small">Share of the full effect at each funding level (cr a year):</div><div class="curve" id="fund-${k}C" aria-hidden="true">${curve(k, P.fund)}</div>
       <div class="btns"><button data-a="abolish" data-p="${k}"${dis(S.auth < abolishCost(k))}>Abolish (${abolishCost(k)} authority)</button></div></div>`;
   }).join('');
   const add = not.map((k) => `<div class="bid"><div class="h"><b class="tt" data-tip="prog:${k}">${PROG[k].name}</b></div><p class="small">${lk(PROG[k].desc)}</p>
+    <p class="small">${lk(`It starts with its work funded at ${PROG[k].scale} cr a year, which buys ${pct(fundingAt(k, PROG[k].scale))}% of the full effect (${PROG[k].effect(fundingAt(k, PROG[k].scale))}), reached gradually over ${PROG_RAMP} years. Its bureaucracy costs another ${PROG_OVER} cr a year. You can change the funding at any time.`)}</p>
     <button data-a="establish" data-p="${k}"${dis(S.auth < PROG[k].est)}>Establish (${PROG[k].est} authority)</button></div>`).join('');
   return `<h3 class="tt" data-tip="t:program">Programs</h3><p class="small" style="margin-top:0">${lk(`Institutions the state funds. Establishing one costs authority; abolishing one costs ${PROG_ABOLISH} times as much, and those it served resent it. Each has a bureaucracy whose cost grows ${pct(PROG_CREEP)}% a year by itself, and a budget for its work, where the first credits do the most.`)}</p>
     ${run || '<p class="dim">No programs yet.</p>'}${add ? `<details${have.length ? '' : ' open'}><summary>Establish a program</summary>${add}</details>` : ''}`;
