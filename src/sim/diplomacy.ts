@@ -8,7 +8,7 @@ import {
 import { EMPIRES, worldsOf } from './region';
 import { rand } from './rng';
 import { groupsFor, worldGroups } from './peoples';
-import { isClaim } from './claims';
+import { emptyClaims } from './claims';
 import type { GameState as G, Pressure } from './types';
 import { companyVoice } from './abroad';
 import { conquered, HELD_GRUDGE } from './conquest';
@@ -68,7 +68,7 @@ export function relPress(S: G, g: Government): Pressure[] {
 
 /** Every few years a government reviews its line, choosing at random weighted by its temperament and situation. */
 export function policyWeights(S: G, g: Government): Record<Policy, number> {
-  const lean = TEMPER[g.id].lean, claims = worldsOf(g.id).some((w) => isClaim(S.sys[w.id]) && S.sys[w.id].found < 0);
+  const lean = TEMPER[g.id].lean, claims = emptyClaims(S, g.id).some((w) => w.found < 0);
   return {
     expand: claims ? lean.expand : 0,
     arm: lean.arm * (distrustsYou(g) || rivalsOf(S, g.id).length ? 2 : 1),

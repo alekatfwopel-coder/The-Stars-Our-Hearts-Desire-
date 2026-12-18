@@ -10,7 +10,7 @@ export const REACH = 400;
 /** Relations lost with the claimant when your colonists, or colonists from your realm, settle its claim. */
 export const CLAIM_ANGER = 15;
 /** How productive a claim's people would be, from its id: varied, and fixed for every game. */
-export const claimProd = (id: number) => 0.85 + ((id * 7) % 7) * 0.05;
+export const claimProd = (id: number) => (85 + ((id * 3) % 7) * 5) / 100;
 
 const held = (S: G) => S.sys.filter((s) => s.owner === S.player && (s.k === 'cap' || s.k === 'col' || s.k === 'site'));
 /** Your nearest world to a system, and how far it is. */
@@ -21,6 +21,8 @@ export function nearestHeld(S: G, s: Sys) {
 }
 /** Another empire's unsettled claim. */
 export const isClaim = (s: Sys) => s.k === 'foreign' && !!s.owner && s.owner !== 'hearth' && !s.pop;
+/** Claims still empty today, excluding those since settled by another realm. */
+export const emptyClaims = (S: G, owner: EmpId) => S.sys.filter(s => s.owner === owner && isClaim(s));
 /** Why a claim can't be settled from your realm now, or undefined if it can. */
 export function claimBlock(S: G, s: Sys): string | undefined {
   if (!isClaim(s)) return 'There is no unsettled world there.';
