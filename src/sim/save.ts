@@ -8,8 +8,9 @@ import { FOUNDING_GROUPS, START_GROUPS, groupsFor, worldGroups } from './peoples
 import { HOME, REALM } from './region';
 import { claimProd } from './claims';
 import { startRegime } from './government';
+import { startTies } from './ties';
 
-export const SAVE_VERSION = 32;
+export const SAVE_VERSION = 33;
 
 type Raw = Record<string, unknown> & { v: number };
 
@@ -78,6 +79,8 @@ const MIGRATIONS: Record<number, (s: Raw) => void> = {
   // v31 adds four obligations: the official creed, emergency aid, appeals to your courts and who appoints the governor.
   // v32 adds the communications sector. Meridian has always run the relays.
   31: (s) => { s.comms = 'company'; },
+  // v33: the other governments deal with each other. Each pair starts at its usual standing, without treaties.
+  32: (s) => { s.ties = startTies(); },
   30: (s) => {
     for (const x of s.sys as Sys[]) {
       Object.assign(x.compact, { creed: false, aid: false, courts: false, appoint: x.k === 'col' && x.rung !== 'autonomous' && x.rung !== 'protectorate' });
