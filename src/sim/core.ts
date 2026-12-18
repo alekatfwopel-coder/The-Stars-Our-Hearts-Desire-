@@ -1,6 +1,8 @@
 // Shared helpers and the economic model. Everything here reads state; the
 // only writers are note/emit/led/coOp, which make small bookkeeping changes.
 import { customs } from './neighbours';
+/** Years of support a colony founded with construction materials needs (gateways.ts). */
+const KIT_SUPPORT_YEARS = 5;
 import { OBL, ARMS, CO, COMPANY_TOWN_CUT, TRADE_INDS, COLONY_OUTFIT, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, COS, EXPECT_CO, EXPECT_COL, FLEET_SPEED, PROG, PROG_RAMP, YEAR } from './data';
 import type { CoId, CoIncome, CostKey, Econ, EventType, GameState as G, IndKey, Lane, Mode, Obl, Owner, Pressure, ProgKey, RevKey, Sys, Tone } from './types';
 
@@ -52,7 +54,7 @@ export const debtService = (S: G) => S.debt * rate(S) + ostCost(S) + bondCost(S)
 /** Days until colonists sent now would land: outfitting, then the voyage from Hearth. */
 export const voyage = (S: G, id: number) => COLONY_OUTFIT + fleetRoute(S, 0, id).days;
 /** What the young colonies you founded cost a year to support. */
-export const settlerCost = (S: G) => cols(S).filter((c) => c.by === 'state' && c.found >= 0 && !c.sec && S.day - c.found < COLONY_SUPPORT_YEARS * YEAR).length * COLONY_SUPPORT;
+export const settlerCost = (S: G) => cols(S).filter((c) => c.by === 'state' && c.found >= 0 && !c.sec && S.day - c.found < (c.kit ? KIT_SUPPORT_YEARS : COLONY_SUPPORT_YEARS) * YEAR).length * COLONY_SUPPORT;
 export const progCost = (S: G) => Object.values(S.progs).reduce((a, P) => a + P!.over + P!.fund, 0);
 export const innov = (S: G) => byMode(S, 'ships', 0.6, 1.35, (co) => CO[co].innov) * (1 + 0.5 * progE(S, 'research'));
 export const armsFactor = (S: G) => byMode(S, 'arms', 1, 1.5, (co) => CO[co].leak);

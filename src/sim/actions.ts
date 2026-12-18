@@ -1,10 +1,11 @@
 // Everything the player can do. Each action checks its own rules and returns
 // a short message for the UI to show (an error or a confirmation), or undefined.
-import { AUTH_COST, CHARTER_YEARS, CO, COLONY_COST, FOUNDING, PROG, PROG_ABOLISH, PROG_FUND_MAX, PROG_OVER, PROG_RAMP, COS, GOV_NAMES, office, IND, LOCK_YEARS, OBL, YEAR } from './data';
+import { AUTH_COST, CHARTER_YEARS, CO, FOUNDING, PROG, PROG_ABOLISH, PROG_FUND_MAX, PROG_OVER, PROG_RAMP, COS, GOV_NAMES, office, IND, LOCK_YEARS, OBL, YEAR } from './data';
 import {
-  atMaw, pirateBase, armsTerms, avail, clamp, coOp, dist, emit, voyage, fleetRoute, fleetStr, grantText, grantVal, holder, laneCost, laneOf, darkOf, addLane, led, live, militia, negChance, note, sys,
+  atMaw, pirateBase, armsTerms, avail, clamp, coOp, dist, emit, fleetRoute, fleetStr, grantText, grantVal, holder, laneCost, laneOf, darkOf, led, live, militia, negChance, note, sys,
 } from './core';
 import { rand, pickIndex } from './rng';
+import { cargoCost, gateBlock, GATE_COST, GATE_OUTFIT, KIT_POP, launch, nearestGate } from './gateways';
 import type { CoId, GameState as G, IndKey, Mode, Obl, ProgKey, Sys, Trait } from './types';
 
 export type Msg = string | undefined;
@@ -191,14 +192,19 @@ export function laneCheck(S: G, a: number, b: number): { ok: boolean; cost: numb
   if (avail(S) < cost) return { ok: false, cost, why: `Needs ${cost} cr; you have ${avail(S)}.` };
   return { ok: true, cost };
 }
-export function buildLane(S: G, a: number, b: number): Msg {
-  const c = laneCheck(S, a, b);
-  if (!c.ok) return c.why;
-  const relit = !!darkOf(S, a, b);
-  S.spent += c.cost;
-  addLane(S, { a, b, o: 'state' });
-  note(S, `You ${relit ? 'relit a stretch of the Old Trunk' : 'built a lane'}: ${sys(S, a).name} – ${sys(S, b).name}.`);
-  return undefined;
+/** Lanes are no longer drawn directly: they grow from gateways (gateways.ts). Kept so old command logs still read. */
+export function buildLane(_S: G, _a: number, _b: number): Msg {
+  return 'Lanes are built by lighting gateways: send a gateway ship to the world you want to link.';
+}
+
+/** Send a ship carrying only a gateway from Hearth. When it arrives the gateway links to the nearest one. */
+export function sendGateway(S: G, id: number): Msg {
+  const why = gateBlock(S, id);
+  if (why) return why;
+  const e = spend(S, GATE_COST);
+  if (e) return e;
+  const v = launch(S, 'state', 0, id, { col: false, kit: false, gate: true }, GATE_OUTFIT);
+  return `A gateway ship sets out for ${sys(S, id).name}. It arrives in ${v.arrive - S.day} days and will link to ${nearestGate(S, id)!.name}.`;
 }
 
 export function moveFleet(S: G, to: number): Msg {
@@ -381,32 +387,30 @@ export function repay(S: G): Msg {
 }
 
 /** Send an expedition to found a colony on an unsettled world. Paid in full from this year's budget. */
-export function colonize(S: G, id: number): Msg {
-  const s = sys(S, id);
-  if (s.k !== 'wild') return 'There is no unsettled world there.';
+/** Send a colony ship from Hearth: colonists, and if you choose, construction materials and a gateway. */
+export function colonize(S: G, id: number, kit = false, gate = true): Msg {
+  const s = S.sys[id];
+  if (!s || s.k !== 'wild') return 'There is no unsettled world there.';
   if (s.found >= 0) return 'An expedition is already on its way.';
   if (S.ind.colonies === 'charter') return `The colonization charter gives that right to ${CO[holder(S, 'colonies')!].name} alone.`;
-  if (avail(S) < COLONY_COST) return `Founding a colony costs ${COLONY_COST} cr of this year's budget. Borrow or draw on the reserve first.`;
-  S.spent += COLONY_COST; s.found = S.day + voyage(S, id); s.by = 'state';
-  note(S, `An expedition to ${s.name} is outfitting. Its colonists should land in about ${s.found - S.day} days.`);
+  const cargo = { col: true, kit, gate: gate && !gateBlock(S, id) }, cost = cargoCost(cargo);
+  if (avail(S) < cost) return `This colony ship costs ${cost} cr: more than you have, even with the reserve. Borrow first.`;
+  S.spent += cost;
+  launch(S, 'state', 0, id, cargo);
+  note(S, `A colony ship for ${s.name} is outfitting${kit ? ', with construction materials' : ''}${cargo.gate ? ' and a gateway' : ''}. Its colonists should land in about ${s.found - S.day} days.`);
   return undefined;
 }
-/** The colonists land: the world becomes a young, loyal colony, joined to the nearest one by a lane. */
-export function land(S: G, s: Sys) {
+/** The colonists land: the world becomes a young colony. With construction materials it starts bigger and needs support for less long. */
+export function land(S: G, s: Sys, kit = false) {
   const gov = GOV_NAMES.find((x) => !S.sys.some((o) => o.gov.name === x)) ?? GOV_NAMES[s.id % GOV_NAMES.length];
   const by = s.by ?? 'state', F = FOUNDING[by];
   Object.assign(s, {
-    k: 'col', unaligned: by === 'ind', pop: F.pop, gw: F.gw, consent: F.consent, found: S.day, by, compact: { ...F.compact }, imp: { head: false, levy: by === 'state' }, min: F.min,
+    k: 'col', unaligned: by === 'ind', pop: F.pop * (kit ? KIT_POP : 1), kit, gw: F.gw, consent: F.consent, found: S.day, by, compact: { ...F.compact }, imp: { head: false, levy: by === 'state' }, min: F.min,
     gov: { ...office(S.day + 3 * YEAR), name: gov, trait: F.trait, known: true },
   });
   s.base = s.prod;
-  const near = S.sys.filter((o) => o !== s && (o.k === 'cap' || (o.k === 'col' && !o.sec && !o.unaligned))).sort((a, b) => dist(a, s) - dist(b, s))[0];
-  if (near && !laneOf(S, near.id, s.id)) {
-    const o = S.ind.lanes === 'state' ? 'state' : S.ind.lanes === 'charter' ? holder(S, 'lanes')! : 'ind';
-    addLane(S, { a: near.id, b: s.id, o });
-  }
   led(S, s, F.led, 0);
-  note(S, `Colonists have landed at ${s.name}. Governor ${gov} takes charge; a beacon joins it to ${near?.name ?? 'the cluster'}.`, 'good');
+  note(S, `Colonists have landed at ${s.name}${kit ? ' with construction materials' : ''}. Governor ${gov} takes charge.`, 'good');
   emit(S, 'info', `Colonists have landed at ${s.name}.`, s.id);
 }
 

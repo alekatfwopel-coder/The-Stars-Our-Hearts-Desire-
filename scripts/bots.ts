@@ -2,7 +2,7 @@
 // month of game time. They are deliberately simple: the point is to catch a
 // single strategy becoming dominant, not to play well. Like the player, they act only through commands (run).
 import {
-  avail, bid, BOND_BLOCK, bondRoom, chartersOf, COLONY_COST, OST_LOAN, ostRefusal, PROG, voyage, newGame, advance, rival, run, score, YEAR, type CoId, type GameState, type IndKey, type Petition,
+  avail, bid, gateBlock, GATE_COST, BOND_BLOCK, bondRoom, chartersOf, COLONY_COST, OST_LOAN, ostRefusal, PROG, voyage, newGame, advance, rival, run, score, YEAR, type CoId, type GameState, type IndKey, type Petition,
 } from '../src/sim';
 
 export type Bot = (S: GameState) => void;
@@ -18,7 +18,7 @@ const settle = (S: GameState, max: number) => {
   if (founded >= max || wild.some((s) => s.found >= 0)) return;
   const to = wild.sort((a, b) => voyage(S, a.id) - voyage(S, b.id))[0];
   if (!to) return;
-  const need = () => COLONY_COST - avail(S);
+  const need = () => COLONY_COST + GATE_COST - avail(S);
   if (Math.floor(S.reserve) + bondRoom(S) + (ostRefusal(S) ? 0 : OST_LOAN) + 300 < need()) return;
   while (need() > 0 && S.reserve >= 1) run(S, { type: 'draw' });
   while (need() > 0 && bondRoom(S) >= BOND_BLOCK) run(S, { type: 'bonds' });
@@ -54,9 +54,9 @@ export const BOTS: Record<string, Bot> = {
   statist: (S) => {
     program(S, 'industry');
     answerAll(S, (t) => (['charter', 'loan', 'freeport', 'council', 'tariffcut', 'precedence'].includes(t) ? 1 : 0));
-    for (const [a, b] of [[0, 3], [0, 4], [3, 6], [0, 5], [4, 8]]) {
-      if (!S.lanes.some((l) => (l.a === a && l.b === b) || (l.a === b && l.b === a))) { run(S, { type: 'lane', a, b }); break; }
-    }
+    // Lights its own gateways, one ship at a time: the colonies first, then the resource sites.
+    const next = [2, 3, 5, 7, 6, 8].find((id) => !gateBlock(S, id));
+    if (next !== undefined && !S.voyages.some((v) => v.by === 'state' && !v.cargo.col) && avail(S) >= GATE_COST) run(S, { type: 'gateway', id: next });
     const low = lowest(S);
     if (low && low.gw < 40 && avail(S) >= 40) run(S, { type: 'grant', id: low.id });
     if (avail(S) >= 70 && S.fleet.ships.length < 9) run(S, { type: 'commission' });

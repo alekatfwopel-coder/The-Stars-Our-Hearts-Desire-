@@ -236,7 +236,9 @@ The owner's original idea:
 
 **Free settlers and company expeditions** (#27). Under an open market, free settlers who land don't become your taxpayers automatically. They trade as neighbours, may leave (2% a month), and join only if you agree terms: a duty-paying port for 120 cr, or home rule with no obligations at first. A chartered company saves for its own expeditions before spending on lanes, with private backers covering part of the cost (200 cr for Meridian, 300 cr for Ostrevan). A state expedition still costs 800 cr plus support.
 
-*Today: lanes built by actors, tolls, network upkeep, fleet travel on and off lanes, and the Old Trunk (#21): every empire starts with only a few lit lanes, and builds the rest where it chooses, like railroads. The one old lane left is the Hegemony's dark highway across the region, which costs half a new lane to relight. (A dense dark network was tried and dropped: empires would only retrace it.) Colony ships, beacons and lane decay: phase 3.*
+**Gateways (#36), as the owner described them.** A colony ship has three slots: colonists, construction materials and a hyperlane gateway. A ship can also carry a gateway alone. When it arrives, the gateway is lit and linked to the nearest lit gateway, so the network grows like a railroad, one station at a time, and its shape follows geography. Construction materials make a stronger colony: half as many colonists again, and half the years of support. Every capital starts with a gateway; empires start with none to two working lanes, Hearth with one (to Tarrow). Who may light gateways follows the hyperlane sector: only you under a state monopoly, only the holder under a charter, anyone under an open market. Companies and independent haulers send their own gateway ships, visible on the map, to wherever a link pays.
+
+*Today: gateways, tolls, network upkeep, ships moving on and off lanes, and the Old Trunk (#21), the one old lane left: the Hegemony's dark highway across the region, which wakes, for free, wherever gateways burn at both ends of a stretch. (A dense dark network was tried and dropped: empires would only retrace it.) Still to come: ships you redirect in flight, lane decay, and neighbours lighting their own gateways.*
 
 ### 5.8 Military
 
@@ -318,7 +320,7 @@ Each phase ends with a complete, balanced, playable game. Phases are in order, b
 | 0 | Prototype | **Done.** One cluster, one empire, one company, three industries, pirates, 30 years. |
 | 1 | Prove the core | **Built; waiting on playtests.** The same slice, fun and readable for a new player, with two companies bidding for charters. New interface (#32). |
 | 2 | Foundations for scale | **Started** (commands, save migration, region map). The same game on a data model that can hold many empires, races and a big map. |
-| 3 | Expansion and the lane network | **Started** (frontier worlds, the Old Trunk, colonization as a sector, free settlers). Colony ships, beacons, lane decay; a game grows from a few worlds to twenty or more. |
+| 3 | Expansion and the lane network | **Started** (frontier worlds, the Old Trunk, colonization as a sector, free settlers, colony ships and gateways). Lane decay; a game grows from a few worlds to twenty or more. |
 | 4 | Politics at home | **Started** (assembly consent, governors' projects and patrons, Meridian's bargaining). Government types, power blocs, leaders, more obligations, the ladder of autonomy. |
 | 5 | Neighbours | **Started** (neighbours that grow and settle, embassies, trade treaties). Rival AI empires in peace: borders, trade, treaties, companies crossing borders. The Antar as a full race. |
 | 6 | War | **Started** (supply at the Maw, limited border wars). Fleets by ownership, supply, battles, occupation, peace treaties, conquered compacts. |
@@ -361,9 +363,9 @@ Each phase ends with a complete, balanced, playable game. Phases are in order, b
 **Split:** one agent owns the model change (it touches everything, so it must have a single owner). The other works on the map view and content files, against types agreed early in a draft PR.
 
 ### Phase 3: expansion and the lane network
-Colony ships with cargo slots; founding colonies; beacons and player-drawn lanes; lane upkeep and dark lanes; colonization as a monopolisable sector; founding compacts that depend on who founded the colony.
+Colony ships with cargo slots and gateways (built, #36); founding colonies; lane upkeep, decay and dark lanes; colonization as a monopolisable sector; founding compacts that depend on who founded the colony.
 **Done when:** a game grows from a few worlds to twenty or more, and state, charter and open colonization are all viable in the balance check.
-*Started early (#20–#22, #27):* seven unsettled frontier worlds between your realm and your neighbours, so colonization is valued on a map that looks like the final one; a lightly settled start with few lit lanes and one dark highway; free settlers who must be negotiated with and company expeditions with private backers.
+*Started early (#20–#22, #27):* seven unsettled frontier worlds between your realm and your neighbours, so colonization is valued on a map that looks like the final one; a lightly settled start with few lit lanes and one dark highway; free settlers who must be negotiated with and company expeditions with private backers; colony ships with slots, and lanes grown from gateways (#36).
 
 ### Phase 4: politics at home
 Two or three government types with power blocs; leaders, elections, successions and coups; authority reworked around blocs; new obligations (ideological loyalty, emergency aid, courts, governor appointment); governors with ambitions; the ladder of autonomy with puppets; population moods and migration; communications and emigration sectors.
@@ -444,3 +446,4 @@ What comes:
 | 2026-12-18 | Border wars are limited: one front, a member port, first to two victories, no conquest yet (#31) | A first, small version of phase 6 that ends in peace deals rather than annexation. |
 | 2026-12-18 | Each neighbour's monopolies and temperament shape what it does, and it chooses a policy at random every few years (#34) | Six of seven neighbours behaved the same, and every game played out alike. Monopolies should matter for them as they do for you. |
 | 2026-12-18 | Unspent budget flows into a service you choose; the reserve is one option, not the default, and saves in full (#35) | The owner's original Star Ruler 2 idea. Leftover money should do something; the falling efficiency of the reserve is no longer needed when saving is a choice. |
+| 2026-12-18 | Lanes are built by lighting gateways carried by ships; a new gateway links to the nearest lit one; empires start with 0–2 working lanes, Hearth with 1 (#36) | The owner's original railroad idea. Drawing lanes directly was too easy and too uniform; ships, slots and geography make each network its own. |

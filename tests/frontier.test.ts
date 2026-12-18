@@ -1,9 +1,9 @@
 import { expect, it } from 'vitest';
-import { addPetition, advance, COLONY_COST, live, newGame, PETITIONS, run, voyage } from '../src/sim';
+import { addPetition, advance, COLONY_COST, GATE_COST, live, newGame, PETITIONS, run, voyage } from '../src/sim';
 
 function settleFrontier() {
   const S = newGame(99), worlds = S.sys.filter((s) => s.k === 'wild');
-  S.budget = worlds.length * COLONY_COST;
+  S.budget = worlds.length * (COLONY_COST + GATE_COST);
   for (const w of worlds) expect(run(S, { type: 'colonize', id: w.id })).toBeUndefined();
   advance(S, Math.max(...worlds.map((w) => voyage(S, w.id))));
   expect(worlds.every((w) => w.k === 'col')).toBe(true);

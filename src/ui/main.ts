@@ -38,7 +38,7 @@ function saveGuide() { try { localStorage.setItem(GUIDE_KEY, JSON.stringify({ se
 let S = load();
 /** Every change to the game goes through a command, so it is recorded and the game can be replayed. */
 const cmd = (c: Command) => sim.run(S, c);
-const ui: V.UI = { tab: 'pet', sel: 0, pick: null, pickTo: null, bids: null, hideOver: false, ask: false, paused: true, speed: 1, auto: loadAuto(), ...loadGuide(), scrollTo: null, autoLock: localStorage.getItem(TIPS_KEY) === 'auto',
+const ui: V.UI = { tab: 'pet', sel: 0, cargo: { kit: false, gate: true }, bids: null, hideOver: false, ask: false, paused: true, speed: 1, auto: loadAuto(), ...loadGuide(), scrollTo: null, autoLock: localStorage.getItem(TIPS_KEY) === 'auto',
   attn: { pets: [], sys: [], year: false, flash: null }, view: { ...V.HOME_VIEW } };
 let nudged = false; // Resume was pressed once while a new petition was out of sight
 let panelDirty = true, pointerDown = false, lastPanel = 0, lastMap = 0, lastSave = S.day;
@@ -222,7 +222,6 @@ const A: Record<string, (d: Data) => string | undefined | void> = {
   speed: (d) => { ui.speed = +d.s!; return ui.paused ? resume() : undefined; },
   sel: (d) => {
     const i = +d.id!;
-    if (ui.pick != null) { ui.pickTo = i === ui.pick ? null : i; return; }
     if (ui.sel !== i || ui.tab !== 'sys') ui.scrollTo = 'top';
     ui.attn.sys = ui.attn.sys.filter((x) => x !== i);
     ui.sel = i; ui.tab = 'sys';
@@ -255,10 +254,6 @@ const A: Record<string, (d: Data) => string | undefined | void> = {
   nobids: () => { ui.bids = null; },
   ans: (d) => { cmd({ type: 'answer', id: +d.id!, i: +d.i! }); },
   fleet: (d) => cmd({ type: 'fleet', to: +d.id! }),
-  pick: (d) => { ui.pick = +d.id!; ui.pickTo = null; if (matchMedia('(max-width:980px)').matches) $('map').scrollIntoView(); return 'Now tap the other end on the map.'; },
-  cancelPick: () => { ui.pick = ui.pickTo = null; },
-  relight: (d) => cmd({ type: 'lane', a: +d.id!, b: +d.to! }),
-  build: () => { const m = cmd({ type: 'lane', a: ui.pick!, b: ui.pickTo! }); if (!m) { ui.sel = ui.pickTo!; ui.pick = ui.pickTo = null; } return m; },
   ship: () => cmd({ type: 'commission' }),
   mercs: () => cmd({ type: 'mercs' }),
   develop: (d) => cmd({ type: 'develop', id: +d.id! }),
@@ -279,7 +274,9 @@ const A: Record<string, (d: Data) => string | undefined | void> = {
   concede: () => cmd({ type: 'concede' }),
   diplomacy: (d) => cmd({ type: 'diplomacy', id: d.e as Rival, order: d.order as DiplomaticOrder }),
   accession: (d) => cmd({ type: 'accession', id: +d.id! }),
-  colonize: (d) => cmd({ type: 'colonize', id: Number(d.id) }),
+  colonize: (d) => cmd({ type: 'colonize', id: Number(d.id), kit: d.kit === 'true', gate: d.gate === 'true' }),
+  cargo: (d) => { const k = d.k as 'kit' | 'gate'; ui.cargo[k] = !ui.cargo[k]; },
+  gateway: (d) => cmd({ type: 'gateway', id: +d.id! }),
   bonds: () => cmd({ type: 'bonds' }),
   redeem: (d) => cmd({ type: 'redeem', b: Number(d.b) }),
   establish: (d) => cmd({ type: 'establish', p: d.p as ProgKey }),

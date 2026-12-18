@@ -2,10 +2,11 @@
 // No game rules live here; anything the player can learn comes from src/sim.
 import {
   AUTH_COST, AUTH_MAX, CHARTER_YEARS, PROG, PROGS, PROG_ABOLISH, PROG_CREEP, PROG_FUND_MAX, PROG_RAMP, PROG_OVER, abolishCost, fundingAt, progE, progMaturity, CO, COS, authPress, IND, IND_INFO, LOCK_YEARS, MODE_LABEL, changeCost, OBL, OBL_DESC, TRAIT, YEAR, armsTerms, assaultOdds, avail, bid, charterPay,
-  score, forces, declarationBlock, frontier, ambition, constituency, creditFrozen, chartersOf, coPower, coPress, cols, dayOfYear, budgetLeft, OVERFLOW, OVERFLOWS, fleetAt, fleetEta, fleetStr, grantLabel, grantVal, holder, hostile, hullStr, imposed, laneCheck, lev,
+  score, forces, declarationBlock, frontier, ambition, constituency, creditFrozen, chartersOf, coPower, coPress, cols, dayOfYear, budgetLeft, OVERFLOW, OVERFLOWS, fleetAt, fleetEta, fleetStr, grantLabel, grantVal, holder, hostile, hullStr, imposed, lev,
   levyStr, mercStr, militia, negChance, pirPress, pirateBase, patrolReport, pressures, rate, restoreOdds, sumP, sys, yearOf, PETITIONS,
   FOUNDER, COLONISTS, COLONY_COST, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, voyage, BOND_BLOCK, BOND_YEARS, OST_LOAN, OST_YEARS, bondCost, bondRate, bondRoom, creditPress, debtService, instalment, ostCost, ostRate, ostRefusal, totalDebt,
-  EMPIRES, HOME, REALM, midName, REALM_LANES, DARK_LANES, darkOf, REGION_BOX, realmWorld, worldsOf, foreignColonies, foreignWorld, currentWorld, canTrade, tradeIncome, dispatchCost, outlook, relPress, POLICY,
+  EMPIRES, HOME, REALM, midName, REALM_LANES, DARK_LANES, REGION_BOX, realmWorld, worldsOf, foreignColonies, foreignWorld, currentWorld, canTrade, tradeIncome, dispatchCost, outlook, relPress, POLICY,
+  cargoCost, gateBlock, gateBound, nearestGate, trunkWakes, shipPos, GATE_COST, GATE_OUTFIT, KIT_COST, KIT_POP, KIT_SUPPORT_YEARS, OWNER_NAME, fleetRoute,
   type ProgKey, type CoId, type EmpId, type Econ, type EventType, type GameState, type IndKey, type Obl, type Pressure, type RealmWorld, type Sys,
 } from '../sim';
 import { nextHint } from './guide';
@@ -17,7 +18,8 @@ export interface Attn { pets: number[]; sys: number[]; year: boolean; flash: num
 export interface UI {
   layer?: 'realm' | 'trade' | 'navy';
   voice?: 'hearth' | CoId | 'local';
-  tab: Tab; sel: number; pick: number | null; pickTo: number | null;
+  tab: Tab; sel: number;
+  cargo: { kit: boolean; gate: boolean }; // what the next colony ship carries besides colonists
   bids: IndKey | null; // the industry whose charter bids are open in the policy panel
   hideOver: boolean; ask: boolean; paused: boolean; speed: number;
   auto: Record<EventType, boolean>;
@@ -146,9 +148,11 @@ export function map(S: GameState, ui: UI, E: Econ) {
     const a = sys(S, l.a), b = sys(S, l.b), u = E.use[Math.min(l.a, l.b) + '-' + Math.max(l.a, l.b)] || 0;
     W.push(`<line class="ln ln-${l.o}" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke-width="${sw(trade ? 2 + Math.min(10, u / 22) : 1.7)}" opacity="${defence ? .35 : .85}"/>`);
   }
-  if (ui.pick != null && ui.pickTo != null) {
-    const a = world(S, ui.pick), b = world(S, ui.pickTo);
-    if (a && b) W.push(`<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#3cc3cb" stroke-width="${sw(3)}" stroke-dasharray="${sw(8)} ${sw(8)}"/>`);
+  // Ships in flight: a dotted line to where they are going, and the ship itself.
+  for (const v of S.voyages) {
+    const p = shipPos(S, v), t = sys(S, v.to), col = v.by === 'state' ? '#f1e6cc' : `var(--${v.by})`;
+    W.push(`<line x1="${p.x.toFixed(1)}" y1="${p.y.toFixed(1)}" x2="${t.x}" y2="${t.y}" stroke="${col}" stroke-opacity=".5" stroke-width="${sw(1.5)}" stroke-dasharray="${sw(2)} ${sw(6)}" pointer-events="none"/>`);
+    W.push(`<g transform="translate(${p.x.toFixed(1)},${p.y.toFixed(1)}) scale(${s.toFixed(3)})" data-tip="ship:${v.id}"><circle class="hit" r="14"/><path d="M-9,6 L0,-9 L9,6 Z" fill="${col}" stroke="#0d1418" stroke-width="1.5"/>${v.cargo.gate ? '<circle r="13" fill="none" stroke="#3cc3cb" stroke-width="1.5"/>' : ''}</g>`);
   }
   const F = S.fleet;
   if (F.path.length) {
@@ -178,7 +182,7 @@ export function map(S: GameState, ui: UI, E: Econ) {
     }
     if (x.raided > 0) g += `<circle r="${r + 12}" fill="none" stroke="#ff5964" stroke-width="2.5" stroke-dasharray="2 5" opacity="${Math.min(1, 0.3 + x.raided * 2).toFixed(2)}"/>`;
     if (ui.sel === x.id && ui.tab === 'sys') g += `<circle r="${r + 17}" fill="none" stroke="#f1e6cc" stroke-width="1.5" stroke-dasharray="6 5"/>`;
-    if (ui.pick === x.id) g += `<circle r="${r + 17}" fill="none" stroke="#3cc3cb" stroke-width="2.5"/>`;
+    if (x.gate) g += `<g class="gate" transform="translate(${-(r + 9)},${-(r + 9)})"><circle r="5.5" fill="#0d1418" stroke="#3cc3cb" stroke-width="2"/><circle r="2" fill="#3cc3cb"/></g>`;
     if (ui.attn.sys.includes(x.id)) g += `<circle class="attn-ring" r="${r + 24}"/>`;
     if (defence && S.war?.front === x.id) g += `<circle r="${r+28}" fill="none" stroke="var(--pir)" stroke-width="4"/>`;
     const sub = defence && S.war?.front === x.id ? 'Battle in ' + (S.war.battle - S.day) + ' days'
@@ -196,16 +200,9 @@ export function map(S: GameState, ui: UI, E: Econ) {
 }
 
 export function hint(S: GameState, ui: UI) {
-  if (ui.pick != null) {
-    const a = sys(S, ui.pick);
-    if (ui.pickTo == null) return `<span>Lane from <b>${esc(a.name)}</b>: tap the other end on the map.</span><button data-a="cancelPick">Cancel</button>`;
-    const b = world(S, ui.pickTo)!, c = laneCheck(S, ui.pick, ui.pickTo);
-    const old = S.sys[ui.pickTo] && darkOf(S, ui.pick, ui.pickTo);
-    return `<span><b>${esc(a.name)} – ${esc(b.name)}</b>${old ? ' (the Old Trunk, half price)' : ''}: ${c.ok ? `${c.cost} cr` : esc(c.why)}</span>${c.ok ? `<button data-a="build">${old ? 'Relight' : 'Build'} for ${c.cost} cr</button>` : ''}<button data-a="cancelPick">Cancel</button>`;
-  }
   if (ui.layer === 'navy') return `<span><span class="tt" data-tip="t:militia">Militia</span> strength · <b class="k-pir">Pirate reach and contested ports</b> · <span class="tt" data-tip="fleet">Fleet stores ${r0(S.fleet.stores)} days</span></span>`;
-  if (ui.layer !== 'trade') return `<span>Rings show goodwill · <b class="k-pir">Pirate reach</b> · Drag to pan, scroll to zoom</span>`;
-  return `<span>Lanes: <b class="k-state">state</b> · <b class="k-mer">Meridian</b> · <b class="k-ost">Ostrevan</b> · <b class="k-ind">independent</b>. Thicker means more traffic. <span class="tt" data-tip="t:dark">Dashed</span> = the Old Trunk, a dark highway: half price to relight. Population in millions.</span>`;
+  if (ui.layer !== 'trade') return `<span>Rings show goodwill · <span class="tt" data-tip="t:gate">Blue dots are gateways</span> · <b class="k-pir">Pirate reach</b> · Drag to pan, scroll to zoom</span>`;
+  return `<span>Lanes: <b class="k-state">state</b> · <b class="k-mer">Meridian</b> · <b class="k-ost">Ostrevan</b> · <b class="k-ind">independent</b>. Thicker means more traffic. <span class="tt" data-tip="t:dark">Dashed</span> = the Old Trunk, which wakes where <span class="tt" data-tip="t:gate">gateways</span> burn at both ends. Population in millions.</span>`;
 }
 
 export function glance(S: GameState, ui: UI) {
@@ -477,6 +474,17 @@ function realmPanel(S: GameState, r: RealmWorld) {
     ${outlook(g.id).traits.map((t) => `<p class="small">${lk(t)}</p>`).join('')}${later}</div>`;
 }
 
+/** A world's gateway: lit, on its way, or a button to send one, naming the gateway it would link to. */
+function gateBtn(S: GameState, s: Sys) {
+  if (s.k === 'haven') return '';
+  if (s.gate) return '<button disabled data-tip="t:gate">Gateway lit</button>';
+  const v = gateBound(S, s.id);
+  if (v) return `<button disabled data-tip="t:gate">${OWNER_NAME[v.by]} gateway arrives in ${days(v.arrive - S.day)}</button>`;
+  const why = gateBlock(S, s.id), near = nearestGate(S, s.id), eta = GATE_OUTFIT + fleetRoute(S, 0, s.id).days;
+  const wakes = trunkWakes(S, s.id).some((w) => w !== near);
+  return `<button data-a="gateway" data-id="${s.id}" data-tip="t:gate"${dis(!!why || avail(S) < GATE_COST)}${why ? ` title="${esc(why)}"` : ''}>Send a gateway (${GATE_COST} cr, ${days(eta)})${near && !why ? `: links to ${esc(near.name)}${wakes ? ' and the Old Trunk' : ''}` : ''}</button>`;
+}
+
 function system(S: GameState, ui: UI, E: Econ) {
   const rw = S.sys[ui.sel] ? undefined : foreignWorld(S, ui.sel);
   if (rw) return realmPanel(S, rw);
@@ -484,11 +492,7 @@ function system(S: GameState, ui: UI, E: Econ) {
   const fleetBtn = here ? '<button disabled>The fleet is here</button>'
     : heading ? `<button disabled>Fleet arriving in ${days(fleetEta(S, s.id))}</button>`
     : `<button data-a="fleet" data-id="${s.id}">Send the fleet (${days(fleetEta(S, s.id))})</button>`;
-  const relight = S.dark.filter((d) => d.a === s.id || d.b === s.id).map((d) => {
-    const o = d.a === s.id ? d.b : d.a, c = laneCheck(S, s.id, o);
-    return `<button data-a="relight" data-id="${s.id}" data-to="${o}"${dis(!c.ok)}${c.ok ? '' : ` title="${esc(c.why)}"`}>Relight the Old Trunk to ${esc(sys(S, o).name)} (${c.cost} cr)</button>`;
-  }).join('');
-  const laneBtn = s.k !== 'haven' ? `<button data-a="pick" data-id="${s.id}"${dis(!!holder(S, 'lanes'))}>Build a lane from here</button>${relight}` : '';
+  const laneBtn = s.k === 'wild' && s.found < 0 ? '' : gateBtn(S, s);
   const cool = S.day < S.foughtUntil;
   if (s.k === 'cap') {
     const a = armsTerms(S);
@@ -519,16 +523,25 @@ function system(S: GameState, ui: UI, E: Econ) {
       <div class="btns">${!s.dev ? `<button data-a="develop" data-id="${s.id}"${dis(!conn || avail(S) < 110)}>Found a state outpost (110 cr)</button>` : ''}${laneBtn}${fleetBtn}</div></div>`;
   }
   if (s.k === 'wild') {
-    const v = voyage(S, s.id), short = COLONY_COST - avail(S), chartered = S.ind.colonies === 'charter';
+    const v = voyage(S, s.id), chartered = S.ind.colonies === 'charter', noGate = gateBlock(S, s.id);
+    const cg = { col: true, kit: ui.cargo.kit, gate: ui.cargo.gate && !noGate }, cost = cargoCost(cg), short = cost - avail(S), near = nearestGate(S, s.id);
+    const wakes = trunkWakes(S, s.id).filter((w) => w !== near).map((w) => w.name);
+    const ship = `<h4 class="tt" data-tip="t:colony">Colony ship</h4>
+      <div class="seg"><button disabled aria-pressed="true">Colonists<small>${COLONY_COST} cr</small></button>
+        <button data-a="cargo" data-k="kit" aria-pressed="${cg.kit}">Materials<small>+${KIT_COST} cr</small></button>
+        <button data-a="cargo" data-k="gate" data-tip="t:gate" aria-pressed="${cg.gate}"${dis(!!noGate)}>Gateway<small>+${GATE_COST} cr</small></button></div>
+      <p class="small">${lk(`${r1(COLONISTS * (cg.kit ? KIT_POP : 1))} million colonists${cg.kit ? ', with materials to build: support needed for ' + KIT_SUPPORT_YEARS + ' years, not ' + COLONY_SUPPORT_YEARS : ''}. ${
+        cg.gate ? `Its gateway will link to ${near?.name}${wakes.length ? `, and wake the Old Trunk to ${wakes.join(' and ')}` : ''}.` : noGate && !s.gate ? esc(noGate) : 'Without a gateway the colony gets no lane: ships and trade reach it slowly until one is lit.'}`)}</p>`;
     return `<div class="card"><div class="who"><span>Unsettled world</span></div><h2>${esc(s.name)}</h2><p>${esc(s.desc)}</p>
       ${s.found >= 0 ? `<div class="row"><span>Colonists sent by ${FOUNDER[s.by ?? 'state']} land in</span><span>${days(s.found - S.day)}</span></div>` : `
-      <div class="row"><span class="tt" data-tip="t:colony">To found a colony</span><span>${COLONY_COST} cr now</span></div>
-      <div class="row"><span>Then, for ${COLONY_SUPPORT_YEARS} years</span><span>${COLONY_SUPPORT} cr a year</span></div>
+      ${chartered ? '' : ship}
+      <div class="row"><span class="tt" data-tip="t:colony">This colony ship</span><span>${cost} cr now</span></div>
+      <div class="row"><span>Then, for ${cg.kit ? KIT_SUPPORT_YEARS : COLONY_SUPPORT_YEARS} years</span><span>${COLONY_SUPPORT} cr a year</span></div>
       <div class="row"><span>Colonists land after</span><span>${days(v)}</span></div>
       <div class="row"><span>How productive its people will be</span><span>${s.prod}× a worker at Hearth</span></div>`}
-      <div class="btns">${s.found < 0 && !chartered ? `<button data-a="colonize" data-id="${s.id}"${dis(short > 0)}>Found a colony (${COLONY_COST} cr)</button>` : ''}${laneBtn}${fleetBtn}</div>
+      <div class="btns">${s.found < 0 && !chartered ? `<button data-a="colonize" data-id="${s.id}" data-kit="${cg.kit}" data-gate="${cg.gate}"${dis(short > 0)}>Launch the colony ship (${cost} cr)</button>` : ''}${s.found >= 0 ? gateBtn(S, s) : ''}${fleetBtn}</div>
       ${s.found < 0 && chartered ? `<p class="small">${lk(`Colonization is chartered to ${CO[holder(S, 'colonies')!].name}: only it may found a colony here, with its own money, when it can afford to.`)}</p>`
-      : s.found < 0 ? `<p class="small">${lk((S.ind.colonies === 'open' ? 'Colonization is open: the companies and free settlers may get here first. ' : '') + (short > 0 ? `You have ${avail(S)} cr of this year's budget: ${short} cr short. Borrow it (Ostrevan loans, treasury bonds or Meridian), draw on the reserve, or take an advance; the Treasury card on the Chancery tab has all of them.` : `You have the money. ${COLONISTS} million colonists would land in ${days(v)}, loyal, and grow fast.`))}</p>` : ''}</div>`;
+      : s.found < 0 ? `<p class="small">${lk((S.ind.colonies === 'open' ? 'Colonization is open: the companies and free settlers may get here first. ' : '') + (short > 0 ? `You have ${avail(S)} cr, counting the reserve: ${short} cr short. Borrow it (Ostrevan loans, treasury bonds or Meridian) or take an advance; the Treasury card on the Chancery tab has all of them.` : `You have the money. The colonists would land in ${days(v)}, loyal, and grow fast.`))}</p>` : ''}</div>`;
   }
   if (s.unaligned) return `<div class="card"><h2>${esc(s.name)}</h2><p data-tip="t:colony">Free settlement · ${r1(s.pop)}m people. It trades with you but pays no taxes and adds no standing. The assembly must agree to join.</p>
     <div class="btns"><button data-a="accession" data-id="${s.id}">Request terms</button>${fleetBtn}${laneBtn}</div></div>`;

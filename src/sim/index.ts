@@ -14,4 +14,5 @@ export * from './governors';
 export * from './commands';
 export * from './save';
 export * from './overflow';
+export * from './gateways';
 export { rand } from './rng';

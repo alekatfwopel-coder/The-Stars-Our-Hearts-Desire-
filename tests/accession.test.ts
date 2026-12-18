@@ -1,10 +1,10 @@
 import { expect, it } from 'vitest';
-import { advance, coll, live, newGame, run, score } from '../src/sim';
+import { advance, coll, launch, live, newGame, run, score } from '../src/sim';
 
 it('trades with free settlers without counting them as a rebellion or collecting taxes', () => {
   const S = newGame(55), c = S.sys[4];
-  c.by = 'ind'; c.found = 1;
-  advance(S, 1);
+  launch(S, 'ind', 0, c.id, { col: true, kit: false, gate: false }, 0);
+  advance(S, c.found);
   const id = S.pets.find(p => p.type === 'accession')!.id;
   expect(coll(S, c, 'duty')).toBe(0);
   expect(score(S).held).toBe(3);
