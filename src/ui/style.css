@@ -38,7 +38,8 @@ button:focus-visible,input:focus-visible,.sys:focus-visible{outline:2px solid va
 @media(max-width:980px){.wrap{grid-template-columns:minmax(0,1fr)}}
 .mapbox{position:relative;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:radial-gradient(120% 95% at 45% 45%,#17232b 0%,#0d1418 62%,#090d10 100%)}
 #map{display:block;width:100%;height:auto}
-.hint{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:10px 14px;font-size:14px;color:var(--dim);border-top:1px solid var(--line);background:#0b1013;min-height:56px}
+.mapbar{display:flex;flex-wrap:wrap;align-items:center;gap:0 10px;border-top:1px solid var(--line);background:#0b1013}
+.hint{flex:1 1 320px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:10px 14px;font-size:14px;color:var(--dim);min-height:56px}
 .hint b{color:var(--ink)}
 .hint button{min-height:40px;padding:6px 12px;font-size:14px}
 .k-state{color:var(--st)}.k-mer{color:var(--mer)}.k-ost{color:var(--ost)}.k-ind{color:var(--ind)}.k-pir{color:var(--pir)}
@@ -47,6 +48,11 @@ button:focus-visible,input:focus-visible,.sys:focus-visible{outline:2px solid va
 .sub{fill:var(--dim);font:500 18px Barlow,sans-serif;paint-order:stroke;stroke:#0d1418;stroke-width:5px;stroke-linejoin:round}
 @media(max-width:600px){.lbl{font-size:30px;stroke-width:8px}.sub{font-size:23px}}
 .sys{cursor:pointer}.hit{fill:transparent}
+#map{touch-action:none;cursor:grab}#map.dragging{cursor:grabbing}#map.dragging .sys{cursor:grabbing}
+.emp{font-family:"Chakra Petch",sans-serif;font-weight:700;letter-spacing:.14em;opacity:.55;pointer-events:none;paint-order:stroke;stroke:#0d1418;stroke-width:4px}
+.mapctl{display:flex;gap:6px;padding:8px 14px 8px 0;margin-left:auto}
+.mapctl button{min-height:40px;min-width:40px;padding:4px 12px;font-size:14px}
+@media(max-width:600px){.mapctl{padding:0 14px 10px}}
 .gw-hi{stroke:var(--good)}.gw-mid{stroke:var(--st)}.gw-lo{stroke:var(--pir)}
 .glance{display:grid;grid-template-columns:repeat(auto-fit,minmax(116px,1fr));gap:8px;margin-top:12px}
 .gl{text-align:left;display:flex;flex-direction:column;align-items:flex-start;padding:10px 12px;background:var(--pan)}

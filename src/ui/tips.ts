@@ -1,14 +1,15 @@
 // Tooltip content. Every tooltip is named by a key on the element it explains (data-tip="..."):
 //   t:<term>   a glossary entry, e.g. t:goodwill
 //   gw:<id>, op:<co>, weight:<co>, sys:<id>, ind:<k>, neg:<id>, gov:<id>, rev:<k>, cost:<k>,
-//   prog:<k>, auth, budget, reserve, debt, mer-debt, credit, pir, fleet   live breakdowns from the simulation
+//   emp:<empire>, prog:<k>, auth, budget, reserve, debt, mer-debt, credit, pir, fleet   live breakdowns from the simulation
 // Terms inside a tooltip are themselves tooltips, so the player can follow an explanation as deep as they like.
 // Pure functions of the state, like view.ts; the behaviour (hover, lock, nesting) lives in tooltip.ts.
 import {
   AUTH_COST, AUTH_MAX, CHARTER_YEARS, PROG, PROG_CREEP, abolishCost, fundingAt, progE, progFunding, progMaturity, CO, IND, IND_INFO, LOCK_YEARS, MODE_LABEL, OBL, PETITION_DAYS, TRAIT, armsTerms, authPress,
   avail, changeCost, coPress, eff, fleetAt, fleetStr, hullStr, imposed, lev, levyStr, mercStr, militia, negChance, negPress, pirPress,
   powerPress, pressures, rate, score, standing, ratePress, sumP, sys, FOUNDER, BOND_BLOCK, BOND_YEARS, COLONISTS, COLONY_COST, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, voyage, DEFAULT_YEARS, OST_LOAN, OST_MIN_OP, OST_YEARS, bondRate, creditPress, debtService, ostRate, totalDebt,
-  type CoId, type Econ, type GameState, type IndKey, type Pressure, type ProgKey,
+  EMPIRES, midName, worldsOf, realmWorld,
+  type CoId, type EmpId, type Econ, type GameState, type IndKey, type Pressure, type ProgKey,
 } from '../sim';
 import { esc } from './view';
 
@@ -219,6 +220,7 @@ export function tip(S: GameState, E: Econ, key: string): Tip | null {
       };
     }
     case 'sys': return sysTip(S, E, +arg!);
+    case 'emp': return empTip(arg as EmpId);
   }
   return null;
 }
@@ -247,7 +249,26 @@ const COST: Record<string, [string, string]> = {
   programs: ['Programs', 'What your programs cost: each one\'s bureaucracy, which grows every year, plus the funding you give its work.'],
 };
 
-function sysTip(S: GameState, E: Econ, id: number): Tip {
+/** Another empire, as far as you know it. */
+function empTip(e: EmpId): Tip | null {
+  const I = EMPIRES[e];
+  if (!I) return null;
+  const W = worldsOf(e);
+  return {
+    title: I.name,
+    body: row('Government', esc(I.gov)) + row('Peoples', esc(I.peoples)) + (W.length ? row('Worlds', `${W.length}, about ${W.reduce((a, r) => a + r.pop, 0)} million people`) : '')
+      + (['ships', 'lanes', 'arms'] as const).map((k) => row(IND[k], MODE_LABEL[I.ind[k]])).join('') + `<p>${lk(I.desc)}</p>`,
+  };
+}
+
+function sysTip(S: GameState, E: Econ, id: number): Tip | null {
+  if (!S.sys[id]) {
+    const r = realmWorld(id);
+    if (!r) return null;
+    if (!r.emp) return { title: `${r.name}, a free world`, body: row('Population', `about ${r.pop} million`) + `<p>${lk(r.desc ?? '')}</p>` };
+    const I = EMPIRES[r.emp];
+    return { title: `${r.name}, ${r.cap ? 'capital' : 'a world'} of ${midName(r.emp)}`, body: row('Population', `about ${r.pop} million`) + row('Government', esc(I.gov)) + (r.desc ? `<p>${lk(r.desc)}</p>` : '') + `<p class="tmore"><span class="tt" data-tip="emp:${r.emp}">About ${esc(midName(r.emp))}</span></p>` };
+  }
   const s = sys(S, id);
   if (s.k === 'cap') return { title: `${s.name}, the capital`, body: row('Population', `${r1(s.pop)}m`) + row('Output', r0(E.out[0]).toString()) + row(lk('The navy'), r1(fleetStr(S)).toString()) + `<p>${lk(s.desc)}</p>` };
   if (s.k === 'haven') return tip(S, E, 'pir')!;

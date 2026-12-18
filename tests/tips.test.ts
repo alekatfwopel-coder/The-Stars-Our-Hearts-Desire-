@@ -1,6 +1,6 @@
 // Every tooltip the interface can ask for has content, and every highlighted word leads to a real entry.
 import { describe, expect, it } from 'vitest';
-import { advance, COS, econ, IND, newGame, PROGS, run, YEAR, type IndKey } from '../src/sim';
+import { advance, COS, econ, EMPIRES, IND, newGame, PROGS, REALM, run, YEAR, type IndKey } from '../src/sim';
 import { BOTS } from '../scripts/bots';
 import { lk, tip, TERM_KEYS } from '../src/ui/tips';
 
@@ -16,6 +16,7 @@ describe('tooltips', () => {
     ...TERM_KEYS.map((k) => 't:' + k), 'auth', 'budget', 'reserve', 'debt', 'mer-debt', 'credit', 'standing', 'pir', 'fleet',
     ...S.sys.map((s) => 'sys:' + s.id), ...S.sys.filter((s) => s.k === 'col').flatMap((c) => ['gw:' + c.id, 'neg:' + c.id, 'gov:' + c.id]),
     ...COS.flatMap((co) => ['op:' + co, 'weight:' + co]), ...(Object.keys(IND) as IndKey[]).map((k) => 'ind:' + k),
+    ...REALM.map((r) => 'sys:' + r.id), ...Object.keys(EMPIRES).map((e) => 'emp:' + e),
     ...Object.keys(E.rev).map((k) => 'rev:' + k), ...Object.keys(E.cost).map((k) => 'cost:' + k), ...PROGS.map((k) => 'prog:' + k),
   ];
 

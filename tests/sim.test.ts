@@ -1,7 +1,7 @@
 // Invariants for the simulation. Run with `npm test`.
 import { describe, expect, it } from 'vitest';
 import {
-  advance, answer, authPress, score, standing, BOND_YEARS, COLONISTS, COLONY_COST, COLONY_SUPPORT, voyage, coPress, creditPress, OST_LOAN, OST_YEARS, ostRefusal, pressures, changeCost, charterIndustry, CHARTER_YEARS, econ, LOCK_YEARS, migrate, newGame, rate, ratePress, RENEW_NOTICE, replay, run, SAVE_VERSION, setIndustry, sumP, YEAR, type GameState,
+  advance, answer, authPress, score, standing, BOND_YEARS, COLONISTS, COLONY_COST, COLONY_SUPPORT, voyage, coPress, creditPress, OST_LOAN, OST_YEARS, ostRefusal, pressures, changeCost, charterIndustry, CHARTER_YEARS, econ, LOCK_YEARS, migrate, newGame, rate, ratePress, RENEW_NOTICE, replay, run, SAVE_VERSION, setIndustry, sumP, YEAR, WILD, REALM, REALM_LANES, laneCheck, type GameState,
 } from '../src/sim';
 import { BOTS, playGame } from '../scripts/bots';
 
@@ -51,6 +51,17 @@ describe('simulation', () => {
     expect(core(replay(11, S.cmds, S.day))).toEqual(core(S));
   });
 
+  it('places the other realms on the map after your own systems, without letting you into them yet', () => {
+    const S = newGame(4);
+    expect(REALM.map((r) => r.id)).toEqual(REALM.map((_, i) => S.sys.length + i)); // ids follow on, so they can join the simulation later
+    expect(new Set([...S.sys, ...REALM].map((x) => x.name)).size).toBe(S.sys.length + REALM.length);
+    for (const l of REALM_LANES) expect(REALM.find((r) => r.id === l.a)!.emp).toBe(REALM.find((r) => r.id === l.b)!.emp);
+    const r = REALM[0].id;
+    expect(laneCheck(S, 0, r).ok).toBe(false);
+    expect(run(S, { type: 'fleet', to: r })).toMatch(/another realm/);
+    expect(S.fleet.path).toEqual([]);
+  });
+
   it('migrates an old save so it can be played on', () => {
     const S = newGame(5);
     advance(S, YEAR + 40);
@@ -62,7 +73,8 @@ describe('simulation', () => {
     expect(M.cmds).toEqual([]);
     expect(M.auth).toBe(40); // authority went from out of 10 to out of 100
     expect(M.progs).toEqual({});
-    expect(M.sys.filter((s) => s.k === 'wild').length).toBe(3); // unsettled worlds added to an old game
+    expect(M.sys.filter((s) => s.k === 'wild').length).toBe(WILD.length); // unsettled worlds, the frontier too, added to an old game
+    expect(M.sys.every((s, i) => s.id === i)).toBe(true);
     expect(M.ind.colonies).toBe('state');
     expect(M.hist).toEqual([]);
     expect(M.sys[1].base).toBe(newGame(0).sys[1].base); // starting output per head, for rising expectations

@@ -1,7 +1,7 @@
 // Entry point: game loop, input handling and saving. Rendering lives in view.ts.
 import './style.css';
 import * as sim from '../sim';
-import { DAYS_PER_SECOND, econ, migrate, newGame, type CoId, type Command, type EventType, type GameState, type IndKey, type Mode, type Obl, type ProgKey } from '../sim';
+import { DAYS_PER_SECOND, REGION_BOX, econ, migrate, newGame, type CoId, type Command, type EventType, type GameState, type IndKey, type Mode, type Obl, type ProgKey } from '../sim';
 import * as V from './view';
 import { initTooltips } from './tooltip';
 
@@ -36,7 +36,7 @@ let S = load();
 /** Every change to the game goes through a command, so it is recorded and the game can be replayed. */
 const cmd = (c: Command) => sim.run(S, c);
 const ui: V.UI = { tab: 'pet', sel: 0, pick: null, pickTo: null, bids: null, hideOver: false, ask: false, paused: true, speed: 1, auto: loadAuto(), ...loadGuide(), scrollTo: null, autoLock: localStorage.getItem(TIPS_KEY) === 'auto',
-  attn: { pets: [], sys: [], year: false, flash: null } };
+  attn: { pets: [], sys: [], year: false, flash: null }, view: { ...V.HOME_VIEW } };
 let nudged = false; // Resume was pressed once while a new petition was out of sight
 let panelDirty = true, pointerDown = false, lastPanel = 0, lastMap = 0, lastSave = S.day;
 
@@ -61,7 +61,8 @@ function renderTop() {
   const E = econ(S);
   put('clock', V.clock(S, ui));
   put('stats', V.stats(S));
-  put('map', V.map(S, ui, E));
+  put('map-bg', V.mapBg(S, ui));
+  put('map-fg', V.map(S, ui, E));
   put('hint', V.hint(S, ui));
   put('glance', V.glance(S, ui));
   $('pausedchip').hidden = !ui.paused || !!S.over;
@@ -151,6 +152,62 @@ function togglePause() {
 // Keep the side panel below the sticky top bar.
 new ResizeObserver(() => document.documentElement.style.setProperty('--toph', document.querySelector('header')!.offsetHeight + 'px')).observe(document.querySelector('header')!);
 
+/* ---------- the map's view: zoom and pan ---------- */
+const svg = $('map') as unknown as SVGSVGElement;
+const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+/** Keep the view inside the region, between close up and the whole region, and show it. */
+function setView() {
+  const v = ui.view, B = REGION_BOX;
+  v.w = clamp(v.w, 500, B.w);
+  const h = v.w * V.MAP_ASPECT;
+  v.x = clamp(v.x, B.x - v.w / 3, B.x + B.w - (2 * v.w) / 3);
+  v.y = clamp(v.y, B.y - h / 3, B.y + B.h - (2 * h) / 3);
+  svg.setAttribute('viewBox', `${v.x.toFixed(1)} ${v.y.toFixed(1)} ${v.w.toFixed(1)} ${h.toFixed(1)}`);
+  lastMap = 0; // redraw symbols at the new scale on the next frame
+}
+/** A point on the screen, in map units. */
+function toMap(cx: number, cy: number) {
+  const m = svg.getScreenCTM();
+  if (!m) return { x: ui.view.x + ui.view.w / 2, y: ui.view.y + (ui.view.w * V.MAP_ASPECT) / 2 };
+  const p = new DOMPoint(cx, cy).matrixTransform(m.inverse());
+  return { x: p.x, y: p.y };
+}
+/** Zoom by a factor (above 1 zooms out), keeping the map point (mx, my) where it is on screen. */
+function zoomAt(f: number, mx: number, my: number) {
+  const v = ui.view, w = clamp(v.w * f, 500, REGION_BOX.w), r = w / v.w;
+  v.x = mx - (mx - v.x) * r; v.y = my - (my - v.y) * r; v.w = w;
+  setView();
+}
+function zoomCentre(f: number) { const v = ui.view; zoomAt(f, v.x + v.w / 2, v.y + (v.w * V.MAP_ASPECT) / 2); }
+/** Bring a world into view if it is off screen, keeping the zoom. */
+function reveal(id: number) {
+  const p = V.world(S, id), v = ui.view, h = v.w * V.MAP_ASPECT;
+  if (!p || (p.x > v.x + v.w * 0.08 && p.x < v.x + v.w * 0.92 && p.y > v.y + h * 0.08 && p.y < v.y + h * 0.92)) return;
+  v.x = p.x - v.w / 2; v.y = p.y - h / 2;
+  setView();
+}
+svg.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  const p = toMap(e.clientX, e.clientY), dy = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
+  zoomAt(Math.exp(clamp(dy, -200, 200) * 0.0015), p.x, p.y);
+}, { passive: false });
+// Dragging moves the map. A drag is not a click, so the world under the pointer isn't selected when it ends.
+let drag: { x: number; y: number; vx: number; vy: number; moved: boolean } | null = null, dragged = false;
+svg.addEventListener('pointerdown', (e) => { if (e.button === 0) drag = { x: e.clientX, y: e.clientY, vx: ui.view.x, vy: ui.view.y, moved: false }; });
+window.addEventListener('pointermove', (e) => {
+  if (!drag) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (!drag.moved && Math.hypot(dx, dy) < 6) return;
+  if (!drag.moved) { drag.moved = true; svg.classList.add('dragging'); }
+  const k = 1 / (svg.getScreenCTM()?.a || 1);
+  ui.view.x = drag.vx - dx * k; ui.view.y = drag.vy - dy * k;
+  setView();
+});
+const endDrag = () => { if (drag?.moved) { dragged = true; setTimeout(() => { dragged = false; }, 0); } drag = null; svg.classList.remove('dragging'); };
+window.addEventListener('pointerup', endDrag);
+window.addEventListener('pointercancel', endDrag);
+setView();
+
 /* ---------- input ---------- */
 type Data = DOMStringMap;
 const A: Record<string, (d: Data) => string | undefined | void> = {
@@ -162,13 +219,19 @@ const A: Record<string, (d: Data) => string | undefined | void> = {
     if (ui.sel !== i || ui.tab !== 'sys') ui.scrollTo = 'top';
     ui.attn.sys = ui.attn.sys.filter((x) => x !== i);
     ui.sel = i; ui.tab = 'sys';
+    reveal(i);
+  },
+  zoom: (d) => {
+    if (d.z === 'in') zoomCentre(1 / 1.5);
+    else if (d.z === 'out') zoomCentre(1.5);
+    else { ui.view = d.z === 'home' ? { ...V.HOME_VIEW } : { x: REGION_BOX.x, y: REGION_BOX.y, w: REGION_BOX.w }; setView(); }
   },
   tab: (d) => { ui.tab = d.t as V.Tab; ui.scrollTo = d.f ?? 'top'; },
   hintok: (d) => { ui.seen.push(d.h!); saveGuide(); },
   hintgo: (d) => {
     ui.seen.push(d.h!); saveGuide();
     ui.tab = d.t as V.Tab; ui.scrollTo = d.f ?? 'top';
-    if (d.id) ui.sel = +d.id;
+    if (d.id) { ui.sel = +d.id; reveal(ui.sel); }
   },
   hintoff: () => { ui.hints = false; saveGuide(); return 'Hints are off. You can turn them back on under Log & settings.'; },
   hintsagain: () => { ui.seen = []; ui.hints = true; saveGuide(); return 'Hints will appear again as they become relevant.'; },
@@ -224,6 +287,7 @@ document.addEventListener('pointerup', () => { pointerDown = false; });
 document.addEventListener('pointercancel', () => { pointerDown = false; });
 window.addEventListener('blur', () => { pointerDown = false; });
 document.addEventListener('click', (e) => {
+  if (dragged) return;
   const t = (e.target as Element).closest<HTMLElement>('[data-a]');
   if (t && !(t as HTMLButtonElement).disabled) act(t);
 });

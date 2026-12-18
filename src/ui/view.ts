@@ -5,7 +5,8 @@ import {
   score, chartersOf, coPower, coPress, cols, dayOfYear, eff, fleetAt, fleetEta, fleetStr, grantVal, holder, hostile, hullStr, imposed, laneCheck, lev,
   levyStr, mercStr, militia, negChance, pirPress, pressures, rate, restoreOdds, sumP, sys, yearOf, PETITIONS,
   FOUNDER, COLONISTS, COLONY_COST, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, voyage, BOND_BLOCK, BOND_YEARS, OST_LOAN, OST_YEARS, bondCost, bondRate, bondRoom, creditPress, debtService, instalment, ostCost, ostRate, ostRefusal, totalDebt,
-  type ProgKey, type CoId, type Econ, type EventType, type GameState, type IndKey, type Obl, type Pressure, type Sys,
+  EMPIRES, HOME, REALM, midName, REALM_LANES, REGION_BOX, realmWorld, worldsOf,
+  type ProgKey, type CoId, type EmpId, type Econ, type EventType, type GameState, type IndKey, type Obl, type Pressure, type RealmWorld, type Sys,
 } from '../sim';
 import { nextHint } from './guide';
 import { lk } from './tips';
@@ -21,7 +22,11 @@ export interface UI {
   autoLock: boolean; // tooltips lock by themselves after a second (for mice without a wheel button)
   attn: Attn; // what paused the game, glowing until you resume
   scrollTo: string | null; // a card in the panel to scroll to after the next render ('top' for the top)
+  view: { x: number; y: number; w: number }; // the part of the region the map shows (map units; height is w × MAP_ASPECT)
 }
+export const MAP_ASPECT = 0.65;
+/** The map's view of your own realm, where the game opens. */
+export const HOME_VIEW = { x: 0, y: 0, w: 1000 };
 
 const r0 = Math.round, r1 = (v: number) => Math.round(v * 10) / 10, pct = (v: number) => Math.round(v * 100);
 export const esc = (s: unknown) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -31,8 +36,13 @@ const rows = (L: Pressure[]) => L.map((x) => `<div class="row"><span>${esc(x.t)}
 const rowsF = (L: Pressure[], f: (v: number) => string) => L.map((x) => `<div class="row"><span>${esc(x.t)}</span><span>${f(x.v)}</span></div>`).join('');
 const dis = (b: boolean) => (b ? ' disabled' : '');
 
-const COLC: Record<number, [string, string]> = { 1: ['#d6edb9', '#5c8a43'], 2: ['#d2e8f7', '#4a7aa1'], 3: ['#f2d6ec', '#93598a'], 4: ['#f4dfc6', '#a3744a'], 10: ['#cdeef0', '#3f8c94'], 11: ['#efe9c2', '#8f8a46'], 12: ['#e3e3ea', '#6d6f86'] };
-const STARS = (() => { let s = 11; const r = () => (s = (s * 16807) % 2147483647) / 2147483647; return Array.from({ length: 160 }, () => [r() * 1000, r() * 650, r() * 1.4 + 0.3, r() * 0.55 + 0.2]); })();
+const COLC: Record<number, [string, string]> = {
+  1: ['#d6edb9', '#5c8a43'], 2: ['#d2e8f7', '#4a7aa1'], 3: ['#f2d6ec', '#93598a'], 4: ['#f4dfc6', '#a3744a'], 10: ['#cdeef0', '#3f8c94'], 11: ['#efe9c2', '#8f8a46'], 12: ['#e3e3ea', '#6d6f86'],
+  13: ['#cfe6f5', '#3d6f99'], 14: ['#e2f0c4', '#6c8f3a'], 15: ['#f3d2c4', '#a0573f'], 16: ['#efe0c8', '#8f7046'], 17: ['#dcebc8', '#62804a'], 18: ['#d8dde8', '#5d6a86'], 19: ['#e8d8f0', '#7b5a96'],
+};
+const colc = (id: number) => COLC[id] ?? COLC[1 + (id % 4)];
+const B = REGION_BOX;
+const STARS = (() => { let s = 11; const r = () => (s = (s * 16807) % 2147483647) / 2147483647; return Array.from({ length: 900 }, () => [B.x + r() * B.w, B.y + r() * B.h, r() * 1.4 + 0.3, r() * 0.55 + 0.2]); })();
 const grad = (id: string, a: string, b: string) => `<radialGradient id="${id}" cx=".35" cy=".32" r=".75"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></radialGradient>`;
 const rad = (s: Sys) => (s.k === 'cap' ? 21 : s.k === 'col' ? Math.min(19, 9 + s.pop / 3) : s.k === 'site' ? 9 : s.k === 'wild' ? 8 : 17);
 
@@ -63,59 +73,97 @@ export function spark(S: GameState, w = 300, h = 60) {
 }
 
 /* ---------- map ---------- */
-export function map(S: GameState, ui: UI, E: Econ) {
-  const W: string[] = [];
-  W.push(`<defs>${grad('gcap', '#fff8e6', '#b59f73')}${Object.entries(COLC).map(([i, c]) => grad('g' + i, c[0], c[1])).join('')}${grad('gsite', '#c3ccd3', '#59636b')}
+/** How much bigger to draw symbols and labels as you zoom out, so they stay readable. */
+export const glyphScale = (ui: UI) => (ui.view.w / 1000) ** 0.7;
+/** Zoomed out this far, labels under names give way to the names of empires. */
+const FAR = 1.8;
+/** Any world on the map: one of yours (or unsettled), or a world of another realm. */
+export const world = (S: GameState, id: number): Sys | RealmWorld | undefined => S.sys[id] ?? realmWorld(id);
+const realmRad = (r: RealmWorld) => (r.cap ? 13 : Math.min(11, 5 + r.pop / 2));
+const empName = (e: EmpId, s: number) => { const [x, y] = EMPIRES[e].label; return `<text class="emp" x="${x}" y="${y}" text-anchor="middle" style="fill:${EMPIRES[e].color};font-size:${(20 * s).toFixed(0)}px">${esc(EMPIRES[e].name.toUpperCase())}</text>`; };
+
+/**
+ * The part of the map that changes only when you zoom: the stars, and the other realms (which don't act yet).
+ * Kept apart from map() so it isn't rebuilt every frame.
+ */
+export function mapBg(S: GameState, ui: UI) {
+  const s = glyphScale(ui), far = ui.view.w / 1000 >= FAR, W: string[] = [];
+  W.push(`<defs>${grad('gcap', '#fff8e6', '#b59f73')}${S.sys.map((x) => grad('g' + x.id, ...colc(x.id))).join('')}${grad('gsite', '#c3ccd3', '#59636b')}
   <radialGradient id="neb"><stop offset="0" stop-color="#3b6c7c" stop-opacity=".38"/><stop offset="1" stop-color="#3b6c7c" stop-opacity="0"/></radialGradient>
   <radialGradient id="neb2"><stop offset="0" stop-color="#7a3d52" stop-opacity=".34"/><stop offset="1" stop-color="#7a3d52" stop-opacity="0"/></radialGradient></defs>`);
-  W.push('<ellipse cx="300" cy="300" rx="380" ry="220" fill="url(#neb)"/><ellipse cx="880" cy="560" rx="260" ry="170" fill="url(#neb2)"/>');
-  W.push(STARS.map((s) => `<circle cx="${s[0].toFixed(1)}" cy="${s[1].toFixed(1)}" r="${s[2].toFixed(2)}" fill="#fff" opacity="${s[3].toFixed(2)}"/>`).join(''));
-  const M = S.sys.find((s) => s.k === 'haven')!;
-  W.push(`<circle cx="${M.x}" cy="${M.y}" r="260" fill="#ff5964" fill-opacity="${Math.min(0.12, 0.02 + S.pir.str / 150).toFixed(3)}" stroke="#ff5964" stroke-opacity=".35" stroke-dasharray="4 9"/>`);
+  W.push('<ellipse cx="300" cy="300" rx="380" ry="220" fill="url(#neb)"/><ellipse cx="880" cy="560" rx="260" ry="170" fill="url(#neb2)"/>'
+    + '<ellipse cx="-700" cy="-300" rx="700" ry="420" fill="url(#neb)" opacity=".7"/><ellipse cx="1700" cy="1000" rx="650" ry="380" fill="url(#neb)" opacity=".6"/><ellipse cx="1600" cy="-500" rx="600" ry="300" fill="url(#neb2)" opacity=".6"/>');
+  W.push(STARS.map((t) => `<circle cx="${t[0].toFixed(0)}" cy="${t[1].toFixed(0)}" r="${(t[2] * Math.sqrt(s)).toFixed(2)}" fill="#fff" opacity="${t[3].toFixed(2)}"/>`).join(''));
+  const others = (Object.keys(EMPIRES) as EmpId[]).filter((e) => e !== HOME);
+  for (const e of others) W.push(`<g fill="${EMPIRES[e].color}" opacity=".1">${worldsOf(e).map((r) => `<circle cx="${r.x}" cy="${r.y}" r="175"/>`).join('')}</g>`);
+  for (const l of REALM_LANES) {
+    const a = realmWorld(l.a)!, b = realmWorld(l.b)!;
+    W.push(`<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${EMPIRES[l.emp].color}" stroke-opacity=".45" stroke-width="${(2 * s).toFixed(1)}" stroke-linecap="round"/>`);
+  }
+  if (far) for (const e of others) W.push(empName(e, s));
+  for (const r of REALM) {
+    const rr = realmRad(r), c = r.emp ? EMPIRES[r.emp].color : '#9eabb3';
+    const g = `<circle r="${rr}" fill="${c}" fill-opacity="${r.emp ? 0.55 : 0.25}" stroke="${c}" stroke-width="1.5"/>${r.cap ? `<circle r="${rr + 5}" fill="none" stroke="${c}" stroke-width="2" stroke-opacity=".8"/>` : ''}`;
+    const sub = r.emp ? EMPIRES[r.emp].short : 'Free world';
+    W.push(`<g class="sys realm" data-a="sel" data-id="${r.id}" data-tip="sys:${r.id}" transform="translate(${r.x},${r.y}) scale(${s.toFixed(3)})" role="button" aria-label="${esc(r.name)}">${g}<circle class="hit" r="30"/><text class="lbl" y="${rr + 26}" text-anchor="middle">${esc(r.name)}</text>${far ? '' : `<text class="sub" y="${rr + 47}" text-anchor="middle">${esc(sub)}</text>`}</g>`);
+  }
+  return W.join('');
+}
+
+/** Your realm, live: lanes, worlds, the fleet. */
+export function map(S: GameState, ui: UI, E: Econ) {
+  const W: string[] = [], s = glyphScale(ui), far = ui.view.w / 1000 >= FAR, sw = (v: number) => (v * s).toFixed(1);
+  const mine = S.sys.filter((x) => x.k === 'cap' || (x.k === 'col' && !x.sec) || x.k === 'site');
+  W.push(`<g fill="${EMPIRES[HOME].color}" opacity=".06">${mine.map((x) => `<circle cx="${x.x}" cy="${x.y}" r="175"/>`).join('')}</g>`);
+  if (far) W.push(empName(HOME, s));
+  const M = S.sys.find((x) => x.k === 'haven')!;
+  W.push(`<circle cx="${M.x}" cy="${M.y}" r="260" fill="#ff5964" fill-opacity="${Math.min(0.12, 0.02 + S.pir.str / 150).toFixed(3)}" stroke="#ff5964" stroke-opacity=".35" stroke-width="${sw(1)}" stroke-dasharray="${sw(4)} ${sw(9)}"/>`);
   for (const l of S.lanes) {
     const a = sys(S, l.a), b = sys(S, l.b), u = E.use[Math.min(l.a, l.b) + '-' + Math.max(l.a, l.b)] || 0;
-    W.push(`<line class="ln ln-${l.o}" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke-width="${(2 + Math.min(7, u / 35)).toFixed(1)}" opacity=".85"/>`);
+    W.push(`<line class="ln ln-${l.o}" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke-width="${sw(2 + Math.min(7, u / 35))}" opacity=".85"/>`);
   }
   if (ui.pick != null && ui.pickTo != null) {
-    const a = sys(S, ui.pick), b = sys(S, ui.pickTo);
-    W.push(`<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#3cc3cb" stroke-width="3" stroke-dasharray="8 8"/>`);
+    const a = world(S, ui.pick), b = world(S, ui.pickTo);
+    if (a && b) W.push(`<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#3cc3cb" stroke-width="${sw(3)}" stroke-dasharray="${sw(8)} ${sw(8)}"/>`);
   }
   const F = S.fleet;
   if (F.path.length) {
     const pts = [[F.x, F.y], ...F.path.map((i) => [sys(S, i).x, sys(S, i).y])];
-    W.push(`<polyline points="${pts.map((p) => p.join(',')).join(' ')}" fill="none" stroke="#f1e6cc" stroke-opacity=".6" stroke-width="2" stroke-dasharray="3 7"/>`);
+    W.push(`<polyline points="${pts.map((p) => p.join(',')).join(' ')}" fill="none" stroke="#f1e6cc" stroke-opacity=".6" stroke-width="${sw(2)}" stroke-dasharray="${sw(3)} ${sw(7)}"/>`);
   }
-  for (const s of S.sys) {
-    const r = rad(s);
+  const R = ui.tab === 'sys' ? realmWorld(ui.sel) : undefined;
+  if (R) W.push(`<circle cx="${R.x}" cy="${R.y}" r="${((realmRad(R) + 17) * s).toFixed(1)}" fill="none" stroke="#f1e6cc" stroke-width="${sw(1.5)}" stroke-dasharray="${sw(6)} ${sw(5)}" pointer-events="none"/>`);
+  for (const x of S.sys) {
+    const r = rad(x);
     let g = '';
-    if (s.k === 'cap') g = `<ellipse rx="${r + 12}" ry="${(r + 12) * 0.32}" fill="none" stroke="#f1e6cc" stroke-opacity=".55" stroke-width="2" transform="rotate(-18)"/><circle r="${r}" fill="url(#gcap)"/><path d="M${-(r + 12)},0 A${r + 12},${(r + 12) * 0.32} 0 0 0 ${r + 12},0" fill="none" stroke="#f1e6cc" stroke-width="2" transform="rotate(-18)"/>`;
-    else if (s.k === 'col') {
-      const R2 = r + 6, C = 2 * Math.PI * R2, cl = s.gw >= 55 ? 'gw-hi' : s.gw >= 30 ? 'gw-mid' : 'gw-lo';
-      g = s.sec ? `<circle r="${R2}" fill="none" stroke="#ff5964" stroke-width="2.5" stroke-dasharray="5 5"/>`
-        : `<circle r="${R2}" fill="none" stroke="#ffffff22" stroke-width="3"/><circle class="${cl}" r="${R2}" fill="none" stroke-width="3.5" stroke-dasharray="${((C * s.gw) / 100).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90)" stroke-linecap="round"/>`;
-      g += `<circle r="${r}" fill="url(#g${s.id})"/><path d="M${-r * 0.7},${-r * 0.2} q${r * 0.7},${r * 0.35} ${r * 1.4},0" fill="none" stroke="#ffffff" stroke-opacity=".18" stroke-width="2"/>`;
-    } else if (s.k === 'site') {
-      const f = s.dev === 'state' ? 'var(--st)' : s.dev ? `var(--${s.dev})` : 'url(#gsite)';
-      g = `<rect x="${-r}" y="${-r}" width="${r * 2}" height="${r * 2}" rx="2" transform="rotate(45)" fill="${f}" stroke="#0d1418" stroke-width="2"/>${s.dev ? '<circle r="3" fill="#0d1418"/>' : ''}`;
-    } else if (s.k === 'wild') {
-      g = `<circle r="${r}" fill="#ffffff10" stroke="#9eabb3" stroke-width="1.5" stroke-dasharray="3 4"/>${s.found >= 0 ? `<circle r="${r + 7}" fill="none" stroke="#f1e6cc" stroke-width="1.5" stroke-dasharray="2 6"/>` : ''}`;
+    if (x.k === 'cap') g = `<ellipse rx="${r + 12}" ry="${(r + 12) * 0.32}" fill="none" stroke="#f1e6cc" stroke-opacity=".55" stroke-width="2" transform="rotate(-18)"/><circle r="${r}" fill="url(#gcap)"/><path d="M${-(r + 12)},0 A${r + 12},${(r + 12) * 0.32} 0 0 0 ${r + 12},0" fill="none" stroke="#f1e6cc" stroke-width="2" transform="rotate(-18)"/>`;
+    else if (x.k === 'col') {
+      const R2 = r + 6, C = 2 * Math.PI * R2, cl = x.gw >= 55 ? 'gw-hi' : x.gw >= 30 ? 'gw-mid' : 'gw-lo';
+      g = x.sec ? `<circle r="${R2}" fill="none" stroke="#ff5964" stroke-width="2.5" stroke-dasharray="5 5"/>`
+        : `<circle r="${R2}" fill="none" stroke="#ffffff22" stroke-width="3"/><circle class="${cl}" r="${R2}" fill="none" stroke-width="3.5" stroke-dasharray="${((C * x.gw) / 100).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90)" stroke-linecap="round"/>`;
+      g += `<circle r="${r}" fill="url(#g${x.id})"/><path d="M${-r * 0.7},${-r * 0.2} q${r * 0.7},${r * 0.35} ${r * 1.4},0" fill="none" stroke="#ffffff" stroke-opacity=".18" stroke-width="2"/>`;
+    } else if (x.k === 'site') {
+      const f = x.dev === 'state' ? 'var(--st)' : x.dev ? `var(--${x.dev})` : 'url(#gsite)';
+      g = `<rect x="${-r}" y="${-r}" width="${r * 2}" height="${r * 2}" rx="2" transform="rotate(45)" fill="${f}" stroke="#0d1418" stroke-width="2"/>${x.dev ? '<circle r="3" fill="#0d1418"/>' : ''}`;
+    } else if (x.k === 'wild') {
+      g = `<circle r="${r}" fill="#ffffff10" stroke="#9eabb3" stroke-width="1.5" stroke-dasharray="3 4"/>${x.found >= 0 ? `<circle r="${r + 7}" fill="none" stroke="#f1e6cc" stroke-width="1.5" stroke-dasharray="2 6"/>` : ''}`;
     } else {
       const pts: string[] = [];
       for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2, rr = i % 2 ? r * 0.55 : r * 1.1; pts.push((Math.cos(a) * rr).toFixed(1) + ',' + (Math.sin(a) * rr).toFixed(1)); }
       g = `<polygon points="${pts.join(' ')}" fill="#ff5964" stroke="#3a0d12" stroke-width="2"/><circle r="${r * 0.35}" fill="#2a0a0e"/>`;
     }
-    if (s.raided > 0) g += `<circle r="${r + 12}" fill="none" stroke="#ff5964" stroke-width="2.5" stroke-dasharray="2 5" opacity="${Math.min(1, 0.3 + s.raided * 2).toFixed(2)}"/>`;
-    if (ui.sel === s.id && ui.tab === 'sys') g += `<circle r="${r + 17}" fill="none" stroke="#f1e6cc" stroke-width="1.5" stroke-dasharray="6 5"/>`;
-    if (ui.pick === s.id) g += `<circle r="${r + 17}" fill="none" stroke="#3cc3cb" stroke-width="2.5"/>`;
-    if (ui.attn.sys.includes(s.id)) g += `<circle class="attn-ring" r="${r + 24}"/>`;
-    const sub = s.k === 'cap' ? 'Capital' : s.k === 'col' ? (s.sec ? 'Independent' : `Goodwill ${r0(s.gw)}`)
-      : s.k === 'site' ? s.res + (s.dev === 'state' ? ' · state' : s.dev ? ' · ' + CO[s.dev].short : '')
-      : s.k === 'wild' ? (s.found >= 0 ? `${s.by === 'state' ? 'Your colonists' : s.by === 'ind' ? 'Settlers' : CO[s.by as CoId].short} in ${s.found - S.day} days` : 'Unsettled') : `Pirates ${r1(S.pir.str)}`;
-    W.push(`<g class="sys" data-a="sel" data-id="${s.id}" data-tip="sys:${s.id}" transform="translate(${s.x},${s.y})" tabindex="0" role="button" aria-label="${esc(s.name)}">${g}<circle class="hit" r="38"/><text class="lbl" y="${r + 28}" text-anchor="middle">${esc(s.name)}</text><text class="sub" y="${r + 49}" text-anchor="middle">${esc(sub)}</text></g>`);
+    if (x.raided > 0) g += `<circle r="${r + 12}" fill="none" stroke="#ff5964" stroke-width="2.5" stroke-dasharray="2 5" opacity="${Math.min(1, 0.3 + x.raided * 2).toFixed(2)}"/>`;
+    if (ui.sel === x.id && ui.tab === 'sys') g += `<circle r="${r + 17}" fill="none" stroke="#f1e6cc" stroke-width="1.5" stroke-dasharray="6 5"/>`;
+    if (ui.pick === x.id) g += `<circle r="${r + 17}" fill="none" stroke="#3cc3cb" stroke-width="2.5"/>`;
+    if (ui.attn.sys.includes(x.id)) g += `<circle class="attn-ring" r="${r + 24}"/>`;
+    const sub = x.k === 'cap' ? 'Capital' : x.k === 'col' ? (x.sec ? 'Independent' : `Goodwill ${r0(x.gw)}`)
+      : x.k === 'site' ? x.res + (x.dev === 'state' ? ' · state' : x.dev ? ' · ' + CO[x.dev].short : '')
+      : x.k === 'wild' ? (x.found >= 0 ? `${x.by === 'state' ? 'Your colonists' : x.by === 'ind' ? 'Settlers' : CO[x.by as CoId].short} in ${x.found - S.day} days` : 'Unsettled') : `Pirates ${r1(S.pir.str)}`;
+    W.push(`<g class="sys" data-a="sel" data-id="${x.id}" data-tip="sys:${x.id}" transform="translate(${x.x},${x.y}) scale(${s.toFixed(3)})" tabindex="0" role="button" aria-label="${esc(x.name)}">${g}<circle class="hit" r="38"/><text class="lbl" y="${r + 28}" text-anchor="middle">${esc(x.name)}</text>${far ? '' : `<text class="sub" y="${r + 49}" text-anchor="middle">${esc(sub)}</text>`}</g>`);
   }
   let fx = F.x, fy = F.y;
-  if (!F.path.length) { const a = sys(S, F.at), r = rad(a); fx = a.x + r + 20; fy = a.y - r - 10; }
-  W.push(`<g transform="translate(${fx.toFixed(1)},${fy.toFixed(1)})" pointer-events="none"><path d="M-11,9 L0,-13 L11,9 L0,3 Z" fill="#f1e6cc" stroke="#0d1418" stroke-width="2"/><text class="sub" x="16" y="7" style="fill:#f1e6cc">Navy ${r1(fleetStr(S))}</text></g>`);
+  if (!F.path.length) { const a = sys(S, F.at), r = rad(a) * s; fx = a.x + r + 20 * s; fy = a.y - r - 10 * s; }
+  W.push(`<g transform="translate(${fx.toFixed(1)},${fy.toFixed(1)}) scale(${s.toFixed(3)})" pointer-events="none"><path d="M-11,9 L0,-13 L11,9 L0,3 Z" fill="#f1e6cc" stroke="#0d1418" stroke-width="2"/>${far ? '' : `<text class="sub" x="16" y="7" style="fill:#f1e6cc">Navy ${r1(fleetStr(S))}</text>`}</g>`);
   return W.join('');
 }
 
@@ -123,10 +171,10 @@ export function hint(S: GameState, ui: UI) {
   if (ui.pick != null) {
     const a = sys(S, ui.pick);
     if (ui.pickTo == null) return `<span>Lane from <b>${esc(a.name)}</b>: tap the other end on the map.</span><button data-a="cancelPick">Cancel</button>`;
-    const b = sys(S, ui.pickTo), c = laneCheck(S, ui.pick, ui.pickTo);
+    const b = world(S, ui.pickTo)!, c = laneCheck(S, ui.pick, ui.pickTo);
     return `<span><b>${esc(a.name)} – ${esc(b.name)}</b>: ${c.ok ? `${c.cost} cr` : esc(c.why)}</span>${c.ok ? `<button data-a="build">Build for ${c.cost} cr</button>` : ''}<button data-a="cancelPick">Cancel</button>`;
   }
-  return `<span>Lanes: <b class="k-state">state</b> · <b class="k-mer">Meridian</b> · <b class="k-ost">Ostrevan</b> · <b class="k-ind">independent</b>. Thicker means more traffic. Ring = goodwill. <b class="k-pir">Red zone</b> = pirate reach. Hover anything for details; <b>middle-click</b> a tooltip to lock it and explore further.</span>`;
+  return `<span>Lanes: <b class="k-state">state</b> · <b class="k-mer">Meridian</b> · <b class="k-ost">Ostrevan</b> · <b class="k-ind">independent</b>. Thicker means more traffic. Ring = goodwill. <b class="k-pir">Red zone</b> = pirate reach. Scroll to zoom out to the whole region, drag to move. Hover anything for details; <b>middle-click</b> a tooltip to lock it and explore further.</span>`;
 }
 
 export function glance(S: GameState, ui: UI) {
@@ -137,7 +185,7 @@ export function glance(S: GameState, ui: UI) {
 
 /* ---------- panel ---------- */
 export function tabs(S: GameState, ui: UI) {
-  const t: [Tab, string][] = [['pet', `Desk${S.pets.length ? ` (${S.pets.length})` : ''}`], ['pol', 'Policy'], ['sys', sys(S, ui.sel).name], ['log', 'Log & settings']];
+  const t: [Tab, string][] = [['pet', `Desk${S.pets.length ? ` (${S.pets.length})` : ''}`], ['pol', 'Policy'], ['sys', world(S, ui.sel)?.name ?? 'System'], ['log', 'Log & settings']];
   const glow = (k: Tab) => (k === 'pet' && ui.tab !== 'pet' && ui.attn.pets.length ? ' class="attn"' : '');
   return t.map(([k, l]) => `<button data-a="tab" data-t="${k}" aria-selected="${ui.tab === k}"${glow(k)}>${esc(l)}</button>`).join('');
 }
@@ -334,7 +382,23 @@ function remits(c: Sys, E: Econ) {
   return L.length ? `<div class="sub-rows">${rowsF(L, (v) => `${v < 0 ? '−' : ''}${r0(Math.abs(v))} cr`)}</div>` : '';
 }
 
+/** A world of another realm, or a free world. Rival empires don't act yet, so this only describes them. */
+function realmPanel(r: RealmWorld) {
+  const row = (a: string, b: string) => `<div class="row"><span>${a}</span><span>${b}</span></div>`;
+  const later = '<p class="small">Rival empires and free worlds don\'t act yet in this version of the game. They are on the map so you can see the region your realm shares. Dealings with them come later.</p>';
+  if (!r.emp) return `<div class="card"><div class="who"><span>Free world</span></div><h2>${esc(r.name)}</h2><p>${esc(r.desc ?? '')}</p>
+    ${row('Population', `about ${r.pop} million`)}${row('Belongs to', 'no empire')}${later}</div>`;
+  const I = EMPIRES[r.emp], W = worldsOf(r.emp), pop = W.reduce((a, x) => a + x.pop, 0);
+  return `<div class="card"><div class="who"><span style="color:${I.color}">${r.cap ? 'Capital' : 'World'} of ${esc(midName(r.emp))}</span></div><h2>${esc(r.name)}</h2>${r.desc ? `<p>${esc(r.desc)}</p>` : ''}
+    ${row('Population', `about ${r.pop} million`)}</div>
+    <div class="card"><h2 style="color:${I.color}" data-tip="emp:${r.emp}">${esc(I.name)}</h2><p>${lk(I.desc)}</p>
+    ${row('Government', esc(I.gov))}${row('Peoples', esc(I.peoples))}${row('Worlds', `${W.length}, about ${pop} million people`)}
+    ${(['ships', 'lanes', 'arms'] as const).map((k) => row(IND[k], MODE_LABEL[I.ind[k]])).join('')}${later}</div>`;
+}
+
 function system(S: GameState, ui: UI, E: Econ) {
+  const rw = S.sys[ui.sel] ? undefined : realmWorld(ui.sel);
+  if (rw) return realmPanel(rw);
   const s = sys(S, ui.sel), F = S.fleet, here = fleetAt(S) === s.id, heading = F.path.length && F.path[F.path.length - 1] === s.id;
   const fleetBtn = here ? '<button disabled>The fleet is here</button>'
     : heading ? `<button disabled>Fleet arriving in ${days(fleetEta(S, s.id))}</button>`
