@@ -21,6 +21,25 @@ const lc = (o: Obl) => OBL[o].toLowerCase();
 const days = (n: number) => (n === 1 ? '1 day' : `${n} days`);
 
 export const PETITIONS: Record<string, (S: G, p: PetitionParams) => PetitionView> = {
+  accession: (S, p) => {
+    const c = sys(S, p.c!);
+    const join = (works: boolean) => {
+      c.unaligned = false;
+      c.compact.duty = works;
+      if (works) { S.spent += 120; c.prod += 0.1; }
+      led(S, c, works ? 'The centre built a port in exchange for duties' : 'Joined under home rule', works ? 5 : 10);
+      note(S, `${c.name} joined the realm ${works ? 'under a port compact' : 'under home rule'}.`, 'good');
+    };
+    return {
+      who: c.name, k: 'col', title: `Will ${c.name} join Hearth?`,
+      text: 'Free settlers reject the standard compact. Their assembly will accept duties for a new port, or join under home rule. Under home rule even your general tariff is an imposition.',
+      opts: [
+        { l: 'Build the port', h: '120 cr · duties accepted · output per million +0.1 · goodwill +5', ok: avail(S) >= 120, f: () => join(true) },
+        { l: 'Recognise home rule', h: 'No obligations accepted · goodwill +10', f: () => join(false) },
+        { l: 'Trade as neighbours', h: 'No taxes or standing · reopen talks at the settlement', f: () => note(S, `${c.name} remains self-governing.`) },
+      ], d: 2,
+    };
+  },
   charter: (S, p) => {
     const k = p.k as IndKey, co = p.co ?? 'mer', I = CO[co], fee = I.fee + OFFER_EXTRA, nm = IND[k].toLowerCase();
     const cost = changeCost(S, k, co), ok = S.ind[k] !== 'charter' && bid(S, k, co, OFFER_EXTRA).ok && !changeBlock(S, k, co);
@@ -239,6 +258,12 @@ export function addPetition(S: G, type: string, p: PetitionParams = {}) {
   S.pets.push({ id, type, p, due: S.day + PETITION_DAYS });
   const v = PETITIONS[type](S, p);
   emit(S, 'petition', `${v.who}: ${v.title}`, id);
+}
+
+export function seekAccession(S: G, id: number) {
+  if (!S.sys[id]?.unaligned) return 'Only an unaligned settlement can join.';
+  addPetition(S, 'accession', { c: id });
+  return 'The assembly has sent its terms to your desk.';
 }
 
 export function answer(S: G, id: number, i: number) {

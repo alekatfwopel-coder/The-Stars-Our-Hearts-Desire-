@@ -38,8 +38,8 @@ export const IND_INFO: Record<IndKey, Record<Mode, string>> = {
   },
   colonies: {
     state: 'Only you found colonies, and you pay for them: 800 cr each, plus support for ten years. They start loyal and accept nearly everything you ask.',
-    charter: 'Only the charter holder founds colonies, with its own money, when it can afford to. They are company towns: it earns from them and pays you a share. They accept duties and monopolies, little else.',
-    open: 'Anyone may found a colony: you, both companies, and free settlers who come on their own every few years. Their colonies cost you nothing, and owe you almost nothing: proud, and quick to resent.',
+    charter: 'Only the charter holder founds colonies, with its own money, when it can afford to. Investors co-finance company towns under a charter. They share earnings with you, but their loyalty follows their founder.',
+    open: 'Anyone may found a colony: you, both companies, and free settlers who come on their own every few years. Free settlements trade on their own. Negotiate their entry and expect resistance to central control.',
   },
 };
 export const TRAIT: Record<Trait | 'hidden', [string, string]> = {
@@ -165,7 +165,7 @@ const noCompact = (): Record<Obl, boolean> => ({ duty: false, head: false, levy:
 function makeSystem(p: Partial<Sys> & Pick<Sys, 'id' | 'name' | 'k' | 'x' | 'y'>): Sys {
   return {
     desc: '', pop: 0, prod: 0, raided: 0, lastRaid: -1,
-    gw: 50, consent: 50, grantReady: 0, trend: 0, compact: noCompact(), imp: { head: false, levy: false },
+    gw: 50, unaligned: false, consent: 50, grantReady: 0, trend: 0, compact: noCompact(), imp: { head: false, levy: false },
     gov: { name: '', trait: 'loyalist', known: true }, min: false, rebels: 0, sec: false, warned: false, free: false, ledger: [],
     res: '', dev: null,
     ...p,
@@ -222,7 +222,7 @@ export const FOUNDER: Record<Owner, string> = { state: 'the state', mer: 'the Me
 export const CO_COLONY_CASH = 650;
 export const CO_COLONY_COST = 500;
 /** Under an open market, the chance each month that free settlers set out for an unsettled world. */
-export const SETTLER_CHANCE = 0.035;
+export const SETTLER_CHANCE = 0.02;
 /** A company earns this share of the output of each colony it founded. */
 export const COMPANY_TOWN_CUT = 0.25;
 /** Then the colony needs this much a year of support for its first years. */
@@ -241,7 +241,7 @@ export const SYSTEMS = 10 + WILD.length;
 /** A new game. The seed decides everything random in it; the UI picks one, the sim never reads the clock. */
 export function newGame(seed: number): GameState {
   return {
-    v: 14, seed: seed | 0, cmds: [], rng: seed | 0, day: 0, frac: 0, years: 30,
+    v: 15, seed: seed | 0, cmds: [], rng: seed | 0, day: 0, frac: 0, years: 30,
     budget: 160, spent: 0, reserve: 0, debt: 0, loans: [], bonds: [], hist: [], defaulted: -1, adv: 0, auth: 30, tariff: 10, toll: 10,
     ind: { ships: 'state', lanes: 'state', arms: 'state', colonies: 'state' }, charters: {}, progs: {}, cooldown: {}, foughtUntil: 0, flags: {},
     sys: [
