@@ -87,7 +87,7 @@ export interface Over {
 }
 
 export interface GameState {
-  v: 4;
+  v: 5;
   seed: number | null;       // the seed the game started from; null for a game migrated from an older save, which can't be replayed
   rng: number;               // seeded RNG state (see rng.ts)
   day: number;               // whole days elapsed; a year is YEAR days
@@ -98,7 +98,7 @@ export interface GameState {
   reserve: number;
   debt: number;
   adv: number;               // advance taken against next year's budget
-  auth: number;              // authority, 0..10
+  auth: number;              // authority, 0..AUTH_MAX (100)
   tariff: number;            // percent
   toll: number;              // percent, on state lanes
   ind: Record<IndKey, Mode>;

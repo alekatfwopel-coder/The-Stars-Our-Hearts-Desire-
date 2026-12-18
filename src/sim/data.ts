@@ -52,6 +52,10 @@ export const AID_REASON: Record<number, string> = {
 export const ARMS: Record<'state' | 'open', { c: number; q: number }> = { state: { c: 70, q: 1 }, open: { c: 42, q: 0.9 } };
 
 /** How long a charter runs before it comes up for renewal. */
+/** Authority runs from 0 to AUTH_MAX; anything gained above it is lost. */
+export const AUTH_MAX = 100;
+/** Authority the political moves cost. Changing who runs an industry costs changeCost() in actions.ts. */
+export const AUTH_COST = { negotiate: 20, audit: 10, recall: 20 };
 export const CHARTER_YEARS = 10;
 /** After you change who runs an industry, it stays that way for this long. */
 export const LOCK_YEARS = 5;
@@ -131,8 +135,8 @@ const C = (duty: boolean, head: boolean, levy: boolean, mono: boolean) => ({ dut
 /** A new game. The seed decides everything random in it; the UI picks one, the sim never reads the clock. */
 export function newGame(seed: number): GameState {
   return {
-    v: 4, seed: seed | 0, cmds: [], rng: seed | 0, day: 0, frac: 0, years: 30,
-    budget: 160, spent: 0, reserve: 0, debt: 0, adv: 0, auth: 3, tariff: 10, toll: 10,
+    v: 5, seed: seed | 0, cmds: [], rng: seed | 0, day: 0, frac: 0, years: 30,
+    budget: 160, spent: 0, reserve: 0, debt: 0, adv: 0, auth: 30, tariff: 10, toll: 10,
     ind: { ships: 'state', lanes: 'state', arms: 'state' }, charters: {}, cooldown: {}, foughtUntil: 0, flags: {},
     sys: [
       makeSystem({ id: 0, name: 'Hearth', k: 'cap', x: 500, y: 330, pop: 40, prod: 1, desc: 'Your capital. Its core taxes are always yours, and the navy is based here.' }),
