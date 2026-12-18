@@ -1,7 +1,7 @@
 // Invariants for the simulation. Run with `npm test`.
 import { describe, expect, it } from 'vitest';
 import {
-  advance, answer, authPress, score, standing, BOND_YEARS, COLONISTS, COLONY_COST, COLONY_SUPPORT, voyage, coPress, creditPress, OST_LOAN, OST_YEARS, ostRefusal, pressures, changeCost, charterIndustry, CHARTER_YEARS, econ, LOCK_YEARS, migrate, newGame, rate, ratePress, RENEW_NOTICE, replay, run, SAVE_VERSION, setIndustry, sumP, YEAR, WILD, REALM, REALM_LANES, laneCheck, laneCost, EMPIRES, type GameState,
+  advance, answer, authPress, score, standing, BOND_YEARS, COLONISTS, COLONY_COST, COLONY_SUPPORT, voyage, coPress, creditPress, OST_LOAN, OST_YEARS, ostRefusal, pressures, changeCost, charterIndustry, CHARTER_YEARS, econ, LOCK_YEARS, migrate, newGame, rate, ratePress, RENEW_NOTICE, replay, run, SAVE_VERSION, setIndustry, sumP, YEAR, REALM, REALM_LANES, laneCheck, laneCost, EMPIRES, type GameState,
 } from '../src/sim';
 import { BOTS, playGame } from '../scripts/bots';
 
@@ -66,6 +66,9 @@ describe('simulation', () => {
     for (const e of Object.keys(EMPIRES)) expect(REALM_LANES.filter((l) => l.emp === e).length).toBeLessThanOrEqual(3);
     const S = newGame(6);
     expect(S.lanes.length).toBe(2);
+    expect(S.sys.filter((x) => x.k === 'col').length).toBe(3); // a lightly settled realm, so colonization matters
+    expect(S.sys.filter((x) => x.k === 'wild').length).toBeGreaterThan(10);
+    expect(REALM.filter((r) => r.emp && r.pop > 0).length).toBeLessThan(REALM.filter((r) => r.emp && !r.pop).length); // most claimed worlds are empty
     expect(S.dark.length).toBe(3); // the only dark lane is the Old Trunk: three stretches of it in your realm
     S.budget = 1000;
     const before = laneCost(S, 0, 4);
@@ -88,7 +91,7 @@ describe('simulation', () => {
     expect(M.cmds).toEqual([]);
     expect(M.auth).toBe(40); // authority went from out of 10 to out of 100
     expect(M.progs).toEqual({});
-    expect(M.sys.filter((s) => s.k === 'wild').length).toBe(WILD.length); // unsettled worlds, the frontier too, added to an old game
+    expect(M.sys.filter((s) => s.k === 'wild').length).toBe(newGame(0).sys.filter((s) => s.k === 'wild').length); // unsettled worlds, the frontier too, added to an old game
     expect(M.sys.every((s, i) => s.id === i)).toBe(true);
     expect(M.ind.colonies).toBe('state');
     expect(M.hist).toEqual([]);

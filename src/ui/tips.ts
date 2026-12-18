@@ -8,7 +8,7 @@ import {
   AUTH_COST, AUTH_MAX, CHARTER_YEARS, PROG, PROG_CREEP, abolishCost, fundingAt, progE, progFunding, progMaturity, CO, IND, IND_INFO, LOCK_YEARS, MODE_LABEL, OBL, PETITION_DAYS, TRAIT, armsTerms, authPress,
   avail, changeCost, coPress, eff, fleetAt, fleetStr, hullStr, imposed, lev, levyStr, mercStr, militia, negChance, negPress, pirPress,
   powerPress, pressures, rate, score, standing, ratePress, sumP, sys, FOUNDER, BOND_BLOCK, BOND_YEARS, COLONISTS, COLONY_COST, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, voyage, DEFAULT_YEARS, OST_LOAN, OST_MIN_OP, OST_YEARS, bondRate, creditPress, debtService, ostRate, totalDebt,
-  EMPIRES, midName, worldsOf, realmWorld,
+  EMPIRES, midName, settledOf, realmWorld,
   type CoId, type EmpId, type Econ, type GameState, type IndKey, type Pressure, type ProgKey,
 } from '../sim';
 import { esc } from './view';
@@ -254,10 +254,10 @@ const COST: Record<string, [string, string]> = {
 function empTip(e: EmpId): Tip | null {
   const I = EMPIRES[e];
   if (!I) return null;
-  const W = worldsOf(e);
+  const W = settledOf(e);
   return {
     title: I.name,
-    body: row('Government', esc(I.gov)) + row('Peoples', esc(I.peoples)) + (W.length ? row('Worlds', `${W.length}, about ${W.reduce((a, r) => a + r.pop, 0)} million people`) : '')
+    body: row('Government', esc(I.gov)) + row('Peoples', esc(I.peoples)) + (W.length ? row('Worlds settled', `${W.length}, about ${W.reduce((a, r) => a + r.pop, 0)} million people`) : '')
       + (['ships', 'lanes', 'arms'] as const).map((k) => row(IND[k], MODE_LABEL[I.ind[k]])).join('') + `<p>${lk(I.desc)}</p>`,
   };
 }
@@ -268,6 +268,7 @@ function sysTip(S: GameState, E: Econ, id: number): Tip | null {
     if (!r) return null;
     if (!r.emp) return { title: `${r.name}, a free world`, body: row('Population', `about ${r.pop} million`) + `<p>${lk(r.desc ?? '')}</p>` };
     const I = EMPIRES[r.emp];
+    if (!r.pop) return { title: `${r.name}: unsettled`, body: `<p>${lk(`Claimed by ${midName(r.emp)}, which has not settled it. Most of the region emptied in the Sundering.`)}</p><p class="tmore"><span class="tt" data-tip="emp:${r.emp}">About ${esc(midName(r.emp))}</span></p>` };
     return { title: `${r.name}, ${r.cap ? 'capital' : 'a world'} of ${midName(r.emp)}`, body: row('Population', `about ${r.pop} million`) + row('Government', esc(I.gov)) + (r.desc ? `<p>${lk(r.desc)}</p>` : '') + `<p class="tmore"><span class="tt" data-tip="emp:${r.emp}">About ${esc(midName(r.emp))}</span></p>` };
   }
   const s = sys(S, id);

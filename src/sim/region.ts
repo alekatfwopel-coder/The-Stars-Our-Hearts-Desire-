@@ -82,7 +82,7 @@ export const EMPIRES: Record<EmpId, EmpireInfo> = {
   },
 };
 
-/** A world of another empire, or a free world (emp null). `pop` in millions. */
+/** A world of another empire, or a free world (emp null). `pop` in millions; 0 for an unsettled world an empire claims. */
 export interface RealmWorld { id: number; name: string; emp: EmpId | null; x: number; y: number; pop: number; cap?: true; desc?: string }
 
 const w = (id: number, name: string, emp: EmpId | null, x: number, y: number, pop: number, desc?: string, cap?: true): RealmWorld =>
@@ -93,62 +93,62 @@ export const REALM: RealmWorld[] = [
   w(21, 'Ostrevan Hall', 'houses', -470, 170, 9, 'Home of House Ostrevan, the great house that also lends and trades in your realm.'),
   w(22, 'Mirelle', 'houses', -1060, -260, 12),
   w(23, 'Oriskan', 'houses', -420, -290, 8),
-  w(24, 'Haldis', 'houses', -1120, 250, 7),
-  w(25, 'Sarn', 'houses', -720, -470, 6),
-  w(26, 'Evenmere', 'houses', -1130, -640, 5),
-  w(27, 'Tirel', 'houses', -680, 360, 8),
-  w(28, 'Quessa', 'houses', -960, 500, 5),
-  w(29, 'Ambrel', 'houses', -380, -620, 4),
+  w(24, 'Haldis', 'houses', -1120, 250, 0),
+  w(25, 'Sarn', 'houses', -720, -470, 0),
+  w(26, 'Evenmere', 'houses', -1130, -640, 0),
+  w(27, 'Tirel', 'houses', -680, 360, 0),
+  w(28, 'Quessa', 'houses', -960, 500, 0),
+  w(29, 'Ambrel', 'houses', -380, -620, 0),
 
   w(30, 'Iluvant', 'throne', -760, 960, 14, 'The Throne world. Its beacons are the oldest still burning in the sector.', true),
   w(31, 'Seren', 'throne', -480, 820, 5),
-  w(32, 'Ophal', 'throne', -1050, 800, 4),
-  w(33, 'Aster Quiet', 'throne', -940, 1190, 3),
-  w(34, 'Vel Isra', 'throne', -520, 1160, 4),
+  w(32, 'Ophal', 'throne', -1050, 800, 0),
+  w(33, 'Aster Quiet', 'throne', -940, 1190, 0),
+  w(34, 'Vel Isra', 'throne', -520, 1160, 0),
 
   w(35, 'Ferrule', 'integrate', 480, -650, 18, 'Council seat of the Integrate and the greatest fabricator in the sector. Every cyborg’s spare parts are made or licensed here.', true),
   w(36, 'Lattice', 'integrate', 240, -520, 6),
   w(37, 'Cathode', 'integrate', 720, -510, 7),
-  w(38, 'Gauge', 'integrate', 320, -830, 4),
-  w(39, 'Torque', 'integrate', 660, -840, 5),
-  w(40, 'Coil', 'integrate', 90, -720, 3),
-  w(41, 'Kiln', 'integrate', 880, -700, 4),
-  w(42, 'Solder Point', 'integrate', 500, -950, 3),
+  w(38, 'Gauge', 'integrate', 320, -830, 0),
+  w(39, 'Torque', 'integrate', 660, -840, 0),
+  w(40, 'Coil', 'integrate', 90, -720, 0),
+  w(41, 'Kiln', 'integrate', 880, -700, 0),
+  w(42, 'Solder Point', 'integrate', 500, -950, 0),
 
   w(43, 'Vantor', 'vantor', 1600, -520, 26, 'Seat of the board. The Vantor Bank took these provinces as collateral when the Hegemony defaulted, and has run them at a profit ever since.', true),
   w(44, 'Tallis', 'vantor', 1300, -720, 10),
-  w(45, 'Escrow', 'vantor', 1360, -320, 8),
-  w(46, 'Sterling', 'vantor', 1860, -770, 7),
+  w(45, 'Escrow', 'vantor', 1360, -320, 0),
+  w(46, 'Sterling', 'vantor', 1860, -770, 0),
   w(47, 'Bourse', 'vantor', 1900, -400, 12),
-  w(48, 'Calloway', 'vantor', 2120, -620, 5),
+  w(48, 'Calloway', 'vantor', 2120, -620, 0),
   w(49, 'Parity', 'vantor', 1660, -200, 9),
-  w(50, 'Ashcombe', 'vantor', 1180, -500, 6),
-  w(51, 'Dunholm', 'vantor', 2080, -170, 5),
+  w(50, 'Ashcombe', 'vantor', 1180, -500, 0),
+  w(51, 'Dunholm', 'vantor', 2080, -170, 0),
 
   w(52, 'Port Kessa', 'ports', 1460, 340, 16, 'Where the council of trading houses sits. More cargo passes through its docks than through Hearth.', true),
-  w(53, 'Wayfarer', 'ports', 1300, 140, 5),
+  w(53, 'Wayfarer', 'ports', 1300, 140, 0),
   w(54, 'Brine', 'ports', 1720, 170, 6),
-  w(55, 'Tollgate', 'ports', 1290, 540, 4),
+  w(55, 'Tollgate', 'ports', 1290, 540, 0),
   w(56, 'Quayside', 'ports', 1660, 580, 8),
-  w(57, 'Hallow Dock', 'ports', 1920, 380, 5),
+  w(57, 'Hallow Dock', 'ports', 1920, 380, 0),
 
   w(58, 'Ssuhl', 'choirs', 1760, 1060, 20, 'The choir of envoys meets here. The league’s choirs send voices to it to agree, slowly, on what the league will do.', true),
   w(59, 'Khev', 'choirs', 1460, 880, 9),
-  w(60, 'Oolm', 'choirs', 1340, 1160, 7),
-  w(61, 'Thrae', 'choirs', 1600, 1280, 6),
+  w(60, 'Oolm', 'choirs', 1340, 1160, 0),
+  w(61, 'Thrae', 'choirs', 1600, 1280, 0),
   w(62, 'Umbrin', 'choirs', 2020, 880, 8),
-  w(63, 'Hlass', 'choirs', 2130, 1200, 5),
-  w(64, 'Vesh', 'choirs', 1860, 1300, 4),
-  w(65, 'Ndra', 'choirs', 1980, 1080, 6),
+  w(63, 'Hlass', 'choirs', 2130, 1200, 0),
+  w(64, 'Vesh', 'choirs', 1860, 1300, 0),
+  w(65, 'Ndra', 'choirs', 1980, 1080, 0),
 
   w(66, 'Haskar', 'marches', 600, 1110, 15, 'Where the families of the Marches swear their oaths before the High Seat. The centre is weak; the oaths are not.', true),
   w(67, 'Oathstone', 'marches', 400, 930, 6),
   w(68, 'Grimhold', 'marches', 860, 970, 7),
-  w(69, 'Varga', 'marches', 220, 1190, 4),
-  w(70, 'Thorn', 'marches', 450, 1270, 3),
-  w(71, 'Kettle', 'marches', 1020, 1190, 5),
-  w(72, 'Sworn Hill', 'marches', 770, 1280, 4),
-  w(73, 'Ironwake', 'marches', 100, 1020, 5),
+  w(69, 'Varga', 'marches', 220, 1190, 0),
+  w(70, 'Thorn', 'marches', 450, 1270, 0),
+  w(71, 'Kettle', 'marches', 1020, 1190, 0),
+  w(72, 'Sworn Hill', 'marches', 770, 1280, 0),
+  w(73, 'Ironwake', 'marches', 100, 1020, 0),
 
   w(74, 'Lastlight', null, 1070, -860, 2, 'Ruled by the grandchildren of the last Hegemony garrison. It still flies the old flag and obeys no one.'),
   w(75, 'Nimbus', null, -130, -880, 1, 'Habitats in the clouds of a gas giant, which declared themselves free when the lanes went dark.'),
@@ -161,29 +161,30 @@ export const midName = (e: EmpId) => EMPIRES[e].name.replace(/^The /, 'the ');
 
 export const realmWorld = (id: number) => REALM.find((r) => r.id === id);
 export const capitalOf = (e: EmpId) => REALM.find((r) => r.emp === e && r.cap);
+/** Every world an empire claims, settled or not. */
 export const worldsOf = (e: EmpId) => REALM.filter((r) => r.emp === e);
+/** The worlds an empire has actually settled. Most of the region is still empty: the Sundering emptied many worlds. */
+export const settledOf = (e: EmpId) => worldsOf(e).filter((r) => r.pop > 0);
 
-/** Each empire's old network: lanes joining all its worlds, built outward from its capital along the shortest hops, nearest first. */
-const NETWORK: { a: number; b: number; emp: EmpId }[] = (() => {
+/** Lanes joining a set of worlds, built outward from the first along the shortest hops, nearest first. */
+function grow(W: RealmWorld[], e: EmpId) {
   const L: { a: number; b: number; emp: EmpId }[] = [];
-  for (const e of Object.keys(EMPIRES) as EmpId[]) {
-    const W = worldsOf(e), cap = W.find((r) => r.cap);
-    if (!cap) continue;
-    const In = [cap], out = W.filter((r) => r !== cap);
-    while (out.length) {
-      let best: [RealmWorld, RealmWorld, number] | null = null;
-      for (const a of In) for (const b of out) { const d = Math.hypot(a.x - b.x, a.y - b.y); if (!best || d < best[2]) best = [a, b, d]; }
-      const [a, b] = best!;
-      L.push({ a: a.id, b: b.id, emp: e });
-      In.push(b); out.splice(out.indexOf(b), 1);
-    }
+  const In = W.slice(0, 1), out = W.slice(1);
+  while (out.length) {
+    let best: [RealmWorld, RealmWorld, number] | null = null;
+    for (const a of In) for (const b of out) { const d = Math.hypot(a.x - b.x, a.y - b.y); if (!best || d < best[2]) best = [a, b, d]; }
+    const [a, b] = best!;
+    L.push({ a: a.id, b: b.id, emp: e });
+    In.push(b); out.splice(out.indexOf(b), 1);
   }
   return L;
-})();
+}
+const byCapital = (W: RealmWorld[]) => [...W.filter((r) => r.cap), ...W.filter((r) => !r.cap)];
+const EMP_IDS = Object.keys(EMPIRES) as EmpId[];
 /** How many lanes each empire still keeps lit, nearest its capital first. The Sundering left everyone short of lanes. */
-const LIT: Record<EmpId, number> = { hearth: 0, throne: 2, houses: 2, ports: 2, integrate: 2, vantor: 3, choirs: 2, marches: 1 };
-/** The lanes other empires keep lit. */
-export const REALM_LANES = NETWORK.filter((l) => NETWORK.filter((m) => m.emp === l.emp).indexOf(l) < LIT[l.emp]);
+const LIT: Record<EmpId, number> = { hearth: 0, throne: 1, houses: 2, ports: 2, integrate: 2, vantor: 3, choirs: 2, marches: 1 };
+/** The lanes other empires keep lit, between worlds they have settled. */
+export const REALM_LANES = EMP_IDS.flatMap((e) => grow(byCapital(settledOf(e)), e).slice(0, LIT[e]));
 
 /**
  * The Old Trunk: the Hegemony's great highway, from the Antari Houses through Hearth to the Khlalomn Choirs. It went

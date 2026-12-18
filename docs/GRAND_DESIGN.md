@@ -406,3 +406,4 @@ What comes:
 | 2026-12-18 | Colonization costs an absurd amount; debt and credit are built to pay for it | Forces the player into the system of debt and credit, so whom you owe becomes a political choice. |
 | 2026-12-18 | Rising expectations for colonies and companies | Playtests showed the game getting easier with time. |
 | 2026-12-18 | No dark-lane network; one dark highway only (the Old Trunk) | Empires should build their own paths, like railroads. A full network of old lanes would just be retraced every game. |
+| 2026-12-18 | The region starts lightly settled and short of lanes: your realm has three colonies, each empire a capital and a few worlds, and most claimed worlds lie empty since the Sundering | The owner's call, so that colonization plays a bigger role. |

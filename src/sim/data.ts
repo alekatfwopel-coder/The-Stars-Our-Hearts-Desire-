@@ -249,7 +249,7 @@ export function newGame(seed: number): GameState {
       colony(1, 'Tarrow', 300, 215, 18, 0.9, 65, C(true, false, true, true), 'Ilse Varn', 'loyalist', false, 'Grain world settled by the first wave, proud of its loyalty.'),
       colony(2, 'Kessa Ring', 690, 195, 14, 1.2, 55, C(true, true, false, false), 'Oran Duque', 'mercantile', false, 'Mining habitat run by its merchant houses.'),
       colony(3, 'Velan Reach', 330, 470, 12, 1, 45, C(true, false, false, false), 'Sava Hen', 'autonomist', true, 'An ancient Antari seat. The Antar ruled this sector before humans came; now they are a minority across the cluster and the majority only here.'),
-      colony(4, 'Dunmore', 760, 445, 6, 1, 60, C(true, true, true, true), 'Pell Okoro', 'corrupt', false, 'A young frontier colony that still leans on the centre.'),
+      makeSystem({ id: 4, name: 'Dunmore', k: 'wild', x: 760, y: 445, prod: 1, desc: 'A world close to Hearth whose colony withered in the Sundering, when the lanes went dark and the supply ships stopped. Its domes still stand, empty.' }),
       makeSystem({ id: 5, name: 'Brisk', k: 'site', x: 560, y: 85, res: 'Ore' }),
       makeSystem({ id: 6, name: "Halden's Drift", k: 'site', x: 125, y: 335, res: 'Volatiles' }),
       makeSystem({ id: 7, name: 'Corvo', k: 'site', x: 545, y: 565, res: 'Ice' }),
