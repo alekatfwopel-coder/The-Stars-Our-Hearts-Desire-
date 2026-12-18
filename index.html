@@ -11,14 +11,18 @@
 </head>
 <body>
 <header class="top">
-  <div class="brand"><h1>The Stars Our Hearts Desire</h1><div class="tag">Space government simulator · prototype</div></div>
+  <div class="brand"><div id="crest"></div><div><h1>The Stars Our Hearts Desire</h1><div class="tag">The Hearth Restoration</div></div></div>
   <div class="clock" id="clock"></div>
   <div class="stats" id="stats"></div>
 </header>
 <main class="wrap">
   <div class="left">
     <section class="mapbox" aria-label="Star map">
-      <button class="pausedchip" id="pausedchip" data-a="pause" hidden>Paused · press Space or click to resume</button>
+      <div class="atlasbar">
+        <strong>Star Atlas</strong>
+        <div role="group" aria-label="Map layer" id="layers"></div>
+      </div>
+      <button class="pausedchip" id="pausedchip" data-a="pause" hidden>Paused</button>
       <svg id="map" viewBox="0 0 1000 650" role="img" aria-label="Map of the region"><g id="map-bg"></g><g id="map-fg"></g></svg>
       <div class="mapbar">
         <div class="hint" id="hint"></div>

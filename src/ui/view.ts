@@ -9,11 +9,14 @@ import {
   type ProgKey, type CoId, type EmpId, type Econ, type EventType, type GameState, type IndKey, type Obl, type Pressure, type RealmWorld, type Sys,
 } from '../sim';
 import { nextHint } from './guide';
+import { seals, engraving } from './insignia';
 import { lk } from './tips';
 
 export type Tab = 'pet' | 'pol' | 'sys' | 'log';
 export interface Attn { pets: number[]; sys: number[]; year: boolean; flash: number | null }
 export interface UI {
+  layer?: 'realm' | 'trade' | 'navy';
+  voice?: 'hearth' | CoId | 'local';
   tab: Tab; sel: number; pick: number | null; pickTo: number | null;
   bids: IndKey | null; // the industry whose charter bids are open in the policy panel
   hideOver: boolean; ask: boolean; paused: boolean; speed: number;
@@ -41,8 +44,13 @@ const COLC: Record<number, [string, string]> = {
   13: ['#cfe6f5', '#3d6f99'], 14: ['#e2f0c4', '#6c8f3a'], 15: ['#f3d2c4', '#a0573f'], 16: ['#efe0c8', '#8f7046'], 17: ['#dcebc8', '#62804a'], 18: ['#d8dde8', '#5d6a86'], 19: ['#e8d8f0', '#7b5a96'],
 };
 const colc = (id: number) => COLC[id] ?? COLC[1 + (id % 4)];
+
+export function layers(ui: UI) {
+  return Object.entries({realm: 'Jurisdiction', trade: 'Commerce', navy: 'Defence'}).map(([key,label]) =>
+    `<button data-a="layer" data-layer="${key}" aria-pressed="${(ui.layer ?? 'realm') === key}">${label}</button>`).join('');
+}
 const B = REGION_BOX;
-const STARS = (() => { let s = 11; const r = () => (s = (s * 16807) % 2147483647) / 2147483647; return Array.from({ length: 900 }, () => [B.x + r() * B.w, B.y + r() * B.h, r() * 1.4 + 0.3, r() * 0.55 + 0.2]); })();
+const STARS = (() => { let s = 11; const r = () => (s = (s * 16807) % 2147483647) / 2147483647; return Array.from({ length: 1320 }, (_, i) => [i < 420 ? r() * 1000 : B.x + r() * B.w, i < 420 ? r() * 650 : B.y + r() * B.h, r() * 1.4 + 0.3, r() * 0.55 + 0.2]); })();
 const grad = (id: string, a: string, b: string) => `<radialGradient id="${id}" cx=".35" cy=".32" r=".75"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></radialGradient>`;
 const rad = (s: Sys) => (s.k === 'cap' ? 21 : s.k === 'col' ? Math.min(19, 9 + s.pop / 3) : s.k === 'site' ? 9 : s.k === 'wild' ? 8 : 17);
 
@@ -85,7 +93,7 @@ const realmRad = (r: RealmWorld) => (r.cap ? 13 : r.pop ? Math.min(11, 5 + r.pop
 const empName = (e: EmpId, s: number) => { const [x, y] = EMPIRES[e].label; return `<text class="emp" x="${x}" y="${y}" text-anchor="middle" style="fill:${EMPIRES[e].color};font-size:${(20 * s).toFixed(0)}px">${esc(EMPIRES[e].name.toUpperCase())}</text>`; };
 
 /**
- * The part of the map that changes only when you zoom: the stars, and the other realms (which don't act yet).
+ * Background layer with the stars and foreign realms, also updated after annual investment.
  * Kept apart from map() so it isn't rebuilt every frame.
  */
 export function mapBg(S: GameState, ui: UI) {
@@ -95,6 +103,9 @@ export function mapBg(S: GameState, ui: UI) {
   <radialGradient id="neb2"><stop offset="0" stop-color="#7a3d52" stop-opacity=".34"/><stop offset="1" stop-color="#7a3d52" stop-opacity="0"/></radialGradient></defs>`);
   W.push('<ellipse cx="300" cy="300" rx="380" ry="220" fill="url(#neb)"/><ellipse cx="880" cy="560" rx="260" ry="170" fill="url(#neb2)"/>'
     + '<ellipse cx="-700" cy="-300" rx="700" ry="420" fill="url(#neb)" opacity=".7"/><ellipse cx="1700" cy="1000" rx="650" ry="380" fill="url(#neb)" opacity=".6"/><ellipse cx="1600" cy="-500" rx="600" ry="300" fill="url(#neb2)" opacity=".6"/>');
+  const hearth = S.sys[0];
+  if (!far) W.push([90,180,270,360,450,540].map(r =>
+    `<circle cx="${hearth.x}" cy="${hearth.y}" r="${r}" fill="none" stroke="#a6dbeb18"/>`).join(''));
   W.push(STARS.map((t) => `<circle cx="${t[0].toFixed(0)}" cy="${t[1].toFixed(0)}" r="${(t[2] * Math.sqrt(s)).toFixed(2)}" fill="#fff" opacity="${t[3].toFixed(2)}"/>`).join(''));
   const others = (Object.keys(EMPIRES) as EmpId[]).filter((e) => e !== HOME);
   for (const e of others) W.push(`<g fill="${EMPIRES[e].color}" opacity=".1">${foreignColonies(S, e).map((r) => `<circle cx="${r.x}" cy="${r.y}" r="175"/>`).join('')}</g>`);
@@ -122,15 +133,16 @@ export function mapBg(S: GameState, ui: UI) {
 /** Your realm, live: lanes, worlds, the fleet. */
 export function map(S: GameState, ui: UI, E: Econ) {
   const W: string[] = [], s = glyphScale(ui), far = ui.view.w / 1000 >= FAR, sw = (v: number) => (v * s).toFixed(1);
+  const trade = ui.layer === 'trade', defence = ui.layer === 'navy';
   const mine = S.sys.filter((x) => x.k === 'cap' || (x.k === 'col' && !x.sec && !x.unaligned) || x.k === 'site');
-  W.push(`<g fill="${EMPIRES[HOME].color}" opacity=".06">${mine.map((x) => `<circle cx="${x.x}" cy="${x.y}" r="175"/>`).join('')}</g>`);
+  W.push(`<g fill="${EMPIRES[HOME].color}" opacity="${trade || defence ? 0.015 : 0.055}">${mine.map((x) => `<circle cx="${x.x}" cy="${x.y}" r="175"/>`).join('')}</g>`);
   if (far) W.push(empName(HOME, s));
   const M = pirateBase(S);
-  W.push(`<circle cx="${M.x}" cy="${M.y}" r="260" fill="#ff5964" fill-opacity="${Math.min(0.12, 0.02 + S.pir.str / 150).toFixed(3)}" stroke="#ff5964" stroke-opacity=".35" stroke-width="${sw(1)}" stroke-dasharray="${sw(4)} ${sw(9)}"/>`);
+  if (!trade) W.push(`<circle cx="${M.x}" cy="${M.y}" r="260" fill="#ff5964" fill-opacity="${Math.min(0.12, 0.02 + S.pir.str / 150).toFixed(3)}" stroke="#ff5964" stroke-opacity=".35" stroke-width="${sw(1)}" stroke-dasharray="${sw(4)} ${sw(9)}"/>`);
   for (const d of S.dark) W.push(darkLine(sys(S, d.a), sys(S, d.b), s));
   for (const l of S.lanes) {
     const a = sys(S, l.a), b = sys(S, l.b), u = E.use[Math.min(l.a, l.b) + '-' + Math.max(l.a, l.b)] || 0;
-    W.push(`<line class="ln ln-${l.o}" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke-width="${sw(2 + Math.min(7, u / 35))}" opacity=".85"/>`);
+    W.push(`<line class="ln ln-${l.o}" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke-width="${sw(trade ? 2 + Math.min(10, u / 22) : 1.7)}" opacity="${defence ? .35 : .85}"/>`);
   }
   if (ui.pick != null && ui.pickTo != null) {
     const a = world(S, ui.pick), b = world(S, ui.pickTo);
@@ -166,7 +178,11 @@ export function map(S: GameState, ui: UI, E: Econ) {
     if (ui.sel === x.id && ui.tab === 'sys') g += `<circle r="${r + 17}" fill="none" stroke="#f1e6cc" stroke-width="1.5" stroke-dasharray="6 5"/>`;
     if (ui.pick === x.id) g += `<circle r="${r + 17}" fill="none" stroke="#3cc3cb" stroke-width="2.5"/>`;
     if (ui.attn.sys.includes(x.id)) g += `<circle class="attn-ring" r="${r + 24}"/>`;
-    const sub = x.k === 'cap' ? 'Capital' : x.k === 'col' ? (x.unaligned ? 'Free settlement' : x.sec ? 'Independent' : `Goodwill ${r0(x.gw)}`)
+    if (defence && S.war?.front === x.id) g += `<circle r="${r+28}" fill="none" stroke="var(--pir)" stroke-width="4"/>`;
+    const sub = defence && S.war?.front === x.id ? 'Battle in ' + (S.war.battle - S.day) + ' days'
+      : defence && x.k === 'col' ? `Militia ${r1(militia(S,x))}`
+      : trade && x.k === 'col' ? `${r1(x.pop)}m · ${x.by && x.by !== 'state' && x.by !== 'ind' ? CO[x.by].short : x.unaligned ? 'Free' : 'Local'}`
+      : x.k === 'cap' ? 'Capital' : x.k === 'col' ? (x.unaligned ? 'Free settlement' : x.sec ? 'Independent' : `Goodwill ${r0(x.gw)}`)
       : x.k === 'site' ? x.res + (x.dev === 'state' ? ' · state' : x.dev ? ' · ' + CO[x.dev].short : '')
       : x.k === 'wild' ? (x.found >= 0 ? `${x.by === 'state' ? 'Your colonists' : x.by === 'ind' ? 'Settlers' : CO[x.by as CoId].short} in ${x.found - S.day} days` : 'Unsettled') : `Pirates ${r1(S.pir.str)}`;
     W.push(`<g class="sys" data-a="sel" data-id="${x.id}" data-tip="sys:${x.id}" transform="translate(${x.x},${x.y}) scale(${s.toFixed(3)})" tabindex="0" role="button" aria-label="${esc(x.name)}">${g}<circle class="hit" r="38"/><text class="lbl" y="${r + 28}" text-anchor="middle">${esc(x.name)}</text>${far ? '' : `<text class="sub" y="${r + 49}" text-anchor="middle">${esc(sub)}</text>`}</g>`);
@@ -185,7 +201,9 @@ export function hint(S: GameState, ui: UI) {
     const old = S.sys[ui.pickTo] && darkOf(S, ui.pick, ui.pickTo);
     return `<span><b>${esc(a.name)} – ${esc(b.name)}</b>${old ? ' (the Old Trunk, half price)' : ''}: ${c.ok ? `${c.cost} cr` : esc(c.why)}</span>${c.ok ? `<button data-a="build">${old ? 'Relight' : 'Build'} for ${c.cost} cr</button>` : ''}<button data-a="cancelPick">Cancel</button>`;
   }
-  return `<span>Lanes: <b class="k-state">state</b> · <b class="k-mer">Meridian</b> · <b class="k-ost">Ostrevan</b> · <b class="k-ind">independent</b>. Thicker means more traffic. <span class="tt" data-tip="t:dark">Dashed</span> = the Old Trunk, a dark highway: half price to relight. Ring = goodwill. <b class="k-pir">Red zone</b> = pirate reach. Scroll to zoom out to the whole region, drag to move. Hover anything for details; <b>middle-click</b> a tooltip to lock it and explore further.</span>`;
+  if (ui.layer === 'navy') return `<span><span class="tt" data-tip="t:militia">Militia</span> strength · <b class="k-pir">Pirate reach and contested ports</b> · <span class="tt" data-tip="fleet">Fleet stores ${r0(S.fleet.stores)} days</span></span>`;
+  if (ui.layer !== 'trade') return `<span>Rings show goodwill · <b class="k-pir">Pirate reach</b> · Drag to pan, scroll to zoom</span>`;
+  return `<span>Lanes: <b class="k-state">state</b> · <b class="k-mer">Meridian</b> · <b class="k-ost">Ostrevan</b> · <b class="k-ind">independent</b>. Thicker means more traffic. <span class="tt" data-tip="t:dark">Dashed</span> = the Old Trunk, a dark highway: half price to relight. Population in millions.</span>`;
 }
 
 export function glance(S: GameState, ui: UI) {
@@ -196,13 +214,16 @@ export function glance(S: GameState, ui: UI) {
 
 /* ---------- panel ---------- */
 export function tabs(S: GameState, ui: UI) {
-  const t: [Tab, string][] = [['pet', `Desk${S.pets.length ? ` (${S.pets.length})` : ''}`], ['pol', 'Policy'], ['sys', world(S, ui.sel)?.name ?? 'System'], ['log', 'Log & settings']];
+  const t: [Tab, string][] = [['pet', `Council${S.pets.length ? ` (${S.pets.length})` : ''}`], ['pol', 'Chancery'], ['sys', world(S, ui.sel)?.name ?? 'System'], ['log', 'Journal']];
   const glow = (k: Tab) => (k === 'pet' && ui.tab !== 'pet' && ui.attn.pets.length ? ' class="attn"' : '');
-  return t.map(([k, l]) => `<button data-a="tab" data-t="${k}" aria-selected="${ui.tab === k}"${glow(k)}>${esc(l)}</button>`).join('');
+  return '<button class="back-atlas" data-a="atlas">Atlas ↑</button>' + t.map(([k, l]) => `<button data-a="tab" data-t="${k}" aria-selected="${ui.tab === k}"${glow(k)}>${esc(l)}</button>`).join('');
 }
 
 export function panel(S: GameState, ui: UI, E: Econ) {
-  return warPanel(S) + guide(S, ui, E) + (ui.tab === 'pet' ? desk(S, ui) : ui.tab === 'pol' ? policy(S, ui, E) : ui.tab === 'sys' ? system(S, ui, E) : logTab(S, ui));
+  const office = ui.tab === 'pol' ? `<div class="folio">${engraving}<h2>The Chancery</h2>
+    <nav aria-label="Cabinet papers">${Object.entries({industries:'Industries',rates:'Rates',auth:'Authority',programs:'Programs',books:'Accounts',treasury:'Treasury','co-mer':'Meridian','co-ost':'Ostrevan'}).map(([id,label])=>`<button data-a="tab" data-t="pol" data-f="${id}">${label}</button>`).join('')}</nav></div>`
+    : ui.tab === 'pet' ? chamber(S, ui) : ui.tab === 'log' ? '<h2>Journal &amp; settings</h2>' : '';
+  return warPanel(S) + office + guide(S, ui, E) + (ui.tab === 'pet' ? desk(S, ui) : ui.tab === 'pol' ? policy(S, ui, E) : ui.tab === 'sys' ? system(S, ui, E) : logTab(S, ui));
 }
 
 /** The first-game hint whose moment has come, if any. */
@@ -222,6 +243,24 @@ function warPanel(S: GameState) {
     <p>Battle in ${w.battle - S.day} days. Navy ${r1(f.navy)} + militia ${r1(f.local)} against ${f.enemy}. Current odds ${pct(f.odds)}%. First to two wins.</p>
     <div class="btns"><button data-a="fleet" data-id="${c.id}"${dis(fleetAt(S) === c.id)}>Defend ${c.name} (${fleetEta(S, c.id)} days)</button>
     <button data-a="concede">Concede (40 cr a year for three years)</button></div></div>`;
+}
+
+function chamber(S: GameState, ui: UI) {
+  const local = S.pets.find(p => p.p.c != null)?.p.c;
+  const c = local == null ? undefined : S.sys[local];
+  const voices = [
+    {id:'hearth', name:'Hearth', icon:0, stat: `${S.auth} authority`, tip:'auth',
+      detail: `${avail(S)} cr available this year. ${r0(S.reserve)} cr in reserve.`, target:'books'},
+    ...COS.map((co,i) => ({id:co, name:CO[co].short, icon:i+1, stat:`${r0(S.co[co].op)} opinion`, tip:'op:'+co,
+      detail:`${CO[co].name} · ${r0(coPower(S,co))} political weight · ${r0(S.co[co].cash)} cr in cash`, target:'co-'+co})),
+    ...(c ? [{id:'local',name:c.name,icon:2,stat:`${r0(c.gw)} goodwill`,tip:'gw:'+c.id,
+      detail:`${c.name} · Governor ${c.gov.name} · ${constituency(c.gov)}`,target:''}] : [])
+  ];
+  const v = voices.find(a=>a.id === ui.voice) ?? voices[0];
+  return `<section class="chamber"><div class="rubric">Hearth Restoration · Year ${yearOf(S)}</div><h2>Council Chamber</h2>
+    <div class="delegates">${voices.map(a=>`<button data-a="voice" data-voice="${a.id}" aria-pressed="${a===v}"><span>${seals[a.icon]}</span>${esc(a.name)}<small data-tip="${a.tip}">${a.stat}</small></button>`).join('')}</div>
+    <button class="dossier" ${v.target ? `data-a="tab" data-t="pol" data-f="${v.target}"` : `data-a="sel" data-id="${local}"`}>${esc(v.detail)} →</button>
+    ${S.pets.length ? `<button class="rubric jump" data-a="tab" data-t="pet" data-f="pet-${S.pets[0].id}">Pending petitions · ${S.pets.length} ↓</button>` : ''}</section>`;
 }
 
 function desk(S: GameState, ui: UI) {
@@ -357,8 +396,8 @@ function policy(S: GameState, ui: UI, E: Econ) {
       }).join('')}</div>
       <p class="small">${lk(IND_INFO[k][S.ind[k]])}</p>${held}${ui.bids === k ? bids(S, k) : ''}</div>`;
   }).join('');
-  return `<div class="card"><h3>Who runs what</h3><p class="small" style="margin-top:0">Monopolies are hard to change. Making an open market a monopoly takes great political effort; giving up a state monopoly is cheaper, but winning it back is hard. After a change, an industry stays as it is for ${LOCK_YEARS} years. Charters run ${CHARTER_YEARS} years; when one runs out you can renew it, give it to the other company or open the market without spending authority.</p>${ind}</div>
-  <div class="card"><h3>Rates</h3>
+  return `<div class="card" id="industries"><h3>Who runs what</h3><p class="small" style="margin-top:0">Monopolies are hard to change. Making an open market a monopoly takes great political effort; giving up a state monopoly is cheaper, but winning it back is hard. After a change, an industry stays as it is for ${LOCK_YEARS} years. Charters run ${CHARTER_YEARS} years; when one runs out you can renew it, give it to the other company or open the market without spending authority.</p>${ind}</div>
+  <div class="card" id="rates"><h3>Rates</h3>
     <div class="rl"><label for="tariff" class="tt" data-tip="t:tariff">Tariff on trade</label><b id="tariffV">${S.tariff}%</b></div><input type="range" id="tariff" data-in="tariff" min="0" max="30" step="1" value="${S.tariff}">
     <div class="rl"><label for="toll" class="tt" data-tip="t:toll">Toll on state lanes</label><b id="tollV">${S.toll}%</b></div><input type="range" id="toll" data-in="toll" min="0" max="30" step="1" value="${S.toll}">
     <p class="small">Higher tolls earn more per hauler but slow trade along your lanes.</p></div>
@@ -478,7 +517,7 @@ function system(S: GameState, ui: UI, E: Econ) {
       <div class="row"><span>How productive its people will be</span><span>${s.prod}× a worker at Hearth</span></div>`}
       <div class="btns">${s.found < 0 && !chartered ? `<button data-a="colonize" data-id="${s.id}"${dis(short > 0)}>Found a colony (${COLONY_COST} cr)</button>` : ''}${laneBtn}${fleetBtn}</div>
       ${s.found < 0 && chartered ? `<p class="small">${lk(`Colonization is chartered to ${CO[holder(S, 'colonies')!].name}: only it may found a colony here, with its own money, when it can afford to.`)}</p>`
-      : s.found < 0 ? `<p class="small">${lk((S.ind.colonies === 'open' ? 'Colonization is open: the companies and free settlers may get here first. ' : '') + (short > 0 ? `You have ${avail(S)} cr of this year's budget: ${short} cr short. Borrow it (Ostrevan loans, treasury bonds or Meridian), draw on the reserve, or take an advance; the Treasury card on the Policy tab has all of them.` : `You have the money. ${COLONISTS} million colonists would land in ${days(v)}, loyal, and grow fast.`))}</p>` : ''}</div>`;
+      : s.found < 0 ? `<p class="small">${lk((S.ind.colonies === 'open' ? 'Colonization is open: the companies and free settlers may get here first. ' : '') + (short > 0 ? `You have ${avail(S)} cr of this year's budget: ${short} cr short. Borrow it (Ostrevan loans, treasury bonds or Meridian), draw on the reserve, or take an advance; the Treasury card on the Chancery tab has all of them.` : `You have the money. ${COLONISTS} million colonists would land in ${days(v)}, loyal, and grow fast.`))}</p>` : ''}</div>`;
   }
   if (s.unaligned) return `<div class="card"><h2>${esc(s.name)}</h2><p data-tip="t:colony">Free settlement · ${r1(s.pop)}m people. It trades with you but pays no taxes and adds no standing. The assembly must agree to join.</p>
     <div class="btns"><button data-a="accession" data-id="${s.id}">Request terms</button>${fleetBtn}${laneBtn}</div></div>`;
