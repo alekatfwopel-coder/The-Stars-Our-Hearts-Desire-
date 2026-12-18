@@ -21,7 +21,7 @@ const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
 
 describe('phase 4: politics at home', () => {
   it('plays noticeably differently under the crown and under an assembly', () => {
-    const seeds = [11, 22, 33];
+    const seeds = [11, 22, 33, 44, 55, 66]; // monarchs change only when one dies, so a few games are not enough
     const run4 = (bot: string, asm: boolean) => seeds.map((s) => play(bot, s, asm));
     const stM = run4('statist', false), stA = run4('statist', true), exM = run4('expander', false), exA = run4('expander', true);
     // The crown's blocs back a state-run economy; the assembly's back an open one. The same policy earns opposite authority.
@@ -31,7 +31,7 @@ describe('phase 4: politics at home', () => {
     expect(mean([...stA, ...exA].map((r) => r.leaders))).toBeGreaterThan(3 * mean([...stM, ...exM].map((r) => r.leaders)));
     // Colonies sit in the assembly, and are happier for it.
     expect(mean(exA.map((r) => r.gw))).toBeGreaterThan(mean(exM.map((r) => r.gw)));
-  }, 60000);
+  }, 120000);
 
   it('moves a colony down and up the ladder, each time with a reason on the record', () => {
     const S = newGame(11), c = S.sys[1];

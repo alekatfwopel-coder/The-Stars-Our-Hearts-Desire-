@@ -1,6 +1,7 @@
 // Shared helpers and the economic model. Everything here reads state; the
 // only writers are note/emit/led/coOp, which make small bookkeeping changes.
-import { customs, RIVALS } from './neighbours';
+import { customs, RIVALS, transit } from './neighbours';
+import { abroadIncome, abroadPress } from './abroad';
 /** Years of support a colony founded with construction materials needs (gateways.ts). */
 const KIT_SUPPORT_YEARS = 5;
 import { OBL, OBLS, IMPOSABLE, OUTSIDE, ARMS, CO, COMPANY_TOWN_CUT, TRADE_INDS, COLONY_OUTFIT, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, COS, EXPECT_CO, EXPECT_COL, FLEET_SPEED, PROG, PROG_RAMP, YEAR } from './data';
@@ -241,9 +242,10 @@ export function econ(S: G): Econ {
       base: I.base[0] + total * I.base[1],
       ships: has('ships') ? total * I.shipsCut : 0,
       arms: has('arms') ? pop * 0.15 : 0,
-      tolls: toll[co],
+      tolls: toll[co] + (has('lanes') ? RIVALS.reduce((a, id) => a + transit(S.neighbours[id]), 0) : 0),
       works: S.sys.filter((s) => s.dev === co).length * 10,
       colonies: townsOf(S, co).reduce((a, c) => a + outOf(c) * COMPANY_TOWN_CUT, 0),
+      abroad: abroadIncome(S, co),
     };
     // A charter holder pays you its share of what it earns from the chartered industry.
     paid[co] = chartersOf(S, co).reduce((a, k) => a + ci[co][earnsFrom(k)] * S.charters[k]!.share, 0);
@@ -331,6 +333,7 @@ export function coPress(S: G, co: CoId): Pressure[] {
   if (theirs) push(`Charters you gave ${CO[rival(co)].short}`, -theirs * 0.75 * I.care);
   if (ns) push('State monopolies shutting it out', -ns * I.care);
   if (holder(S, 'lanes') === co) { const n = RIVALS.filter((id) => S.neighbours[id].lanes).length; if (n) push(`Foreign traders pay tolls on its lanes (${n} ${n === 1 ? 'empire' : 'empires'})`, 0.5 * n); }
+  for (const p of abroadPress(S, co)) push(p.t, p.v);
   if (co === 'mer' && S.debt > 0) push('You are a good client', 0.5);
   if (co === 'ost' && S.loans.length) push('You owe it money', 0.5);
   if (co === 'mer' && S.flags.council) push('Its seat on your council', 1);
