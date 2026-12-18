@@ -129,6 +129,9 @@ export function diplomacy(S: G, id: Rival, order: DiplomaticOrder) {
   S.pets = S.pets.filter(p => p.type !== 'treaty' || p.p.realm !== id || !g.treaty);
 }
 
+/** A settled government spends half its cash beyond its reserve and WORKS_KEEP on public works: each 100 cr adds WORKS_PER_100 to a year's growth, WORKS_MAX at most. */
+export const WORKS_KEEP = 200, WORKS_PER_100 = 0.001, WORKS_MAX = 0.01;
+
 /** What a government's tariff brings in a year: more the more partners it trades with. */
 export const dutiesOf = (S: G, g: Government) => Math.round(foreignTariff(g) * (1 + partners(S, g.id).length + (g.treaty ? 1 : 0)) / 4);
 
@@ -167,7 +170,13 @@ function invest(S: G, g: Government) {
     g.decision = `Settled ${target.name}, the nearest empty claim, for ${O.colony} cr${how}.`;
     note(S, `${EMPIRES[g.id].short} settled ${target.name}.`);
   } else if (!target) {
-    g.decision = 'Holding reserves. All its claims are settled.';
+    // With nothing left to settle, it spends half of what it holds beyond its reserve on its own worlds.
+    const works = Math.max(0, Math.floor((g.cash - O.reserve - WORKS_KEEP) / 2)), boost = Math.min(WORKS_MAX, (works / 100) * WORKS_PER_100);
+    if (works > 0) {
+      g.cash -= works;
+      for (const w of worlds) { const s = S.sys[w.id]; if (s.pop) s.pop = Math.round(100 * s.pop * (1 + boost * breed(s))) / 100; }
+      g.decision = `All its claims are settled. Spent ${works} cr on public works, which add ${Math.round(boost * 1000) / 10}% to its growth this year.`;
+    } else g.decision = 'Holding reserves. All its claims are settled.';
   } else if (g.policy === 'hoard') {
     g.decision = `Saving. Its thrift policy settles nothing, not even ${target.name}.`;
   } else {

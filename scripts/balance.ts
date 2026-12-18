@@ -1,7 +1,8 @@
 // Balance check: every bot plays several full games with fixed seeds.
 // Run with `npm run balance`. Exits with an error if a rule below is broken,
 // so CI fails on a change that makes one strategy dominant.
-import { BOTS, playGame } from './bots';
+import { BOTS, playCentury, playGame } from './bots';
+import { EMPIRES, type Rival } from '../src/sim';
 
 const SEEDS = [11, 22, 33, 44, 55, 66];
 const rows: { bot: string; mean: number; min: number; max: number; survived: number; worlds: number; most: number; modes: string[]; assembly: number; down: number; up: number; results: string[] }[] = [];
@@ -48,6 +49,25 @@ if (!VIABLE.some((b) => by[b].survived >= 4 && by[b].assembly >= SEEDS.length / 
 if (!VIABLE.some((b) => by[b].survived >= 4 && by[b].assembly === 0)) problems.push('No viable strategy keeps the crown.');
 if (!VIABLE.some((b) => by[b].down > 0)) problems.push('No viable strategy\'s colonies moved toward home rule.');
 if (!VIABLE.some((b) => by[b].up > 0)) problems.push('No viable strategy\'s colonies moved toward the core.');
+
+// Phase 5: the other empires play a century, and each of them, whatever its monopolies, stays viable: it grows its
+// people by half and settles at least one new world, keeps the patrol it wants, and changes policy at least once.
+const CENTURY_SEEDS = [11, 22];
+console.log('\nA century of the other empires (seeds', CENTURY_SEEDS.join(', ') + '; the settler governs your realm)\n');
+console.log('empire'.padEnd(10), 'yards'.padEnd(8), 'mint'.padEnd(8), 'worlds'.padEnd(9), 'people (millions)'.padEnd(18), 'fleet'.padEnd(7), 'lowest cash'.padEnd(12), 'policies');
+const viableEmp = new Set<string>();
+for (const seed of CENTURY_SEEDS) {
+  const C = playCentury(seed);
+  if (C.years < 100) problems.push(`The century game with seed ${seed} ended after ${C.years} years.`);
+  for (const e of C.empires) {
+    const ok = e.end.pop >= 1.5 * e.start.pop && e.end.worlds > e.start.worlds && e.fleet >= e.patrol && e.policies.length >= 2;
+    if (!ok) problems.push(`${e.id} was not viable over a century (seed ${seed}): worlds ${e.start.worlds}→${e.end.worlds}, people ${Math.round(e.start.pop)}→${Math.round(e.end.pop)}, fleet ${e.fleet} of ${e.patrol}, policies ${e.policies.join('/')}.`);
+    else if (seed === CENTURY_SEEDS[0]) viableEmp.add(e.id);
+    if (seed === CENTURY_SEEDS[0]) console.log(e.id.padEnd(10), e.ships.padEnd(8), e.mint.padEnd(8), `${e.start.worlds}→${e.end.worlds}`.padEnd(9), `${Math.round(e.start.pop)}→${Math.round(e.end.pop)}`.padEnd(18), `${e.fleet}/${e.patrol}`.padEnd(7), String(Math.round(e.low)).padEnd(12), e.policies.join('/'));
+  }
+}
+for (const k of ['ships', 'mint'] as const) for (const m of ['state', 'charter', 'open'])
+  if (![...viableEmp].some((id) => EMPIRES[id as Rival].ind[k] === m)) problems.push(`No viable empire runs its ${k === 'ships' ? 'shipyards' : 'mint'} as ${m}.`);
 
 if (problems.length) {
   console.error('\nBALANCE PROBLEMS:\n- ' + problems.join('\n- '));
