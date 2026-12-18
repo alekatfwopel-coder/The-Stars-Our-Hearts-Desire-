@@ -171,7 +171,7 @@ Private actors produce, carry and sell; you tax, regulate and choose who may do 
 | Colonization | Loyal colonies at your own absurd cost | The holder founds company towns with its own money; they pay it a share, lean its way and owe you less | Companies and free settlers race for worlds; independent-minded colonies that cost you nothing | Built (first version) |
 | Resource sites | State mines | Grants to companies | Prospectors | Partly built |
 | Private force | Only state forces exist | Licensed military companies | Anyone may hire mercenaries | Partly built (mercenaries) |
-| Communications (FTL relays) | Censorship and surveillance | A company sells information | News flows freely, including to rebels | Phase 4 |
+| Communications (FTL relays) | Censorship and surveillance | A company sells information | News flows freely, including to rebels | Built (#47) |
 | Mint and credit | You issue money; risk of inflation | A chartered bank lends to you and gains leverage | Private banks and currencies | Phase 5 |
 | Fuel | You can strand a rebel fleet; widely resented | A company controls the depots | Cheap fuel for everyone | Phase 6 |
 | Emigration | You control who leaves | Companies recruit and ship settlers | People move freely and vote with their feet | Built (#45) |
@@ -325,7 +325,7 @@ Each phase ends with a complete, balanced, playable game. Phases are in order, b
 | 1 | Prove the core | **Built; waiting on playtests.** The same slice, fun and readable for a new player, with two companies bidding for charters. New interface (#32). |
 | 2 | Foundations for scale | **Built** (#6, #20, #37, #38). The same game on a data model that can hold many empires, races and a big map. |
 | 3 | Expansion and the lane network | **Built** (#20–#22, #27, #36, #39–#41). Frontier worlds, the Old Trunk, colonization as a sector, free settlers, colony ships and gateways, lane upkeep and decay, other empires' claims; a game grows from a few worlds to twenty or more. |
-| 4 | Politics at home | **Started** (assembly consent, governors' projects and patrons, Meridian's bargaining, power blocs and the monarch, the constitutional assembly with elections, reform and revolution, the ladder of autonomy, peoples' moods and migration with the emigration sector, four new obligations). Government types, power blocs, leaders, more obligations, the ladder of autonomy. |
+| 4 | Politics at home | **Started** (assembly consent, governors' projects and patrons, Meridian's bargaining, power blocs and the monarch, the constitutional assembly with elections, reform and revolution, the ladder of autonomy, peoples' moods and migration with the emigration sector, four new obligations, the communications sector). Government types, power blocs, leaders, more obligations, the ladder of autonomy. |
 | 5 | Neighbours | **Started** (neighbours that grow and settle, embassies, trade treaties). Rival AI empires in peace: borders, trade, treaties, companies crossing borders. The Antar as a full race. |
 | 6 | War | **Started** (supply at the Maw, limited border wars). Fleets by ownership, supply, battles, occupation, peace treaties, conquered compacts. |
 | 7 | The Sundering | The full designed map: eight empires, four races and their variants, victories, two centuries, the chronicle. |
@@ -460,3 +460,4 @@ What comes:
 | 2026-12-18 | The ladder of autonomy: core province, chartered colony, autonomous colony, protectorate, and puppet; each rung a compact template (#44) | Lets the player trade revenue for loyalty colony by colony, and gives home rule, crises and reconquest lasting consequences. |
 | 2026-12-18 | Peoples' own grievances move goodwill; unhappy peoples migrate; emigration is a three-way sector, state control by default (#45) | Moods should matter. Closing borders adds no new grievance, so the default plays as before; free movement trades leavers for newcomers. |
 | 2026-12-18 | Four new obligations: the official creed, appeals to your courts, emergency aid, your governor (#46) | Phase 4's list. Who appoints the governor is now part of the compact, so the ladder's rungs and negotiation use one rule. |
+| 2026-12-18 | Communications is a three-way sector: state relays (rebels ×0.6, +3 authority, goodwill −0.3, Chancery +1, merchants −2), company relays (the default, no effect), free relays (rebels ×1.3, goodwill +1, merchants +1) (#47) | Phase 4's list. Company relays as the default keep the game as it was until the player chooses. |

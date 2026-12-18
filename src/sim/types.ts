@@ -10,6 +10,7 @@ import type { EmpId } from './region';
 import type { Regime } from './government';
 import type { Rung } from './autonomy';
 import type { Emig } from './migration';
+import type { Comms } from './comms';
 
 export type Obl = 'duty' | 'head' | 'levy' | 'mono' | 'creed' | 'aid' | 'courts' | 'appoint';
 /** Obligations you impose colony by colony (the rest follow your realm-wide policy, or the compact alone). */
@@ -133,8 +134,9 @@ export interface Loan { id: number; left: number; rate: number; pay: number; day
 export interface Bond { id: number; amt: number; rate: number; due: number; day: number }
 
 export interface GameState {
-  v: 31;
+  v: 32;
   player: EmpId;
+  comms: Comms;              // who runs the news relays (comms.ts)
   emig: Emig;                // emigration policy: who may leave, and where they go (migration.ts)
   migr: { moved: number; left: number; came: number }; // millions who moved last year: between your worlds, out of the realm, in from abroad
   regime: Regime;            // your government: its type, its power blocs and its leader (government.ts)             // the empire the player governs; the others are run by the simulation

@@ -7,6 +7,7 @@ import { OBL, OBLS, IMPOSABLE, OUTSIDE, ARMS, CO, COMPANY_TOWN_CUT, TRADE_INDS, 
 import type { CoId, CoIncome, CostKey, Econ, EventType, GameState as G, IndKey, Lane, Mode, Obl, Owner, Pressure, ProgKey, RevKey, Sys, Tone } from './types';
 import { RUNGS } from './autonomy';
 import { peoplePress } from './migration';
+import { COMMS } from './comms';
 
 export const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 export const sys = (S: G, i: number): Sys => S.sys[i];
@@ -284,6 +285,7 @@ export function pressures(S: G, c: Sys, E?: Econ): Pressure[] {
   if (S.war) push('War weariness', -1);
   if (S.regime.type === 'assembly') push('Its deputies sit in your assembly', 2);
   for (const p of peoplePress(S, c)) push(p.t, p.v);
+  if (COMMS[S.comms].gw) push(COMMS[S.comms].why, COMMS[S.comms].gw);
   if (RUNGS[c.rung].gw) push(`${RUNGS[c.rung].why} (${RUNGS[c.rung].name.toLowerCase()})`, RUNGS[c.rung].gw);
   if (c.gov.patron) push(`Governor allied with ${CO[c.gov.patron].short}`, (S.co[c.gov.patron].op - 50) / 50);
   if (c.by === 'mer' || c.by === 'ost') {

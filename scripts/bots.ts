@@ -54,6 +54,7 @@ export const BOTS: Record<string, Bot> = {
   /** Keeps every monopoly, builds its own lanes, refuses Meridian, hunts pirates, funds industrialisation. */
   statist: (S) => {
     program(S, 'industry');
+    if (S.comms !== 'censor' && S.auth >= 40) run(S, { type: 'comms', to: 'censor' }); // runs the relays itself
     answerAll(S, (t) => (['charter', 'loan', 'freeport', 'council', 'tariffcut', 'precedence', 'autonomy'].includes(t) ? 1 : 0));
     // Lights its own gateways, one ship at a time: the colonies first, then the resource sites.
     const next = [2, 3, 5, 7, 6, 8].find((id) => !gateBlock(S, id));
@@ -79,6 +80,7 @@ export const BOTS: Record<string, Bot> = {
   liberal: (S) => {
     opener(S, ['ships', 'arms', 'lanes', 'colonies']);
     if (S.emig !== 'free' && Object.values(S.ind).every((m) => m === 'open')) run(S, { type: 'emigration', to: 'free' }); // and lets people move freely
+    if (S.comms !== 'free' && S.emig === 'free' && S.auth >= 30) run(S, { type: 'comms', to: 'free' }); // and the news
     if (S.regime.type === 'monarchy' && Object.values(S.ind).every((m) => m === 'open') && S.auth >= 60) run(S, { type: 'reform' });
   },
 
