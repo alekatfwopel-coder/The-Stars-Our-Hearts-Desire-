@@ -1,5 +1,6 @@
 // Core data types for the simulation. The whole game state is one plain,
 // JSON-serialisable object (GameState) so it can be saved, loaded and tested.
+import type { War } from './war';
 import type { Government, Rival } from './neighbours';
 import type { LoggedCommand } from './commands';
 
@@ -112,7 +113,8 @@ export interface Loan { id: number; left: number; rate: number; pay: number; day
 export interface Bond { id: number; amt: number; rate: number; due: number; day: number }
 
 export interface GameState {
-  v: 18;
+  v: 19;
+  war: War | null;
   neighbours: Record<Rival, Government>;
   seed: number | null;       // the seed the game started from; null for a game migrated from an older save, which can't be replayed
   rng: number;               // seeded RNG state (see rng.ts)
@@ -174,5 +176,5 @@ export interface Econ {
 }
 export type CoIncome = Record<'base' | 'ships' | 'arms' | 'tolls' | 'works' | 'colonies', number>;
 export type RevKey = 'customs' | 'core' | 'duty' | 'head' | 'mono' | 'arms' | 'tolls' | 'fees_mer' | 'fees_ost' | 'outposts';
-export type CostKey = 'infrastructure' | 'supply' | 'fleet' | 'lanes' | 'yards' | 'arsenal' | 'interest' | 'advance' | 'programs' | 'ostrevan' | 'bonds' | 'settlers';
+export type CostKey = 'campaign' | 'indemnity' | 'infrastructure' | 'supply' | 'fleet' | 'lanes' | 'yards' | 'arsenal' | 'interest' | 'advance' | 'programs' | 'ostrevan' | 'bonds' | 'settlers';
 export interface Pressure { t: string; v: number }

@@ -182,7 +182,7 @@ export function setRate(S: G, which: 'tariff' | 'toll', v: number) {
 }
 
 export function laneCheck(S: G, a: number, b: number): { ok: boolean; cost: number; why?: string } {
-  if (!S.sys[a] || !S.sys[b]) return { ok: false, cost: 0, why: 'That world belongs to another realm. A lane into it needs its consent, and you have no dealings with it yet.' };
+  if (!S.sys[a] || !S.sys[b]) return { ok: false, cost: 0, why: 'That world belongs to another realm. Commercial treaties do not grant lane rights.' };
   const A = sys(S, a), B = sys(S, b), cost = laneCost(S, a, b), h = holder(S, 'lanes');
   if (h) return { ok: false, cost, why: `${CO[h].short} holds the lane charter: only it may build.` };
   if (A.k === 'haven' || B.k === 'haven') return { ok: false, cost, why: 'No one will build a lane to the Maw.' };
@@ -202,7 +202,7 @@ export function buildLane(S: G, a: number, b: number): Msg {
 }
 
 export function moveFleet(S: G, to: number): Msg {
-  if (!S.sys[to]) return 'The navy does not cross into another realm without a reason and a treaty.';
+  if (!S.sys[to]) return 'The navy cannot enter another realm. Defend the contested port on your side of the border.';
   const F = S.fleet;
   if (!F.path.length && F.at === to) return 'The fleet is already there.';
   if (F.path.length) {

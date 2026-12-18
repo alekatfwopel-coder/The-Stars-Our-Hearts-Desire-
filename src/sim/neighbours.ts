@@ -38,5 +38,5 @@ export const customs = (S: G) => RIVALS.reduce((a, id) => a + (S.neighbours[id].
 export const dispatchCost = 60;
 export const pactCost = 10;
 export const pactThreshold = 55;
-export const canTrade = (S: G, g: Government) => !g.treaty && g.relations >= pactThreshold && S.auth >= pactCost;
+export const canTrade = (S: G, g: Government) => S.war?.enemy !== g.id && !g.treaty && g.relations >= pactThreshold && S.auth >= pactCost;
 export const tariffEffect = (S: G) => S.tariff <= 12 ? 1 : S.tariff <= 20 ? -1 : -3;

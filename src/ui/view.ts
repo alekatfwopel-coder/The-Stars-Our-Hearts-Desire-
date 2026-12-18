@@ -2,7 +2,7 @@
 // No game rules live here; anything the player can learn comes from src/sim.
 import {
   AUTH_COST, AUTH_MAX, CHARTER_YEARS, PROG, PROGS, PROG_ABOLISH, PROG_CREEP, PROG_FUND_MAX, PROG_RAMP, PROG_OVER, abolishCost, fundingAt, progE, progMaturity, CO, COS, authPress, IND, IND_INFO, LOCK_YEARS, MODE_LABEL, changeCost, OBL, OBL_DESC, TRAIT, YEAR, armsTerms, assaultOdds, avail, bid, charterPay,
-  score, ambition, constituency, creditFrozen, chartersOf, coPower, coPress, cols, dayOfYear, eff, fleetAt, fleetEta, fleetStr, grantLabel, grantVal, holder, hostile, hullStr, imposed, laneCheck, lev,
+  score, forces, declarationBlock, frontier, ambition, constituency, creditFrozen, chartersOf, coPower, coPress, cols, dayOfYear, eff, fleetAt, fleetEta, fleetStr, grantLabel, grantVal, holder, hostile, hullStr, imposed, laneCheck, lev,
   levyStr, mercStr, militia, negChance, pirPress, pirateBase, patrolReport, pressures, rate, restoreOdds, sumP, sys, yearOf, PETITIONS,
   FOUNDER, COLONISTS, COLONY_COST, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, voyage, BOND_BLOCK, BOND_YEARS, OST_LOAN, OST_YEARS, bondCost, bondRate, bondRoom, creditPress, debtService, instalment, ostCost, ostRate, ostRefusal, totalDebt,
   EMPIRES, HOME, REALM, midName, REALM_LANES, DARK_LANES, darkOf, REGION_BOX, realmWorld, worldsOf, foreignColonies, foreignWorld, currentWorld, canTrade, tradeIncome, tariffEffect, dispatchCost,
@@ -202,7 +202,7 @@ export function tabs(S: GameState, ui: UI) {
 }
 
 export function panel(S: GameState, ui: UI, E: Econ) {
-  return guide(S, ui, E) + (ui.tab === 'pet' ? desk(S, ui) : ui.tab === 'pol' ? policy(S, ui, E) : ui.tab === 'sys' ? system(S, ui, E) : logTab(S, ui));
+  return warPanel(S) + guide(S, ui, E) + (ui.tab === 'pet' ? desk(S, ui) : ui.tab === 'pol' ? policy(S, ui, E) : ui.tab === 'sys' ? system(S, ui, E) : logTab(S, ui));
 }
 
 /** The first-game hint whose moment has come, if any. */
@@ -212,6 +212,16 @@ function guide(S: GameState, ui: UI, E: Econ) {
   const g = h.go;
   return `<div class="card tip" role="note"><div class="who"><span>Hint</span></div><h3>${esc(h.title)}</h3><p>${lk(h.text)}</p>
     <div class="btns"><button data-a="hintok" data-h="${h.id}">Got it</button>${g ? `<button data-a="hintgo" data-h="${h.id}" data-t="${g.tab}"${g.sel != null ? ` data-id="${g.sel}"` : ''}${g.scroll ? ` data-f="${g.scroll}"` : ''}>${esc(g.label)}</button>` : ''}<button data-a="hintoff">Turn hints off</button></div></div>`;
+}
+
+function warPanel(S: GameState) {
+  const w = S.war;
+  if (!w) return '';
+  const c = sys(S, w.front), f = forces(S, w);
+  return `<div class="card"><h3 data-tip="t:war">${EMPIRES[w.enemy].short} at ${c.name} · ${w.wins}–${w.losses}</h3>
+    <p>Battle in ${w.battle - S.day} days. Navy ${r1(f.navy)} + militia ${r1(f.local)} against ${f.enemy}. Current odds ${pct(f.odds)}%. First to two wins.</p>
+    <div class="btns"><button data-a="fleet" data-id="${c.id}"${dis(fleetAt(S) === c.id)}>Defend ${c.name} (${fleetEta(S, c.id)} days)</button>
+    <button data-a="concede">Concede (40 cr a year for three years)</button></div></div>`;
 }
 
 function desk(S: GameState, ui: UI) {
@@ -229,7 +239,7 @@ function desk(S: GameState, ui: UI) {
 }
 
 const RL: Record<string, string> = { customs: 'Treaty receipts', core: 'Core taxes at Hearth', duty: 'Trade duties', head: 'Head tax', mono: 'Shipyard monopoly fees', arms: 'State arms sales', tolls: 'State lane tolls', fees_mer: 'Charter fees from Meridian', fees_ost: 'Charter fees from House Ostrevan', outposts: 'State outposts' };
-const CL: Record<string, string> = { infrastructure: 'Frontier and port upkeep', fleet: 'Fleet upkeep', supply: 'Blockade supply', lanes: 'Lane administration', yards: 'Running state shipyards', arsenal: 'Running state arsenals', interest: 'Interest to Meridian', advance: 'Repaying advances (at year end)', programs: 'Programs', ostrevan: 'Ostrevan loans', bonds: 'Bond interest', settlers: 'Colony support' };
+const CL: Record<string, string> = { campaign: 'Campaign', indemnity: 'Indemnities', infrastructure: 'Frontier and port upkeep', fleet: 'Fleet upkeep', supply: 'Blockade supply', lanes: 'Lane administration', yards: 'Running state shipyards', arsenal: 'Running state arsenals', interest: 'Interest to Meridian', advance: 'Repaying advances (at year end)', programs: 'Programs', ostrevan: 'Ostrevan loans', bonds: 'Bond interest', settlers: 'Colony support' };
 export function books(E: Econ) {
   const rv = Object.entries(E.rev).filter((x) => x[1] >= 0.5), cs = Object.entries(E.cost).filter((x) => x[1] >= 0.5);
   const mx = Math.max(1, ...rv.map((x) => x[1]), ...cs.map((x) => x[1]));
@@ -401,11 +411,14 @@ function realmPanel(S: GameState, r: RealmWorld) {
   if (!r.emp || r.emp === 'hearth') return `<div class="card"><div class="who"><span>Free world</span></div><h2>${esc(r.name)}</h2><p>${esc(r.desc ?? '')}</p>
     ${row('Population', `about ${r.pop} million`)}${row('Belongs to', 'no empire')}</div>`;
   const g = S.neighbours[r.emp];
+  const block = declarationBlock(S, g.id);
+  const dispute = block ? esc(block) : `<button data-a="declare" data-e="${g.id}">Challenge at ${esc(frontier(S, g.id).name)} (20 authority, 60 cr)</button>`;
   const later = `<h3 data-tip="emp:${g.id}">Relations ${g.relations}/100 · ${sg(tariffEffect(S))} a year from tariffs${g.treaty ? ' · +1 for trade' : ''}</h3>
     <p>${g.ships} ships · ${r0(g.cash)} cr held. ${esc(g.decision)}</p>
-    <div class="btns"><button data-a="diplomacy" data-e="${g.id}" data-order="mission"${dis(S.day < g.missionReady || avail(S) < dispatchCost)}>Embassy (60 cr, +15 relations)</button>
+    <div class="btns"><button data-a="diplomacy" data-e="${g.id}" data-order="mission"${dis(S.war?.enemy === g.id || S.day < g.missionReady || avail(S) < dispatchCost)}>Embassy (60 cr, +15 relations)</button>
     ${g.treaty ? `<button data-a="diplomacy" data-e="${g.id}" data-order="withdraw">Leave treaty (−20 relations, lose ${tradeIncome(g)} cr a year)</button>`
-      : `<button data-a="diplomacy" data-e="${g.id}" data-order="trade"${dis(!canTrade(S,g))}>Trade (55 relations, 10 authority, +${tradeIncome(g)} cr a year)</button>`}</div>`;
+      : `<button data-a="diplomacy" data-e="${g.id}" data-order="trade"${dis(!canTrade(S,g))}>Trade (55 relations, 10 authority, +${tradeIncome(g)} cr a year)</button>`}</div>
+    <p data-tip="t:war">Border war · ${dispute}</p>`;
   const I = EMPIRES[r.emp], W = foreignColonies(S, r.emp), pop = W.reduce((a, x) => a + x.pop, 0), claims = worldsOf(r.emp).length - W.length;
   return `<div class="card"><div class="who"><span style="color:${I.color}">${!r.pop ? `Unsettled world claimed by ${esc(midName(r.emp))}` : `${r.cap ? 'Capital' : 'World'} of ${esc(midName(r.emp))}`}</span></div><h2>${esc(r.name)}</h2>${r.desc ? `<p>${esc(r.desc)}</p>` : ''}
     ${r.pop ? row('Population', `about ${r.pop} million`) : `<p>${lk(`No one lives here. ${I.name} claims it as part of the old Hegemony's territory, but has not settled it.`)}</p>`}</div>
