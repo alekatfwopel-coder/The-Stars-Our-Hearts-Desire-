@@ -1,5 +1,5 @@
 // Static content (names, texts) and the starting scenario.
-import type { CoId, GameState, IndKey, Mode, Obl, Sys, Trait } from './types';
+import type { CoId, GameState, IndKey, Mode, Obl, ProgKey, Sys, Trait } from './types';
 
 /** Days in a game year. One year is one budget cycle. */
 export const YEAR = 360;
@@ -55,6 +55,33 @@ export const ARMS: Record<'state' | 'open', { c: number; q: number }> = { state:
 export const AUTH_MAX = 100;
 /** Authority the political moves cost. Changing who runs an industry costs changeCost() in actions.ts. */
 export const AUTH_COST = { negotiate: 20, audit: 10, recall: 20 };
+/** Programs: institutions the state funds. See core.ts (progE) for how funding becomes effect. */
+export interface ProgInfo {
+  name: string;
+  desc: string;   // what it does at full strength
+  est: number;    // authority to establish; abolishing costs PROG_ABOLISH times as much
+  scale: number;  // cr a year of work funding that brings it to 63% strength (diminishing returns)
+}
+export const PROG: Record<ProgKey, ProgInfo> = {
+  welfare: { name: 'Colonial relief', desc: 'Grain, medicine and hardship pay for the colonies. At full strength, goodwill +3 a year in every colony.', est: 20, scale: 40 },
+  industry: { name: 'Industrialisation', desc: 'State credit and engineers for colonial industry. At full strength, colonies grow more productive by 1.2% of their output a year, Hearth by 0.6%.', est: 30, scale: 50 },
+  research: { name: 'Research', desc: 'State laboratories and grants to scholars. At full strength, innovation everywhere +50%.', est: 30, scale: 50 },
+  academy: { name: 'Naval academy', desc: 'Trains officers for the navy. At full strength, warships fight 30% harder.', est: 20, scale: 30 },
+  constabulary: { name: 'Frontier constabulary', desc: 'Patrols the lanes near the Maw. At full strength, pirates grow 60% more slowly.', est: 20, scale: 30 },
+  civil: { name: 'Colonial civil service', desc: 'Clerks and inspectors in every colony. At full strength, colonies pay 80% of obligations outside their compact instead of half.', est: 30, scale: 40 },
+  propaganda: { name: 'Public information office', desc: 'Pamphlets, broadcasts and parades for the government. At full strength, authority +10 a year.', est: 20, scale: 40 },
+  antari: { name: 'Office of Antari affairs', desc: 'Schools, courts and translators for the Antar. At full strength, goodwill +3 a year at Velan Reach, and House Ostrevan warms to you.', est: 20, scale: 25 },
+};
+export const PROGS = Object.keys(PROG) as ProgKey[];
+/** Abolishing a program costs this many times the authority it took to establish. */
+export const PROG_ABOLISH = 3;
+/** A new program's bureaucracy costs this much a year, and grows by PROG_CREEP every year. */
+export const PROG_OVER = 6;
+export const PROG_CREEP = 0.06;
+/** The most a program can spend on its work, in cr a year. */
+export const PROG_FUND_MAX = 150;
+/** Years a new program takes to reach full effect. */
+export const PROG_RAMP = 2;
 /** How long a charter runs before it comes up for renewal. */
 export const CHARTER_YEARS = 10;
 /** After you change who runs an industry, it stays that way for this long. */
@@ -135,9 +162,9 @@ const C = (duty: boolean, head: boolean, levy: boolean, mono: boolean) => ({ dut
 /** A new game. The seed decides everything random in it; the UI picks one, the sim never reads the clock. */
 export function newGame(seed: number): GameState {
   return {
-    v: 5, seed: seed | 0, cmds: [], rng: seed | 0, day: 0, frac: 0, years: 30,
+    v: 6, seed: seed | 0, cmds: [], rng: seed | 0, day: 0, frac: 0, years: 30,
     budget: 160, spent: 0, reserve: 0, debt: 0, adv: 0, auth: 30, tariff: 10, toll: 10,
-    ind: { ships: 'state', lanes: 'state', arms: 'state' }, charters: {}, cooldown: {}, foughtUntil: 0, flags: {},
+    ind: { ships: 'state', lanes: 'state', arms: 'state' }, charters: {}, progs: {}, cooldown: {}, foughtUntil: 0, flags: {},
     sys: [
       makeSystem({ id: 0, name: 'Hearth', k: 'cap', x: 500, y: 330, pop: 40, prod: 1, desc: 'Your capital. Its core taxes are always yours, and the navy is based here.' }),
       colony(1, 'Tarrow', 300, 215, 18, 0.9, 65, C(true, false, true, true), 'Ilse Varn', 'loyalist', false, 'Grain world settled by the first wave, proud of its loyalty.'),

@@ -62,6 +62,11 @@ const RULES: Rule[] = [
     text: "Unspent budget goes to the reserve, which saves less efficiently the larger it grows. Grants, warships and outposts may serve you better. Next year's budget is what your revenue brings in, minus costs.",
     go: { label: 'See the books', tab: 'pol', scroll: 'books' },
   } : null),
+  (S) => (S.reserve >= 300 && !Object.keys(S.progs).length ? {
+    id: 'programs', title: 'Money is piling up in the reserve',
+    text: 'Programs turn money into lasting effects: relief for the colonies, industrialisation, research, a naval academy and more. They cost authority to establish and far more to abolish, and their bureaucracy grows more expensive every year.',
+    go: { label: 'See the programs', tab: 'pol', scroll: 'programs' },
+  } : null),
   (S) => (S.auth >= 50 ? {
     id: 'auth', title: 'You have authority to spend',
     text: 'Authority grows each year and buys political moves: negotiating compacts, recalling governors, changing who runs an industry. It is capped at 100, so unused authority is wasted.',

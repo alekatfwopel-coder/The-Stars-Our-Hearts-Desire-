@@ -1,10 +1,10 @@
 // The clock. advance() moves the world forward in whole days. Slow processes
 // (goodwill, growth, pirate strength, money) change a little every day; Meridian
 // and petitions act monthly; the budget rolls over yearly.
-import { CO, COS, FLEET_SPEED, RENEW_NOTICE, YEAR, AUTH_MAX } from './data';
+import { CO, COS, FLEET_SPEED, PROG_CREEP, RENEW_NOTICE, YEAR, AUTH_MAX } from './data';
 import {
   armsFactor, authPress, bestLane, clamp, coOp, coPress, cols, dist, econ, emit, fleetAt, fleetStr, holder, innov, laneOf, led, lev,
-  militia, note, pirPress, pressures, score, sumP, sys, yearOf,
+  militia, note, pirPress, pressures, progE, score, sumP, sys, yearOf,
 } from './core';
 import { expirePetitions, addPetition, maybePetition } from './petitions';
 import { rand } from './rng';
@@ -31,7 +31,7 @@ export function dailyStep(S: G) {
   }
   const cap = sys(S, 0);
   cap.pop *= 1 + 0.008 * dt;
-  cap.prod += 0.005 * innov(S) * dt;
+  cap.prod += (0.005 * innov(S) + 0.006 * progE(S, 'industry')) * dt;
   colonyStep(S, E, dt);
   pirateStep(S, E, dt);
   fleetStep(S);
@@ -46,7 +46,7 @@ function colonyStep(S: G, E: Econ, dt: number) {
   for (const c of cols(S)) {
     const o = E.out[c.id] || 1;
     c.pop *= 1 + (0.01 + (c.sec ? 0 : (c.gw - 50) / 3000)) * dt;
-    c.prod += Math.min(0.015, (E.tv[c.id] / o) * 0.0015) * innov(S) * dt;
+    c.prod += (Math.min(0.015, (E.tv[c.id] / o) * 0.0015) * innov(S) + 0.012 * progE(S, 'industry')) * dt;
     if (c.sec) continue;
     const d = sumP(pressures(S, c, E));
     c.trend = d;
@@ -143,6 +143,7 @@ function monthly(S: G, E: Econ) {
 
 function yearEnd(S: G) {
   S.auth = clamp(S.auth + sumP(authPress(S)), 0, AUTH_MAX);
+  for (const P of Object.values(S.progs)) P!.over *= 1 + PROG_CREEP; // bureaucratic creep
   const unspent = S.budget - S.spent;
   if (unspent > 0) {
     const dep = unspent * (1 / (1 + S.reserve / 300));

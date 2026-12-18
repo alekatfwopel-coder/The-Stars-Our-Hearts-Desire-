@@ -1,7 +1,7 @@
 // Rendering: pure functions from (game state, UI state) to HTML/SVG strings.
 // No game rules live here; anything the player can learn comes from src/sim.
 import {
-  AUTH_COST, AUTH_MAX, CHARTER_YEARS, CO, COS, authPress, ratePress, IND, IND_INFO, LOCK_YEARS, MODE_LABEL, changeCost, OBL, OBL_DESC, TRAIT, YEAR, armsTerms, assaultOdds, avail, bid, charterPay,
+  AUTH_COST, AUTH_MAX, CHARTER_YEARS, PROG, PROGS, PROG_ABOLISH, PROG_CREEP, PROG_FUND_MAX, PROG_RAMP, abolishCost, progE, progMaturity, CO, COS, authPress, ratePress, IND, IND_INFO, LOCK_YEARS, MODE_LABEL, changeCost, OBL, OBL_DESC, TRAIT, YEAR, armsTerms, assaultOdds, avail, bid, charterPay,
   chartersOf, coPower, coPress, cols, dayOfYear, eff, fleetAt, fleetEta, fleetStr, grantVal, holder, hostile, hullStr, imposed, laneCheck, lev,
   levyStr, mercStr, militia, negChance, pirPress, pressures, rate, restoreOdds, sumP, sys, yearOf, PETITIONS,
   type CoId, type Econ, type EventType, type GameState, type IndKey, type Obl, type Pressure, type Sys,
@@ -153,7 +153,7 @@ function desk(S: GameState, ui: UI) {
 }
 
 const RL: Record<string, string> = { core: 'Core taxes at Hearth', duty: 'Trade duties', head: 'Head tax', mono: 'Shipyard monopoly fees', arms: 'State arms sales', tolls: 'State lane tolls', fees_mer: 'Charter fees from Meridian', fees_ost: 'Charter fees from House Ostrevan', outposts: 'State outposts' };
-const CL: Record<string, string> = { fleet: 'Fleet upkeep', lanes: 'Lane administration', yards: 'Running state shipyards', arsenal: 'Running state arsenals', interest: 'Interest to Meridian', advance: 'Repaying advances (at year end)' };
+const CL: Record<string, string> = { fleet: 'Fleet upkeep', lanes: 'Lane administration', yards: 'Running state shipyards', arsenal: 'Running state arsenals', interest: 'Interest to Meridian', advance: 'Repaying advances (at year end)', programs: 'Programs' };
 export function books(E: Econ) {
   const rv = Object.entries(E.rev).filter((x) => x[1] >= 0.5), cs = Object.entries(E.cost).filter((x) => x[1] >= 0.5);
   const mx = Math.max(1, ...rv.map((x) => x[1]), ...cs.map((x) => x[1]));
@@ -222,6 +222,22 @@ function authority(S: GameState) {
     ${SPEND.map(([t, c]) => `<div class="row"><span class="dim">${t}</span><span class="dim">${c}</span></div>`).join('')}`;
 }
 
+/** The programs card: those running, with their funding, and those you could establish. */
+function programs(S: GameState) {
+  const have = PROGS.filter((k) => S.progs[k]), not = PROGS.filter((k) => !S.progs[k]);
+  const run = have.map((k) => {
+    const P = S.progs[k]!, I = PROG[k], m = progMaturity(S, k), tot = P.over + P.fund;
+    return `<div class="prog"><div class="h"><b class="tt" data-tip="prog:${k}">${I.name}</b><span class="small" style="margin:0">${pct(progE(S, k))}% strength${m < 1 ? ` · growing, full in ${days(Math.ceil((1 - m) * PROG_RAMP * YEAR))}` : ''}</span></div>
+      <div class="row"><span>Costs ${r0(tot)} cr a year (${r1(tot / 12)} a month)</span><span class="dim">bureaucracy ${r0(P.over)} · work ${P.fund}</span></div>
+      <div class="rl"><label for="fund-${k}">Funding for its work</label><b id="fund-${k}V">${P.fund} cr a year</b></div><input type="range" id="fund-${k}" data-in="fund" data-p="${k}" min="0" max="${PROG_FUND_MAX}" step="5" value="${P.fund}">
+      <div class="btns"><button data-a="abolish" data-p="${k}"${dis(S.auth < abolishCost(k))}>Abolish (${abolishCost(k)} authority)</button></div></div>`;
+  }).join('');
+  const add = not.map((k) => `<div class="bid"><div class="h"><b class="tt" data-tip="prog:${k}">${PROG[k].name}</b></div><p class="small">${lk(PROG[k].desc)}</p>
+    <button data-a="establish" data-p="${k}"${dis(S.auth < PROG[k].est)}>Establish (${PROG[k].est} authority)</button></div>`).join('');
+  return `<h3 class="tt" data-tip="t:program">Programs</h3><p class="small" style="margin-top:0">${lk(`Institutions the state funds. Establishing one costs authority; abolishing one costs ${PROG_ABOLISH} times as much, and those it served resent it. Each has a bureaucracy whose cost grows ${pct(PROG_CREEP)}% a year by itself, and a budget for its work, where the first credits do the most.`)}</p>
+    ${run || '<p class="dim">No programs yet.</p>'}${add ? `<details${have.length ? '' : ' open'}><summary>Establish a program</summary>${add}</details>` : ''}`;
+}
+
 function policy(S: GameState, ui: UI, E: Econ) {
   const ind = (Object.keys(IND) as IndKey[]).map((k) => {
     const cd = (S.cooldown[k] ?? 0) - S.day, ch = S.charters[k];
@@ -239,6 +255,7 @@ function policy(S: GameState, ui: UI, E: Econ) {
     <div class="rl"><label for="toll" class="tt" data-tip="t:toll">Toll on state lanes</label><b id="tollV">${S.toll}%</b></div><input type="range" id="toll" data-in="toll" min="0" max="30" step="1" value="${S.toll}">
     <p class="small">Higher tolls earn more per hauler but slow trade along your lanes.</p></div>
   <div class="card" id="auth">${authority(S)}</div>
+  <div class="card" id="programs">${programs(S)}</div>
   <div class="card" id="books">${books(E)}</div>
   <div class="card" id="treasury"><h3>Treasury</h3>
     <div class="row"><span class="tt" data-tip="reserve">Reserve</span><span>${r0(S.reserve)} cr · new savings keep ${pct(eff(S))}%</span></div>

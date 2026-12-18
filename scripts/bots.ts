@@ -2,11 +2,13 @@
 // month of game time. They are deliberately simple: the point is to catch a
 // single strategy becoming dominant, not to play well. Like the player, they act only through commands (run).
 import {
-  avail, bid, chartersOf, newGame, advance, rival, run, score, YEAR, type CoId, type GameState, type IndKey, type Petition,
+  avail, bid, chartersOf, PROG, newGame, advance, rival, run, score, YEAR, type CoId, type GameState, type IndKey, type Petition,
 } from '../src/sim';
 
 export type Bot = (S: GameState) => void;
 
+/** Establish a program once there is authority to spare. */
+const program = (S: GameState, p: 'welfare' | 'industry') => { if (!S.progs[p] && S.auth >= PROG[p].est + 20) run(S, { type: 'establish', p }); };
 const lowest = (S: GameState) => S.sys.filter((s) => s.k === 'col' && !s.sec).sort((a, b) => a.gw - b.gw)[0];
 const answerAll = (S: GameState, pick: (type: string, P: Petition) => number) => {
   for (const P of [...S.pets]) run(S, { type: 'answer', id: P.id, i: pick(P.type, P) });
@@ -16,16 +18,18 @@ export const BOTS: Record<string, Bot> = {
   /** Does nothing. Should lose. */
   passive: () => {},
 
-  /** Says yes to everything, buys some ships, props up the unhappiest colony. Ends up chartering. */
+  /** Says yes to everything, buys some ships, props up the unhappiest colony, funds colonial relief. Ends up chartering. */
   charterer: (S) => {
+    program(S, 'welfare');
     answerAll(S, (t) => (t === 'loan' && S.debt > 100) || (t === 'lobby' && S.fleet.ships.length >= 8) ? 1 : 0);
     const low = lowest(S);
     if (low && low.gw < 45 && avail(S) >= 40) run(S, { type: 'grant', id: low.id });
     if (avail(S) >= 70 && S.fleet.ships.length < 8) run(S, { type: 'commission' });
   },
 
-  /** Keeps every monopoly, builds its own lanes, refuses Meridian, hunts pirates. */
+  /** Keeps every monopoly, builds its own lanes, refuses Meridian, hunts pirates, funds industrialisation. */
   statist: (S) => {
+    program(S, 'industry');
     answerAll(S, (t) => (['charter', 'loan', 'freeport', 'council', 'tariffcut', 'precedence'].includes(t) ? 1 : 0));
     for (const [a, b] of [[0, 3], [0, 4], [3, 6], [0, 5], [4, 8]]) {
       if (!S.lanes.some((l) => (l.a === a && l.b === b) || (l.a === b && l.b === a))) { run(S, { type: 'lane', a, b }); break; }

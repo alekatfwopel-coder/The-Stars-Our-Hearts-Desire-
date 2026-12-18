@@ -7,6 +7,7 @@ export type IndKey = 'ships' | 'lanes' | 'arms';
 export type Mode = 'state' | 'charter' | 'open';
 /** The companies. Meridian is a human combine; Ostrevan is an old Antari house. */
 export type CoId = 'mer' | 'ost';
+export type ProgKey = 'welfare' | 'industry' | 'research' | 'academy' | 'constabulary' | 'civil' | 'propaganda' | 'antari';
 export type Owner = 'state' | CoId | 'ind';
 export type Trait = 'loyalist' | 'mercantile' | 'autonomist' | 'corrupt';
 export type Tone = 'info' | 'good' | 'bad';
@@ -74,6 +75,13 @@ export interface Company {
 }
 
 /** Who holds an industry's charter, and on what terms. Exists exactly when ind[k] is 'charter'. */
+/** A program the state runs. Its bureaucracy (over) costs more every year; fund pays for its actual work. */
+export interface Program {
+  fund: number;  // cr a year for its work, chosen by the player
+  over: number;  // cr a year its bureaucracy costs, growing every year
+  since: number; // day it was established
+}
+
 export interface Charter {
   co: CoId;
   share: number;       // fraction of the holder's earnings from the industry paid to you
@@ -87,7 +95,7 @@ export interface Over {
 }
 
 export interface GameState {
-  v: 5;
+  v: 6;
   seed: number | null;       // the seed the game started from; null for a game migrated from an older save, which can't be replayed
   rng: number;               // seeded RNG state (see rng.ts)
   day: number;               // whole days elapsed; a year is YEAR days
@@ -103,6 +111,7 @@ export interface GameState {
   toll: number;              // percent, on state lanes
   ind: Record<IndKey, Mode>;
   charters: Partial<Record<IndKey, Charter>>;
+  progs: Partial<Record<ProgKey, Program>>;
   cooldown: Partial<Record<IndKey, number>>; // day each industry can change again
   foughtUntil: number;       // day the fleet can fight again
   flags: Record<string, number>;
@@ -142,5 +151,5 @@ export interface Econ {
 }
 export type CoIncome = Record<'base' | 'ships' | 'arms' | 'tolls' | 'works', number>;
 export type RevKey = 'core' | 'duty' | 'head' | 'mono' | 'arms' | 'tolls' | 'fees_mer' | 'fees_ost' | 'outposts';
-export type CostKey = 'fleet' | 'lanes' | 'yards' | 'arsenal' | 'interest' | 'advance';
+export type CostKey = 'fleet' | 'lanes' | 'yards' | 'arsenal' | 'interest' | 'advance' | 'programs';
 export interface Pressure { t: string; v: number }
