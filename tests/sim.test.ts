@@ -55,7 +55,7 @@ describe('simulation', () => {
     const S = newGame(5);
     advance(S, YEAR + 40);
     const old = JSON.parse(JSON.stringify(S));
-    delete old.seed; delete old.cmds; delete old.progs; old.sys = old.sys.filter((x: { k: string }) => x.k !== 'wild'); for (const x of old.sys) { delete x.base; delete x.found; } delete old.loans; delete old.bonds; delete old.defaulted; old.v = 3; old.auth = 4; // what a save from before the command log looked like
+    delete old.seed; delete old.cmds; delete old.progs; old.sys = old.sys.filter((x: { k: string }) => x.k !== 'wild'); for (const x of old.sys) { delete x.base; delete x.found; } delete old.loans; delete old.bonds; delete old.defaulted; delete old.hist; delete old.ind.colonies; for (const x of old.sys) delete x.by; old.v = 3; old.auth = 4; // what a save from before the command log looked like
     const M = migrate(old)!;
     expect(M.v).toBe(SAVE_VERSION);
     expect(M.seed).toBeNull();
@@ -63,6 +63,8 @@ describe('simulation', () => {
     expect(M.auth).toBe(40); // authority went from out of 10 to out of 100
     expect(M.progs).toEqual({});
     expect(M.sys.filter((s) => s.k === 'wild').length).toBe(3); // unsettled worlds added to an old game
+    expect(M.ind.colonies).toBe('state');
+    expect(M.hist).toEqual([]);
     expect(M.sys[1].base).toBe(newGame(0).sys[1].base); // starting output per head, for rising expectations
     expect(run(M, { type: 'grant', id: 1 })).toBeUndefined();
     advance(M, 2 * YEAR);
@@ -212,6 +214,27 @@ describe('simulation', () => {
     advance(S, 3 * YEAR + 10);
     expect(S.hist.length).toBe(3);
     expect(Math.round(sumP(standing(S)))).toBe(score(S).score);
+  });
+
+  it('under a charter only the holder founds colonies; under an open market free settlers come too', () => {
+    const S = newGame(9);
+    setIndustry(S, 'colonies', 'open', true);
+    S.co.mer.cash = S.co.ost.cash = 0; // no company can afford it, so only settlers come
+    advance(S, 12 * YEAR);
+    const by = S.sys.filter((s) => s.found >= 0).map((s) => s.by);
+    expect(by.length).toBeGreaterThan(0);
+    expect(by.every((b) => b === 'ind')).toBe(true);
+    const T = newGame(9);
+    T.auth = 100; T.co.mer.cash = 2000; T.co.mer.op = 60;
+    expect(charterIndustry(T, 'colonies', 'mer')).toBeUndefined();
+    T.budget += COLONY_COST;
+    expect(run(T, { type: 'colonize', id: 10 })).toMatch(/charter/);
+    advance(T, 2 * YEAR);
+    const town = T.sys.find((s) => s.by === 'mer' && s.k === 'col')!;
+    expect(town).toBeDefined();
+    expect(town.gov.trait).toBe('mercantile');
+    expect(econ(T).ci.mer.colonies).toBeGreaterThan(0);
+    expect(econ(T).cost.settlers).toBe(0); // the state doesn't support company towns
   });
 
   it('breakdowns add up to the numbers the player sees', () => {

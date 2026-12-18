@@ -1,6 +1,6 @@
 // Shared helpers and the economic model. Everything here reads state; the
 // only writers are note/emit/led/coOp, which make small bookkeeping changes.
-import { ARMS, CO, COLONY_OUTFIT, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, COS, EXPECT_CO, EXPECT_COL, FLEET_SPEED, PROG, PROG_RAMP, YEAR } from './data';
+import { ARMS, CO, COMPANY_TOWN_CUT, TRADE_INDS, COLONY_OUTFIT, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, COS, EXPECT_CO, EXPECT_COL, FLEET_SPEED, PROG, PROG_RAMP, YEAR } from './data';
 import type { CoId, CoIncome, CostKey, Econ, EventType, GameState as G, IndKey, Mode, Obl, Owner, Pressure, ProgKey, RevKey, Sys, Tone } from './types';
 
 export const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -18,7 +18,8 @@ export const dist = (a: { x: number; y: number }, b: { x: number; y: number }) =
 export const laneOf = (S: G, a: number, b: number) => S.lanes.find((l) => (l.a === a && l.b === b) || (l.a === b && l.b === a));
 export const tollOf = (S: G, o: Owner) => (o === 'state' ? S.toll : o === 'ind' ? 5 : S.co[o].toll);
 export const fleetAt = (S: G) => (S.fleet.path.length ? -1 : S.fleet.at);
-export const indCount = (S: G, m: Mode) => (Object.values(S.ind) as Mode[]).filter((x) => x === m).length;
+/** How many of the trade industries (not colonization) are run this way. */
+export const indCount = (S: G, m: Mode) => TRADE_INDS.filter((k) => S.ind[k] === m).length;
 /** The company holding an industry's charter, or null. */
 export const holder = (S: G, k: IndKey): CoId | null => S.charters[k]?.co ?? null;
 export const chartersOf = (S: G, co: CoId) => (Object.keys(S.charters) as IndKey[]).filter((k) => S.charters[k]!.co === co);
@@ -49,7 +50,7 @@ export const debtService = (S: G) => S.debt * rate(S) + ostCost(S) + bondCost(S)
 /** Days until colonists sent now would land: outfitting, then the voyage from Hearth. */
 export const voyage = (S: G, id: number) => COLONY_OUTFIT + fleetRoute(S, 0, id).days;
 /** What the young colonies you founded cost a year to support. */
-export const settlerCost = (S: G) => cols(S).filter((c) => c.found >= 0 && !c.sec && S.day - c.found < COLONY_SUPPORT_YEARS * YEAR).length * COLONY_SUPPORT;
+export const settlerCost = (S: G) => cols(S).filter((c) => c.by === 'state' && c.found >= 0 && !c.sec && S.day - c.found < COLONY_SUPPORT_YEARS * YEAR).length * COLONY_SUPPORT;
 export const progCost = (S: G) => Object.values(S.progs).reduce((a, P) => a + P!.over + P!.fund, 0);
 export const innov = (S: G) => byMode(S, 'ships', 0.6, 1.35, (co) => CO[co].innov) * (1 + 0.5 * progE(S, 'research'));
 export const armsFactor = (S: G) => byMode(S, 'arms', 1, 1.5, (co) => CO[co].leak);
@@ -105,6 +106,7 @@ export function powerPress(S: G, co: CoId): Pressure[] {
   return [
     { t: `Charters held (${ch}, 25 each)`, v: ch * 25 }, { t: 'Cash (a tenth of it)', v: Math.max(0, S.co[co].cash) / 10 },
     { t: `Lanes owned (${ln}, 4 each)`, v: ln * 4 }, { t: `Works at outposts (${wk}, 6 each)`, v: wk * 6 },
+    ...(townsOf(S, co).length ? [{ t: `Colonies it founded (${townsOf(S, co).length}, 15 each)`, v: townsOf(S, co).length * 15 }] : []),
   ];
 }
 export const coPower = (S: G, co: CoId) => sumP(powerPress(S, co));
@@ -134,6 +136,8 @@ export function dijk(W: number[][], s: number) {
 
 /** Which part of a company's income comes from holding an industry's charter. */
 const earnsFrom = (k: IndKey) => (k === 'lanes' ? 'tolls' : k);
+/** Live colonies founded by a company. */
+export const townsOf = (S: G, co: CoId) => live(S).filter((c) => c.by === co);
 /** What the holder of an industry's charter pays you for it, per year. */
 export const charterPay = (S: G, E: Econ, k: IndKey) => { const ch = S.charters[k]; return ch ? E.ci[ch.co][earnsFrom(k)] * ch.share : 0; };
 
@@ -204,6 +208,7 @@ export function econ(S: G): Econ {
       arms: has('arms') ? pop * 0.15 : 0,
       tolls: toll[co],
       works: S.sys.filter((s) => s.dev === co).length * 10,
+      colonies: townsOf(S, co).reduce((a, c) => a + outOf(c) * COMPANY_TOWN_CUT, 0),
     };
     // A charter holder pays you its share of what it earns from the chartered industry.
     paid[co] = chartersOf(S, co).reduce((a, k) => a + ci[co][earnsFrom(k)] * S.charters[k]!.share, 0);

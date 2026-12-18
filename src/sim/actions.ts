@@ -1,6 +1,6 @@
 // Everything the player can do. Each action checks its own rules and returns
 // a short message for the UI to show (an error or a confirmation), or undefined.
-import { AUTH_COST, CHARTER_YEARS, CO, COLONISTS, COLONY_COST, PROG, PROG_ABOLISH, PROG_FUND_MAX, PROG_OVER, PROG_RAMP, COS, GOV_NAMES, IND, LOCK_YEARS, OBL, YEAR } from './data';
+import { AUTH_COST, CHARTER_YEARS, CO, COLONY_COST, FOUNDING, PROG, PROG_ABOLISH, PROG_FUND_MAX, PROG_OVER, PROG_RAMP, COS, GOV_NAMES, IND, LOCK_YEARS, OBL, YEAR } from './data';
 import {
   armsTerms, avail, clamp, coOp, dist, emit, voyage, fleetRoute, fleetStr, grantText, grantVal, holder, laneCost, laneOf, led, live, militia, negChance, note, sys,
 } from './core';
@@ -350,17 +350,19 @@ export function colonize(S: G, id: number): Msg {
   const s = sys(S, id);
   if (s.k !== 'wild') return 'There is no unsettled world there.';
   if (s.found >= 0) return 'An expedition is already on its way.';
+  if (S.ind.colonies === 'charter') return `The colonization charter gives that right to ${CO[holder(S, 'colonies')!].name} alone.`;
   if (avail(S) < COLONY_COST) return `Founding a colony costs ${COLONY_COST} cr of this year's budget. Borrow or draw on the reserve first.`;
-  S.spent += COLONY_COST; s.found = S.day + voyage(S, id);
+  S.spent += COLONY_COST; s.found = S.day + voyage(S, id); s.by = 'state';
   note(S, `An expedition to ${s.name} is outfitting. Its colonists should land in about ${s.found - S.day} days.`);
   return undefined;
 }
 /** The colonists land: the world becomes a young, loyal colony, joined to the nearest one by a lane. */
 export function land(S: G, s: Sys) {
   const gov = GOV_NAMES.find((x) => !S.sys.some((o) => o.gov.name === x)) ?? GOV_NAMES[s.id % GOV_NAMES.length];
+  const by = s.by ?? 'state', F = FOUNDING[by];
   Object.assign(s, {
-    k: 'col', pop: COLONISTS, gw: 70, found: S.day, compact: { duty: true, head: false, levy: true, mono: true }, imp: { head: false, levy: true },
-    gov: { name: gov, trait: 'loyalist', known: true },
+    k: 'col', pop: F.pop, gw: F.gw, found: S.day, by, compact: { ...F.compact }, imp: { head: false, levy: by === 'state' }, min: F.min,
+    gov: { name: gov, trait: F.trait, known: true },
   });
   s.base = s.prod;
   const near = S.sys.filter((o) => o !== s && (o.k === 'cap' || (o.k === 'col' && !o.sec))).sort((a, b) => dist(a, s) - dist(b, s))[0];
@@ -368,7 +370,7 @@ export function land(S: G, s: Sys) {
     const o = S.ind.lanes === 'state' ? 'state' : S.ind.lanes === 'charter' ? holder(S, 'lanes')! : 'ind';
     S.lanes.push({ a: near.id, b: s.id, o });
   }
-  led(S, s, 'Founded by the centre', 0);
+  led(S, s, F.led, 0);
   note(S, `Colonists have landed at ${s.name}. Governor ${gov} takes charge; a beacon joins it to ${near?.name ?? 'the cluster'}.`, 'good');
   emit(S, 'info', `Colonists have landed at ${s.name}.`, s.id);
 }
