@@ -240,7 +240,9 @@ document.addEventListener('input', (e) => {
   if (k === 'fund') {
     const p = el.dataset.p as ProgKey;
     if (+el.value !== S.progs[p]?.fund) cmd({ type: 'fund', p, v: +el.value });
-    $(`fund-${p}V`).textContent = `${S.progs[p]?.fund ?? 0} cr a year`;
+    const T = V.fundText(p, S.progs[p]?.fund ?? 0);
+    $(`fund-${p}V`).textContent = T.v; $(`fund-${p}E`).innerHTML = T.e; $(`fund-${p}C`).innerHTML = V.curve(p, S.progs[p]?.fund ?? 0);
+    if (S.progs[p]) $(`fund-${p}K`).innerHTML = V.progCostRow(S.progs[p]!.over, S.progs[p]!.fund);
     renderTop(); return;
   }
   if (+el.value !== S[k]) cmd({ type: 'rate', which: k, v: +el.value });

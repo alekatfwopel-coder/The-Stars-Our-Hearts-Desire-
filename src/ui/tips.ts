@@ -5,7 +5,7 @@
 // Terms inside a tooltip are themselves tooltips, so the player can follow an explanation as deep as they like.
 // Pure functions of the state, like view.ts; the behaviour (hover, lock, nesting) lives in tooltip.ts.
 import {
-  AUTH_COST, AUTH_MAX, CHARTER_YEARS, PROG, PROG_CREEP, abolishCost, progE, progFunding, progMaturity, CO, IND, IND_INFO, LOCK_YEARS, MODE_LABEL, OBL, PETITION_DAYS, TRAIT, armsTerms, authPress,
+  AUTH_COST, AUTH_MAX, CHARTER_YEARS, PROG, PROG_CREEP, abolishCost, fundingAt, progE, progFunding, progMaturity, CO, IND, IND_INFO, LOCK_YEARS, MODE_LABEL, OBL, PETITION_DAYS, TRAIT, armsTerms, authPress,
   avail, changeCost, coPress, eff, fleetAt, fleetStr, hullStr, imposed, lev, levyStr, mercStr, militia, negChance, negPress, pirPress,
   powerPress, pressures, rate, ratePress, sumP, sys, BOND_BLOCK, BOND_YEARS, COLONISTS, COLONY_COST, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, voyage, DEFAULT_YEARS, OST_LOAN, OST_MIN_OP, OST_YEARS, bondRate, creditPress, debtService, ostRate, totalDebt,
   type CoId, type Econ, type GameState, type IndKey, type Pressure, type ProgKey,
@@ -197,11 +197,12 @@ export function tip(S: GameState, E: Econ, key: string): Tip | null {
       return t ? { title: `${t[0]}: ${r0(v)} cr a year`, body: `<p>${lk(t[1])}</p>` } : null;
     }
     case 'prog': {
+      const progFunding0 = (k: ProgKey) => fundingAt(k, PROG[k].scale);
       const k = arg as ProgKey, I = PROG[k], P = S.progs[k];
-      if (!P) return { title: `${I.name} (not established)`, body: `<p>${lk(I.desc)}</p>` + row('To establish', `${I.est} authority`) + row('To abolish later', `${abolishCost(k)} authority`) + more('program') };
+      if (!P) return { title: `${I.name} (not established)`, body: `<p>${lk(I.desc)}</p>` + row('Starting work funding', `${I.scale} cr a year: ${pct(progFunding0(k))}% of full effect`) + row('To establish', `${I.est} authority`) + row('To abolish later', `${abolishCost(k)} authority`) + more('program') };
       return {
         title: `${I.name}: ${pct(progE(S, k))}% strength`,
-        body: `<p>${lk(I.desc)}</p>` + row('Work funding', `${P.fund} cr a year`) + row('What that funding achieves', `${pct(progFunding(S, k))}%`)
+        body: `<p>${lk(I.desc)}</p>` + row('Now', I.effect(progE(S, k))) + row('Work funding', `${P.fund} cr a year`) + row('What that funding achieves', `${pct(progFunding(S, k))}%`)
           + row('Grown since it was established', `${pct(progMaturity(S, k))}%`) + total('Strength', `${pct(progE(S, k))}%`)
           + row(lk('Bureaucracy'), `${r1(P.over)} cr a year, +${pct(PROG_CREEP)}% every year`, 'neg') + row('To abolish', `${abolishCost(k)} authority`)
           + `<p>${lk(`Doubling the work funding never doubles the effect: ${I.scale} cr a year brings it to 63%, twice that to 86%.`)}</p>${more('program')}`,
