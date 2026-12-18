@@ -17,19 +17,21 @@ import {
   type ProgKey, type CoId, type EmpId, type Econ, type EventType, type GameState, type Imposable, type IndKey, type Obl, type Pressure, type RealmWorld, type Sys,
 } from '../sim';
 import { nextHint } from './guide';
-import { seals, engraving } from './insignia';
+import { seals } from './insignia';
 import { lk } from './tips';
 
-export type Tab = 'pet' | 'pol' | 'sys' | 'log';
+export type Tab = 'pet' | 'pol' | 'sys' | 'log' | 'ledger' | 'guide';
 export interface Attn { pets: number[]; sys: number[]; year: boolean; flash: number | null }
 export interface UI {
+  open?: boolean;
+  paper?: string;
   layer?: 'realm' | 'trade' | 'navy';
   voice?: 'hearth' | CoId | 'local';
   tab: Tab; sel: number;
   cargo: { kit: boolean; gate: boolean }; // what the next colony ship carries besides colonists
   bids: IndKey | null; // the industry whose charter bids are open in the policy panel
   hideOver: boolean; ask: boolean; paused: boolean; speed: number;
-  auto: Record<EventType, boolean>;
+  auto: Record<EventType, boolean> & { quietCharters?: boolean };
   seen: string[]; hints: boolean; // first-game hints already dismissed, and whether to show them
   autoLock: boolean; // tooltips lock by themselves after a second (for mice without a wheel button)
   attn: Attn; // what paused the game, glowing until you resume
@@ -61,22 +63,22 @@ export function layers(ui: UI) {
     `<button data-a="layer" data-layer="${key}" aria-pressed="${(ui.layer ?? 'realm') === key}">${label}</button>`).join('');
 }
 const B = REGION_BOX;
-const STARS = (() => { let s = 11; const r = () => (s = (s * 16807) % 2147483647) / 2147483647; return Array.from({ length: 1320 }, (_, i) => [i < 420 ? r() * 1000 : B.x + r() * B.w, i < 420 ? r() * 650 : B.y + r() * B.h, r() * 1.4 + 0.3, r() * 0.55 + 0.2]); })();
+const STARS = (() => { let s = 11; const r = () => (s = (s * 16807) % 2147483647) / 2147483647; return Array.from({ length: 2380 }, (_, i) => [i < 800 ? r() * 1000 : B.x + r() * B.w, i < 800 ? r() * 650 : B.y + r() * B.h, r() ** 3 * 1.3 + 0.35, r() * 0.56 + 0.18]); })();
 const grad = (id: string, a: string, b: string) => `<radialGradient id="${id}" cx=".35" cy=".32" r=".75"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></radialGradient>`;
 const rad = (s: Sys) => (s.k === 'cap' ? 21 : s.k === 'col' ? Math.min(19, 9 + s.pop / 3) : s.k === 'site' ? 9 : s.k === 'wild' ? 8 : 17);
 
 /* ---------- header ---------- */
 export function clock(S: GameState, ui: UI) {
   const d = dayOfYear(S);
-  return `<div class="date${ui.attn.year ? ' attn' : ''}"><b>Year ${Math.min(yearOf(S), S.years)}</b> <small>Day ${d} of ${YEAR} · budget renews in ${YEAR - d} days</small><div class="yearbar"><i style="width:${(d / YEAR) * 100}%"></i></div></div>
-  <button class="play" data-a="pause"${dis(!!S.over)}>${ui.paused ? 'Resume' : 'Pause'}</button>
+  return `<div class="date${ui.attn.year ? ' attn' : ''}"><b>Year ${Math.min(yearOf(S), S.years)}</b> <small title="Budget renews in ${YEAR - d} days">Day ${d} / ${YEAR}</small><div class="yearbar"><i style="width:${(d / YEAR) * 100}%"></i></div></div>
+  <button class="play" data-a="pause"${dis(!!S.over)}>${S.over ? 'Ended' : ui.paused ? 'Resume' : 'Pause'}</button>
   <div class="speeds" role="group" aria-label="Speed">${[1, 2, 4].map((s) => `<button data-a="speed" data-s="${s}" aria-pressed="${ui.speed === s}">${s}×</button>`).join('')}</div>`;
 }
 export function stats(S: GameState) {
-  const st = (f: string, tip: string, l: string, v: string | number, sm: string) => `<button class="st" data-a="tab" data-t="pol" data-f="${f}" data-tip="${tip}"><span>${l}</span><b class="n">${v}</b><small>${sm}</small></button>`;
+  const st = (f: string, tip: string, l: string, v: string | number, sm: string) => `<button class="st" data-a="tab" data-t="pol" data-f="${f}" data-tip="${tip}" aria-label="${l} ${v} ${sm}"><span>${l}</span><b class="n">${v}</b></button>`;
   return st('books', 'budget', 'Budget left', r0(budgetLeft(S)), `of ${S.budget} cr`) + st('treasury', 'reserve', 'Reserve', r0(S.reserve), 'spend it any time')
     + st('treasury', 'debt', 'Debt', r0(totalDebt(S)), totalDebt(S) ? `${r0(debtService(S))} cr a year` : 'none') + st('auth', 'auth', 'Authority', S.auth, `of ${AUTH_MAX}`)
-    + `<div class="st" data-tip="standing" tabindex="0"><span>Standing</span><b class="n">${score(S).score}</b><small>${sinceLast(S)}</small></div>`;
+    + `<div class="st" data-tip="standing" tabindex="0" aria-label="Standing ${score(S).score} ${sinceLast(S)}"><span>Standing</span><b class="n">${score(S).score}</b></div>`;
 }
 /** How standing moved since the end of last year. */
 function sinceLast(S: GameState) {
@@ -110,16 +112,16 @@ const empName = (e: EmpId, s: number) => { const [x, y] = EMPIRES[e].label; retu
 export function mapBg(S: GameState, ui: UI) {
   const s = glyphScale(ui), far = ui.view.w / 1000 >= FAR, W: string[] = [];
   W.push(`<defs>${grad('gcap', '#fff8e6', '#b59f73')}${S.sys.map((x) => grad('g' + x.id, ...colc(x.id))).join('')}${grad('gsite', '#c3ccd3', '#59636b')}
-  <radialGradient id="neb"><stop offset="0" stop-color="#3b6c7c" stop-opacity=".38"/><stop offset="1" stop-color="#3b6c7c" stop-opacity="0"/></radialGradient>
-  <radialGradient id="neb2"><stop offset="0" stop-color="#7a3d52" stop-opacity=".34"/><stop offset="1" stop-color="#7a3d52" stop-opacity="0"/></radialGradient></defs>`);
+  <radialGradient id="neb"><stop offset="0" stop-color="#9771a2" stop-opacity=".38"/><stop offset="1" stop-color="#9771a2" stop-opacity="0"/></radialGradient>
+  <radialGradient id="neb2"><stop offset="0" stop-color="#b05d52" stop-opacity=".34"/><stop offset="1" stop-color="#b05d52" stop-opacity="0"/></radialGradient></defs>`);
   W.push('<ellipse cx="300" cy="300" rx="380" ry="220" fill="url(#neb)"/><ellipse cx="880" cy="560" rx="260" ry="170" fill="url(#neb2)"/>'
     + '<ellipse cx="-700" cy="-300" rx="700" ry="420" fill="url(#neb)" opacity=".7"/><ellipse cx="1700" cy="1000" rx="650" ry="380" fill="url(#neb)" opacity=".6"/><ellipse cx="1600" cy="-500" rx="600" ry="300" fill="url(#neb2)" opacity=".6"/>');
   const hearth = S.sys[0];
   if (!far) W.push([90,180,270,360,450,540].map(r =>
-    `<circle cx="${hearth.x}" cy="${hearth.y}" r="${r}" fill="none" stroke="#a6dbeb18"/>`).join(''));
+    `<circle cx="${hearth.x}" cy="${hearth.y}" r="${r}" fill="none" stroke="#ffe0bf17"/>`).join(''));
   W.push(STARS.map((t) => `<circle cx="${t[0].toFixed(0)}" cy="${t[1].toFixed(0)}" r="${(t[2] * Math.sqrt(s)).toFixed(2)}" fill="#fff" opacity="${t[3].toFixed(2)}"/>`).join(''));
   const others = (Object.keys(EMPIRES) as EmpId[]).filter((e) => e !== HOME);
-  for (const e of others) W.push(`<g fill="${EMPIRES[e].color}" opacity=".1">${foreignColonies(S, e).map((r) => `<circle cx="${r.x}" cy="${r.y}" r="175"/>`).join('')}</g>`);
+  for (const e of others) W.push(`<g fill="${EMPIRES[e].color}" opacity=".075">${foreignColonies(S, e).map((r) => `<circle cx="${r.x}" cy="${r.y}" r="175"/>`).join('')}</g>`);
   for (const [i, j] of DARK_LANES) {
     if (local(S, i) && local(S, j)) continue; // dark lanes in your realm are drawn live, in map()
     const a = world(S, i)!, b = world(S, j)!;
@@ -137,7 +139,7 @@ export function mapBg(S: GameState, ui: UI) {
     const g = !r.pop ? `<circle r="${rr}" fill="#ffffff08" stroke="${c}" stroke-opacity=".6" stroke-width="1.5" stroke-dasharray="3 4"/>`
       : `<circle r="${rr}" fill="${c}" fill-opacity="${r.emp ? 0.55 : 0.25}" stroke="${c}" stroke-width="1.5"/>${r.cap ? `<circle r="${rr + 5}" fill="none" stroke="${c}" stroke-width="2" stroke-opacity=".8"/>` : ''}`;
     const sub = !r.pop ? `Unsettled · ${EMPIRES[r.emp!].short} claim` : r.emp ? EMPIRES[r.emp].short : 'Free world';
-    W.push(`<g class="sys realm" data-a="sel" data-id="${r.id}" data-tip="sys:${r.id}" transform="translate(${r.x},${r.y}) scale(${s.toFixed(3)})" role="button" aria-label="${esc(r.name)}">${g}<circle class="hit" r="30"/><text class="lbl" y="${rr + 26}" text-anchor="middle">${esc(r.name)}</text>${far ? '' : `<text class="sub" y="${rr + 47}" text-anchor="middle">${esc(sub)}</text>`}</g>`);
+    W.push(`<g class="sys realm" data-a="sel" data-id="${r.id}" tabindex="0" data-tip="sys:${r.id}" transform="translate(${r.x},${r.y}) scale(${s.toFixed(3)})" role="button" aria-label="${esc(r.name)}">${g}<circle class="hit" r="30"/><text class="lbl" y="${rr + 26}" text-anchor="middle">${esc(r.name)}</text>${far ? '' : `<text class="sub" y="${rr + 47}" text-anchor="middle">${esc(sub)}</text>`}</g>`);
   }
   return W.join('');
 }
@@ -147,7 +149,7 @@ export function map(S: GameState, ui: UI, E: Econ) {
   const W: string[] = [], s = glyphScale(ui), far = ui.view.w / 1000 >= FAR, sw = (v: number) => (v * s).toFixed(1);
   const trade = ui.layer === 'trade', defence = ui.layer === 'navy';
   const mine = S.sys.filter((x) => x.k === 'cap' || (x.k === 'col' && !x.sec && !x.unaligned) || x.k === 'site');
-  W.push(`<g fill="${EMPIRES[HOME].color}" opacity="${trade || defence ? 0.015 : 0.055}">${mine.map((x) => `<circle cx="${x.x}" cy="${x.y}" r="175"/>`).join('')}</g>`);
+  W.push(`<g fill="${EMPIRES[HOME].color}" opacity="${trade || defence ? 0.015 : 0.032}">${mine.map((x) => `<circle cx="${x.x}" cy="${x.y}" r="175"/>`).join('')}</g>`);
   if (far) W.push(empName(HOME, s));
   const M = pirateBase(S);
   if (!trade) W.push(`<circle cx="${M.x}" cy="${M.y}" r="260" fill="#ff5964" fill-opacity="${Math.min(0.12, 0.02 + S.pir.str / 150).toFixed(3)}" stroke="#ff5964" stroke-opacity=".35" stroke-width="${sw(1)}" stroke-dasharray="${sw(4)} ${sw(9)}"/>`);
@@ -169,7 +171,7 @@ export function map(S: GameState, ui: UI, E: Econ) {
     const pts = [[F.x, F.y], ...F.path.map((i) => [sys(S, i).x, sys(S, i).y])];
     W.push(`<polyline points="${pts.map((p) => p.join(',')).join(' ')}" fill="none" stroke="#f1e6cc" stroke-opacity=".6" stroke-width="${sw(2)}" stroke-dasharray="${sw(3)} ${sw(7)}"/>`);
   }
-  const R = ui.tab === 'sys' ? realmWorld(ui.sel) : undefined;
+  const R = ui.open && ui.tab === 'sys' ? realmWorld(ui.sel) : undefined;
   if (R) W.push(`<circle cx="${R.x}" cy="${R.y}" r="${((realmRad(R) + 17) * s).toFixed(1)}" fill="none" stroke="#f1e6cc" stroke-width="${sw(1.5)}" stroke-dasharray="${sw(6)} ${sw(5)}" pointer-events="none"/>`);
   for (const x of S.sys) {
     if (x.k === 'foreign') continue; // drawn with their realms, in mapBg()
@@ -192,7 +194,7 @@ export function map(S: GameState, ui: UI, E: Econ) {
       g = `<polygon points="${pts.join(' ')}" fill="#ff5964" stroke="#3a0d12" stroke-width="2"/><circle r="${r * 0.35}" fill="#2a0a0e"/>`;
     }
     if (x.raided > 0) g += `<circle r="${r + 12}" fill="none" stroke="#ff5964" stroke-width="2.5" stroke-dasharray="2 5" opacity="${Math.min(1, 0.3 + x.raided * 2).toFixed(2)}"/>`;
-    if (ui.sel === x.id && ui.tab === 'sys') g += `<circle r="${r + 17}" fill="none" stroke="#f1e6cc" stroke-width="1.5" stroke-dasharray="6 5"/>`;
+    if (ui.open && ui.sel === x.id && ui.tab === 'sys') g += `<circle r="${r + 17}" fill="none" stroke="#f1e6cc" stroke-width="1.5" stroke-dasharray="6 5"/>`;
     if (x.gate) g += `<g class="gate" transform="translate(${-(r + 9)},${-(r + 9)})"><circle r="5.5" fill="#0d1418" stroke="#3cc3cb" stroke-width="2"/><circle r="2" fill="#3cc3cb"/></g>`;
     if (ui.attn.sys.includes(x.id)) g += `<circle class="attn-ring" r="${r + 24}"/>`;
     if (defence && S.war?.front === x.id) g += `<circle r="${r+28}" fill="none" stroke="var(--pir)" stroke-width="4"/>`;
@@ -202,7 +204,7 @@ export function map(S: GameState, ui: UI, E: Econ) {
       : x.k === 'cap' ? 'Capital' : x.k === 'col' ? (x.unaligned ? 'Free settlement' : x.sec ? 'Independent' : `Goodwill ${r0(x.gw)}`)
       : x.k === 'site' ? x.res + (x.dev === 'state' ? ' · state' : x.dev ? ' · ' + CO[x.dev].short : '')
       : x.k === 'wild' ? (x.found >= 0 ? `${x.by === 'state' ? 'Your colonists' : x.by === 'ind' ? 'Settlers' : CO[x.by as CoId].short} in ${x.found - S.day} days` : 'Unsettled') : `Pirates ${r1(S.pir.str)}`;
-    W.push(`<g class="sys" data-a="sel" data-id="${x.id}" data-tip="sys:${x.id}" transform="translate(${x.x},${x.y}) scale(${s.toFixed(3)})" tabindex="0" role="button" aria-label="${esc(x.name)}">${g}<circle class="hit" r="38"/><text class="lbl" y="${r + 28}" text-anchor="middle">${esc(x.name)}</text>${far ? '' : `<text class="sub" y="${r + 49}" text-anchor="middle">${esc(sub)}</text>`}</g>`);
+    W.push(`<g class="sys ${x.k}${x.k === 'wild' && x.found >= 0 ? ' inbound' : ''}" data-a="sel" data-id="${x.id}" data-tip="sys:${x.id}" transform="translate(${x.x},${x.y}) scale(${s.toFixed(3)})" tabindex="0" role="button" aria-label="${esc(x.name)}">${g}<circle class="hit" r="38"/><text class="lbl" y="${r + 28}" text-anchor="middle">${esc(x.name)}</text>${far ? '' : `<text class="sub" y="${r + 49}" text-anchor="middle">${esc(sub)}</text>`}</g>`);
   }
   let fx = F.x, fy = F.y;
   if (!F.path.length) { const a = sys(S, F.at), r = rad(a) * s; fx = a.x + r + 20 * s; fy = a.y - r - 10 * s; }
@@ -212,7 +214,7 @@ export function map(S: GameState, ui: UI, E: Econ) {
 
 export function hint(S: GameState, ui: UI) {
   if (ui.layer === 'navy') return `<span><span class="tt" data-tip="t:militia">Militia</span> strength · <b class="k-pir">Pirate reach and contested ports</b> · <span class="tt" data-tip="fleet">Fleet stores ${r0(S.fleet.stores)} days</span></span>`;
-  if (ui.layer !== 'trade') return `<span>Rings show goodwill · <span class="tt" data-tip="t:gate">Blue dots are gateways</span> · <b class="k-pir">Pirate reach</b> · Drag to pan, scroll to zoom</span>`;
+  if (ui.layer !== 'trade') return `<span>Rings show goodwill · <span class="tt" data-tip="t:gate">Turquoise dots are gateways</span> · <b class="k-pir">Pirate reach</b> · Drag to pan, scroll to zoom</span>`;
   return `<span>Lanes: <b class="k-state">state</b> · <b class="k-mer">Meridian</b> · <b class="k-ost">Ostrevan</b> · <b class="k-ind">independent</b>. Thicker means more traffic. <span class="tt" data-tip="t:dark">Dashed</span> = the Old Trunk, which wakes where <span class="tt" data-tip="t:gate">gateways</span> burn at both ends. Population in millions.</span>`;
 }
 
@@ -223,17 +225,54 @@ export function glance(S: GameState, ui: UI) {
 }
 
 /* ---------- panel ---------- */
-export function tabs(S: GameState, ui: UI) {
-  const t: [Tab, string][] = [['pet', `Council${S.pets.length ? ` (${S.pets.length})` : ''}`], ['pol', 'Chancery'], ['sys', world(S, ui.sel)?.name ?? 'System'], ['log', 'Journal']];
-  const glow = (k: Tab) => (k === 'pet' && ui.tab !== 'pet' && ui.attn.pets.length ? ' class="attn"' : '');
-  return '<button class="back-atlas" data-a="atlas">Atlas ↑</button>' + t.map(([k, l]) => `<button data-a="tab" data-t="${k}" aria-selected="${ui.tab === k}"${glow(k)}>${esc(l)}</button>`).join('');
+const offices = {
+  pet: ['Council', 'M3 20h18M5 17h14M6 9v8m4-8v8m4-8v8m4-8v8M2 7l10-5 10 5H2Z'],
+  pol: ['Chancery', 'M5 20 16 9M8 17l1-8 9-6 4 1-2 8-6 4-6 1ZM3 22h14M14 8l3 1 1 3'],
+  ledger: ['Ledger', 'M3 4h18v16H3zM3 9h18M9 9v11m7-11v11M3 14.5h18'],
+  log: ['Journal', 'M12 6Q7 3 2 4v15q5-1 10 2 5-3 10-2V4q-5-1-10 2v15M6 9l2 .4m-2 3 2 .4M18 9l-2 .4'],
+  guide: ['Guide', 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM9 9a3 3 0 1 1 4 3l-1 1v1m0 3v.1'],
+};
+
+export function office(S: GameState, ui: UI) {
+  return ui.tab === 'sys' ? world(S, ui.sel)?.name ?? 'System' : offices[ui.tab][0];
 }
 
+export function tabs(ui: UI) {
+  return Object.entries(offices).map(([k, [label, path]]) =>
+    `<button data-a="office" data-t="${k}" aria-controls="drawer" aria-expanded="${!!ui.open && ui.tab === k}">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="${path}"/></svg>${label}</button>`).join('');
+}
+
+/** Keep the map usable when an event pauses time. Each notice leads to its decision. */
+export function alerts(S: GameState, ui: UI) {
+  const notices = [];
+  if (S.war) notices.push(`<button data-a="tab" data-t="pet" class="urgent">Battle at ${esc(sys(S, S.war.front).name)} · ${days(S.war.battle - S.day)}</button>`);
+  if (S.pets.length) {
+    const first = S.pets.reduce((a, b) => a.due <= b.due ? a : b);
+    const left = Math.max(0, first.due - S.day);
+    notices.push(`<button data-a="tab" data-t="pet" data-f="pet-${first.id}" class="${left < 30 ? 'urgent' : ''}"><svg viewBox="0 0 20 16" aria-hidden="true"><path d="M1 1h18v14H1zM1 2l9 7 9-7"/></svg>${S.pets.length} petition${S.pets.length > 1 ? 's' : ''} · ${days(left)}</button>`);
+  }
+  for (const id of new Set(ui.attn.sys)) notices.push(`<button class="urgent" data-a="sel" data-id="${id}">! ${esc(sys(S, id).name)}</button>`);
+  if (ui.attn.year) notices.push('<button data-a="tab" data-t="pol" data-f="books">New budget</button>');
+  return notices.join('');
+}
+
+const papers = { industries:'Industries', rates:'Rates', auth:'Authority', programs:'Programs', books:'Accounts', treasury:'Treasury', 'co-mer':'Meridian', 'co-ost':'Ostrevan' };
 export function panel(S: GameState, ui: UI, E: Econ) {
-  const office = ui.tab === 'pol' ? `<div class="folio">${engraving}<h2>The Chancery</h2>
-    <nav aria-label="Cabinet papers">${Object.entries({industries:'Industries',rates:'Rates',auth:'Authority',programs:'Programs',books:'Accounts',treasury:'Treasury','co-mer':'Meridian','co-ost':'Ostrevan'}).map(([id,label])=>`<button data-a="tab" data-t="pol" data-f="${id}">${label}</button>`).join('')}</nav></div>`
-    : ui.tab === 'pet' ? chamber(S, ui) : ui.tab === 'log' ? '<h2>Journal &amp; settings</h2>' : '';
-  return warPanel(S) + office + guide(S, ui, E) + (ui.tab === 'pet' ? desk(S, ui) : ui.tab === 'pol' ? policy(S, ui, E) : ui.tab === 'sys' ? system(S, ui, E) : logTab(S, ui));
+  switch (ui.tab) {
+    case 'sys': return system(S, ui, E);
+    case 'ledger': return `<div class="glance">${glance(S, ui)}</div>`;
+    case 'guide': return (guide(S, ui, E) || '<p>No current hints.</p><button data-a="hintsagain">Show hints again</button>')
+      + `<h3>Map key</h3><div class="hint">${hint(S, ui)}</div><p>Space pauses time. Esc returns to the map.</p>`;
+    case 'log': return logTab(S, ui);
+    case 'pet': return warPanel(S) + desk(S, ui) + chamber(S, ui);
+    case 'pol': {
+      const paper = ui.paper ?? 'industries';
+      return `<div class="folio"><nav aria-label="Cabinet papers">${Object.entries(papers).map(([id,label]) =>
+        `<button data-a="tab" data-t="pol" data-f="${id}" aria-pressed="${paper === id}">${label}</button>`).join('')}</nav></div>`
+        + policy(S, ui, E);
+    }
+  }
 }
 
 /** The first-game hint whose moment has come, if any. */
@@ -267,23 +306,21 @@ function chamber(S: GameState, ui: UI) {
       detail:`${c.name} · Governor ${c.gov.name} · ${constituency(c.gov)}`,target:''}] : [])
   ];
   const v = voices.find(a=>a.id === ui.voice) ?? voices[0];
-  return `<section class="chamber"><div class="rubric">Hearth Restoration · Year ${yearOf(S)}</div><h2>Council Chamber</h2>
+  return `<section class="chamber"><h3>Delegates</h3>
     <div class="delegates">${voices.map(a=>`<button data-a="voice" data-voice="${a.id}" aria-pressed="${a===v}"><span>${seals[a.icon]}</span>${esc(a.name)}<small data-tip="${a.tip}">${a.stat}</small></button>`).join('')}</div>
     <button class="dossier" ${v.target ? `data-a="tab" data-t="pol" data-f="${v.target}"` : `data-a="sel" data-id="${local}"`}>${esc(v.detail)} →</button>
-    ${S.pets.length ? `<button class="rubric jump" data-a="tab" data-t="pet" data-f="pet-${S.pets[0].id}">Pending petitions · ${S.pets.length} ↓</button>` : ''}</section>`;
+    </section>`;
 }
 
 function desk(S: GameState, ui: UI) {
   let h = '';
   h += S.pets.length ? S.pets.map((P) => {
     const v = PETITIONS[P.type](S, P.p), left = P.due - S.day;
-    const a = ui.attn.pets.includes(P.id) ? ` attn${ui.attn.flash === P.id ? ' flash' : ''}` : '';
+    const a = ui.attn.pets.includes(P.id) ? ' attn' : '';
     return `<div class="card${a}" id="pet-${P.id}"><div class="who ${v.k}"><span>${esc(v.who)}</span><span class="due${left < 30 ? ' soon' : ''}">${days(Math.max(0, left))} to answer</span></div><h3>${esc(v.title)}</h3><p>${lk(v.text)}</p>
       <div class="opts">${v.opts.map((o, i) => `<button data-a="ans" data-id="${P.id}" data-i="${i}"${dis(o.ok === false)}>${esc(o.l)}<small>${lk(o.h)}</small></button>`).join('')}</div></div>`;
   }).join('') : '<p class="dim">No petitions on your desk.</p>';
   if (S.pets.length) h += '<p class="small">If a deadline passes, the cautious option is taken for you.</p>';
-  const news = S.log.slice(0, 8);
-  if (news.length) h += `<div class="card brief"><h3>Latest</h3>${news.map((e) => `<p class="${e.k}"><span class="dim">Y${Math.floor(e.day / YEAR) + 1} d${e.day % YEAR}</span> · ${esc(e.t)}</p>`).join('')}</div>`;
   return h;
 }
 
@@ -690,6 +727,7 @@ function logTab(S: GameState, ui: UI) {
   const by = new Map<number, typeof S.log>();
   for (const e of S.log) { const y = Math.floor(e.day / YEAR) + 1; if (!by.has(y)) by.set(y, []); by.get(y)!.push(e); }
   return `<div class="card"><h3>Pause automatically when…</h3>${(Object.keys(AUTO_LABEL) as EventType[]).map((k) => `<label class="check"><input type="checkbox" data-auto="${k}"${ui.auto[k] ? ' checked' : ''}> ${AUTO_LABEL[k]}</label>`).join('')}
+    <label class="check"><input type="checkbox" data-auto="quietCharters"${ui.auto.quietCharters ? ' checked' : ''}> Keep new charter offers in Council without pausing or showing a popup. Renewals still follow the petition setting.</label>
     <label class="check"><input type="checkbox" data-guide="1"${ui.hints ? ' checked' : ''}> Show hints for a first game</label>
     <label class="check"><input type="checkbox" data-tiplock="1"${ui.autoLock ? ' checked' : ''}> Lock tooltips by themselves after a second (if your mouse has no wheel to click)</label>
     <div class="btns"><button data-a="hintsagain">Show all hints again</button>${ui.ask ? '<button data-a="reset">Yes, start over</button><button data-a="noreset">Keep playing</button>' : '<button data-a="ask">Start a new game</button>'}</div></div>`

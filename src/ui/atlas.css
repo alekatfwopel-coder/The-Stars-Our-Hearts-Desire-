@@ -1,0 +1,113 @@
+/* The atlas always fills the space below the clock. Opening an office never resizes it. */
+body{height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+.top{position:relative;flex:none;gap:16px;flex-wrap:nowrap;background:linear-gradient(#2b202f,#1b1522);border-bottom:1px solid #81624f;padding:6px 15px;box-shadow:0 3px 18px #0d081b66}
+button.brand{color:var(--st);display:flex;gap:10px;align-items:center;font:19px Georgia,serif;white-space:nowrap;background:none;border:0;padding:0}
+.brand:hover{color:var(--ink)}
+.top #crest{width:39px}
+.stats{gap:4px;justify-content:space-evenly;flex-wrap:nowrap;flex:1}
+.top .st{margin:0;padding:0 10px;border-left:1px solid #b2947738;border-radius:0;font-variant-numeric:tabular-nums}
+.st small{display:none}
+.st span,.date small{font-size:11px;letter-spacing:.03em}
+.st b,.date b{font-size:19px}
+.clock{margin-left:auto;gap:8px;flex-wrap:nowrap}
+.date{white-space:nowrap;line-height:1.35}
+.yearbar{width:100%;height:2px;margin-top:2px}
+.clock button{min-width:32px;min-height:32px;padding:4px 7px;font-size:13px;border-radius:3px}
+.clock .play{min-width:86px}
+.wrap,.mapbox{position:relative;display:block;width:100%;height:100%;max-width:none;padding:0;min-height:0}
+.mapbox{border:0;border-radius:0;background:radial-gradient(ellipse at 46% 46%,#432646 0%,#211529 48%,#100e19 93%)}
+#map{height:calc(100% - 70px);margin-top:10px;overflow:visible;outline:none}
+#map[data-layer=realm] .wild:not(.inbound) .sub,#map[data-layer=realm] .site .sub,#map[data-layer=realm] .cap .sub{display:none}
+.lbl{font:600 15px system-ui,sans-serif}
+.sub{font-size:12px}
+.sys.cap .lbl{font:22px Georgia,serif;fill:var(--st)}
+.sys:hover .lbl,.sys:focus-visible .lbl{fill:var(--st);text-decoration:underline}
+#tabs,#alerts,#layers,.mapctl,.side{position:absolute;z-index:2}
+#tabs,#alerts button,#layers,.mapctl,.side{border:1px solid #74594e;background:#211925f5;box-shadow:0 5px 18px #07051055;border-radius:5px}
+#tabs{left:14px;top:18px;display:flex;flex-direction:column}
+#tabs button,#layers button,.mapctl button{background:transparent;border:0;border-radius:2px;color:var(--dim)}
+#tabs button{width:76px;display:grid;place-items:center;font-size:12px;gap:3px;padding:11px 0}
+#tabs button+button{border-top:1px solid #edc58a29}
+#tabs svg,#alerts svg{width:23px;fill:none;stroke:var(--st);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+#tabs button[aria-expanded=true],#layers button[aria-pressed=true],.folio button[aria-pressed=true]{background:#513539;color:var(--st);box-shadow:inset 0 -2px var(--st)}
+#tabs button:hover,#layers button:hover,.mapctl button:hover,#alerts button:hover{background:#443043;color:var(--ink)}
+#alerts{left:50%;top:12px;transform:translateX(-50%);display:flex;gap:5px;flex-wrap:wrap;justify-content:center;width:max-content;max-width:calc(100% - 210px);pointer-events:none}
+#alerts button{pointer-events:auto;display:flex;align-items:center;gap:8px;color:var(--st);font-size:13px;padding:5px 11px;min-height:32px}
+#alerts svg{width:16px;stroke:currentColor}
+#alerts .urgent{color:#ffb29b;border-color:#c57665}
+#layers,.mapctl{bottom:14px;display:flex;gap:1px;padding:3px}
+#layers{left:14px}
+.mapctl{right:14px}
+#layers button,.mapctl button{font-size:13px;min-height:34px;min-width:34px;padding:5px 11px}
+.mapctl button[data-z=in],.mapctl button[data-z=out]{border-left:1px solid var(--line);font-size:17px}
+.side{top:10px;right:10px;width:clamp(395px,32vw,490px);max-height:calc(100% - 78px);background:var(--pan);overflow:hidden;z-index:4;overflow-wrap:anywhere}
+.drawerbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex:none;padding:5px 8px 5px 16px;border-bottom:1px solid #826555;background:linear-gradient(115deg,#442839,#281d30);font:21px Georgia,serif;color:var(--st)}
+.drawerbar button{min-height:32px;width:34px;font:24px/1 Georgia,serif;background:none;border:0;padding:0}
+.drawerbar button:hover{color:var(--ink)}
+#panel{padding:12px;overflow:auto;overscroll-behavior:contain;scrollbar-color:#865f68 transparent}
+#panel>:last-child{margin-bottom:0}
+#panel .card{padding:13px}
+#panel h3{font-size:20px}
+#panel .hint{min-height:0;padding:0}
+.glance{margin:0;grid-template-columns:repeat(2,minmax(0,1fr))}
+.folio{position:sticky;top:-12px;z-index:1;background:#1e1d1b;padding:10px 0;margin:-10px 0 0}
+#toast{bottom:70px;max-width:min(500px,90vw);width:max-content}
+.modal{z-index:30;overflow:auto}
+@media(max-width:1100px){
+  .brand span+span{display:none}
+  .top{gap:6px;padding:6px 10px}
+  .top .st{padding:0 6px}
+}
+@media(max-width:880px){
+  .top{flex-wrap:wrap}
+  .stats{order:3;flex-basis:100%;justify-content:space-around}
+  .top .st{border:0;text-align:center}
+  .st b{font-size:17px}
+  #tabs{top:8px;left:8px}
+  #tabs button{width:65px;padding:7px 0;font-size:11px}
+  #tabs svg{width:20px}
+  #alerts{max-width:calc(100% - 156px)}
+  .side{max-width:calc(100% - 90px)}
+  #layers,.mapctl{bottom:8px}
+  #layers{left:8px}.mapctl{right:8px}
+  #layers button,.mapctl button{padding:5px 8px;font-size:12px}
+  .lbl{font-size:19px}.sub{font-size:16px}
+}
+@media(max-width:600px){
+  .top{padding:5px 6px;gap:4px}
+  .top #crest{width:28px}
+  .top .st{padding:0 1px}
+  .clock{gap:5px}
+  .clock button{min-width:30px;padding:4px 5px}
+  .clock .play{min-width:72px}
+  .date b{font-size:16px}
+  .st span,.date small{font-size:10px;letter-spacing:0}
+  #tabs{right:8px;flex-direction:row}
+  #tabs button{flex:1;gap:1px;padding:6px 0}
+  #tabs button+button{border:0;border-left:1px solid var(--line)}
+  #alerts{top:68px;max-width:96%}
+  #alerts button{font-size:12px;min-height:30px;padding:4px 8px}
+  #layers,.mapctl{right:8px;left:8px}
+  #layers{bottom:56px}
+  #layers button,.mapctl button{flex:auto}
+  .side{width:auto;max-width:none;max-height:calc(100% - 78px);top:auto;left:6px;right:6px;bottom:6px}
+  #panel{padding:9px}
+  .folio nav{grid-template-columns:repeat(3,1fr)}
+  .folio{top:-9px}
+  .lbl{font-size:28px}.sub{display:none}.sys.cap .lbl{font-size:32px}
+  .delegates{grid-template-columns:repeat(3,1fr)}
+  #toast{bottom:110px}
+}
+@media(max-height:510px) and (min-width:601px){
+  .top{flex-wrap:nowrap}
+  .stats{flex-basis:0}
+  .clock{gap:3px}
+  .clock button{padding:4px;min-width:28px}
+  .st span{font-size:10px}.top .st{padding:0 2px}
+  #tabs{flex-direction:row}
+  #tabs button{padding:4px 0;font-size:11px;width:58px}
+  #tabs button+button{border:0}
+  #tabs svg{width:17px}
+  #alerts{left:auto;right:8px;transform:none;max-width:45%}
+  .side{top:62px;max-height:calc(100% - 70px)}
+}

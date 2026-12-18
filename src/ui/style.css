@@ -13,10 +13,7 @@ button:focus-visible,input:focus-visible,.sys:focus-visible{outline:2px solid va
 
 /* header */
 .top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 22px;padding:10px max(16px,2vw);background:#0a0d10;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:15}
-@media(max-width:1500px){.top .tag{display:none}}
 .brand{flex:0 1 auto}
-.top h1{font-weight:600;font-size:clamp(22px,2.6vw,30px);line-height:1.05;margin:0}
-.top .tag{font-size:14px;color:var(--dim)}
 .clock{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
 .date b{font:600 22px/1.1 "Chakra Petch",sans-serif}
 .date small{display:block;font-size:13px;color:var(--dim)}
@@ -34,11 +31,8 @@ button:focus-visible,input:focus-visible,.sys:focus-visible{outline:2px solid va
 .st small{display:block;font-size:12px;color:var(--dim);line-height:1.2}
 
 /* layout */
-.wrap{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:16px;padding:16px max(16px,2vw);max-width:1560px;margin:0 auto;align-items:start}
-@media(max-width:980px){.wrap{grid-template-columns:minmax(0,1fr)}}
 .mapbox{position:relative;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:radial-gradient(120% 95% at 45% 45%,#17232b 0%,#0d1418 62%,#090d10 100%)}
 #map{display:block;width:100%;height:auto}
-.mapbar{display:flex;flex-wrap:wrap;align-items:center;gap:0 10px;border-top:1px solid var(--line);background:#0b1013}
 .hint{flex:1 1 320px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:10px 14px;font-size:14px;color:var(--dim);min-height:56px}
 .hint b{color:var(--ink)}
 .hint button{min-height:40px;padding:6px 12px;font-size:14px}
@@ -51,8 +45,6 @@ button:focus-visible,input:focus-visible,.sys:focus-visible{outline:2px solid va
 #map{touch-action:none;cursor:grab}#map.dragging{cursor:grabbing}#map.dragging .sys{cursor:grabbing}
 .emp{font-family:"Chakra Petch",sans-serif;font-weight:700;letter-spacing:.14em;opacity:.55;pointer-events:none;paint-order:stroke;stroke:#0d1418;stroke-width:4px}
 .mapctl{display:flex;gap:6px;padding:8px 14px 8px 0;margin-left:auto}
-.mapctl button{min-height:40px;min-width:40px;padding:4px 12px;font-size:14px}
-@media(max-width:600px){.mapctl{padding:0 14px 10px}}
 .gw-hi{stroke:var(--good)}.gw-mid{stroke:var(--st)}.gw-lo{stroke:var(--pir)}
 .glance{display:grid;grid-template-columns:repeat(auto-fit,minmax(116px,1fr));gap:8px;margin-top:12px}
 .gl{text-align:left;display:flex;flex-direction:column;align-items:flex-start;padding:10px 12px;background:var(--pan)}
@@ -60,10 +52,6 @@ button:focus-visible,input:focus-visible,.sys:focus-visible{outline:2px solid va
 
 /* side panel */
 .side{background:var(--pan);border:1px solid var(--line);border-radius:14px;display:flex;flex-direction:column}
-@media(min-width:981px){.side{position:sticky;top:calc(var(--toph,0px) + 12px);max-height:calc(100vh - var(--toph,0px) - 24px)}}
-.tabs{flex:none;display:flex;gap:4px;padding:8px;border-bottom:1px solid var(--line);overflow-x:auto}
-.tabs button{border:0;background:transparent;color:var(--dim);white-space:nowrap;flex:none}
-.tabs button[aria-selected=true]{background:var(--pan2);color:var(--ink)}
 #panel{padding:16px;overflow-y:auto}
 .card{background:var(--pan2);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:12px}
 .card h3{font-weight:600;font-size:19px;line-height:1.2;margin:2px 0 8px}
@@ -111,12 +99,9 @@ button.st{background:none;border:0;border-radius:8px;min-height:0;padding:2px 6p
 button.st:hover{background:#ffffff0d}
 .sub-rows{margin:0 0 4px 12px;padding-left:10px;border-left:2px solid var(--line)}.sub-rows .row{font-size:14px;color:var(--dim)}
 .tip{border-color:var(--st)}.tip .btns{margin-top:8px}
-.pausedchip{position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:2;min-height:36px;padding:6px 16px;border-radius:999px;background:#0d1418d9;border-color:var(--st);color:var(--st);font-weight:600;font-size:14px;letter-spacing:.02em}
 /* things that paused the game glow until you have seen them */
 @keyframes glow{0%,100%{box-shadow:0 0 0 1px var(--st),0 0 6px #f1e6cc33}50%{box-shadow:0 0 0 3px var(--st),0 0 22px #f1e6cc88}}
 .attn{border-color:var(--st)!important;box-shadow:0 0 0 2px var(--st);animation:glow 1.6s ease-in-out infinite}
-.attn.flash{animation-duration:.45s}
-.tabs button.attn{color:var(--st)}
 @keyframes ring{0%{opacity:.9;stroke-width:4}100%{opacity:.15;stroke-width:1.5}}
 .attn-ring{fill:none;stroke:var(--st);animation:ring 1.4s ease-out infinite}
 .date.attn{border-radius:8px;padding:2px 6px;margin:-2px -6px}
