@@ -270,7 +270,7 @@ export const SYSTEMS = 10 + WILD.length;
 /** A new game. The seed decides everything random in it; the UI picks one, the sim never reads the clock. */
 export function newGame(seed: number): GameState {
   const S: GameState = {
-    v: 39, player: HOME, comms: 'company', fuel: 'company', mint: 'charter', infl: 0, emig: 'closed', migr: { moved: 0, left: 0, came: 0 }, regime: startRegime(), voyages: [], overflow: 'relief', navyFund: 0, war: null, neighbours: neighbours(), ties: startTies(), seed: seed | 0, cmds: [], rng: seed | 0, day: 0, frac: 0, years: 30,
+    v: 40, player: HOME, comms: 'company', fuel: 'company', mint: 'charter', infl: 0, emig: 'closed', migr: { moved: 0, left: 0, came: 0 }, regime: startRegime(), voyages: [], overflow: 'relief', navyFund: 0, war: null, neighbours: neighbours(), ties: startTies(), seed: seed | 0, cmds: [], rng: seed | 0, day: 0, frac: 0, years: 30,
     budget: 160, spent: 0, reserve: 0, debt: 0, loans: [], bonds: [], hist: [], defaulted: -1, adv: 0, auth: 30, tariff: 10, toll: 10,
     ind: { ships: 'state', lanes: 'state', arms: 'state', colonies: 'state' }, charters: {}, progs: {}, cooldown: {}, foughtUntil: 0, flags: {},
     sys: [
@@ -301,7 +301,7 @@ export function newGame(seed: number): GameState {
       { id: 1, type: 'charter', p: { k: 'ships', co: 'mer' }, due: PETITION_DAYS },
       { id: 2, type: 'tongue', p: {}, due: PETITION_DAYS },
     ],
-    pid: 3, log: [], events: [], acc: { rev: 0, cost: 0 }, lastRev: 190, over: null,
+    pid: 3, log: [], events: [], acc: { rev: 0, cost: 0, tariffDays: {} }, lastRev: 190, over: null,
   };
   for (const s of S.sys) if (s.k === 'cap' || s.k === 'col' || s.k === 'site') s.owner = HOME;
   for (const l of S.lanes) S.sys[l.a].gate = S.sys[l.b].gate = true; // the gateways at either end of each working lane

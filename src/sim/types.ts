@@ -138,7 +138,7 @@ export interface Loan { id: number; left: number; rate: number; pay: number; day
 export interface Bond { id: number; amt: number; rate: number; due: number; day: number }
 
 export interface GameState {
-  v: 39;
+  v: 40;
   player: EmpId;
   comms: Comms;
   fuel: Fuel;                // who runs the fuel depots (fuel.ts)
@@ -187,7 +187,7 @@ export interface GameState {
   pid: number;
   log: LogEntry[];
   events: GameEvent[];       // drained by the UI each frame
-  acc: { rev: number; cost: number }; // accrued this year
+  acc: { rev: number; cost: number; tariffDays: Record<number, number> }; // accrued this year
   lastRev: number;
   over: null | Over;
   cmds: LoggedCommand[];     // every command given, in order (see commands.ts)

@@ -10,6 +10,7 @@ import { rand } from './rng';
 import { groupsFor, worldGroups } from './peoples';
 import { emptyClaims } from './claims';
 import type { GameState as G, Pressure } from './types';
+import { tariffLabel } from './tariffs';
 import { companyVoice } from './abroad';
 import { conquered, HELD_GRUDGE } from './conquest';
 import { breed, honours } from './antar';
@@ -29,7 +30,7 @@ export function relPress(S: G, g: Government): Pressure[] {
   const O = outlook(g.id), L: Pressure[] = [];
   const add = (t: string, v: number) => { if (Math.abs(v * O.pace) >= 0.05) L.push({ t, v: r1(v * O.pace) }); };
   const counts = O.trade === 1 ? '' : O.trade === 2 ? ', counted twice' : O.trade < 1 ? ', counted half' : ', counted half again';
-  add(`Your ${S.tariff}% tariff${counts}`, tariffEffect(S) * O.trade);
+  add(tariffLabel(S) + counts, tariffEffect(S) * O.trade);
   if (g.treaty) add('Your trade treaty', 1);
   if (g.nap) add('Your non-aggression pact', 0.5);
   if (g.lanes) add('Its traders use your lanes', 0.5);

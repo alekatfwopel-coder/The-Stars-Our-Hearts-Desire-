@@ -40,6 +40,7 @@ export function advance(S: G, days: number) {
 export function dailyStep(S: G) {
   const dt = 1 / YEAR;
   S.day += 1;
+  S.acc.tariffDays[S.tariff] = (S.acc.tariffDays[S.tariff] ?? 0) + 1;
   const E = econ(S);
   S.acc.rev += E.revT * dt;
   S.acc.cost += (E.costT - E.cost.advance) * dt;
@@ -272,7 +273,7 @@ function yearEnd(S: G) {
     }
   }
   note(S, `Year ${yearOf(S) - 1} closed. Revenue ${Math.round(S.acc.rev)} cr, costs ${Math.round(S.acc.cost)} cr. New budget: ${Math.round(nb)} cr.`);
-  S.budget = Math.round(nb); S.spent = 0; S.adv = 0; S.acc = { rev: 0, cost: 0 };
+  S.budget = Math.round(nb); S.spent = 0; S.adv = 0; S.acc = { rev: 0, cost: 0, tariffDays: {} };
   laneYear(S);
   S.hist.push(score(S).score);
   checkOver(S);

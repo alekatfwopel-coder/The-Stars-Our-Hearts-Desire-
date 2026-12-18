@@ -10,7 +10,7 @@ import { claimProd } from './claims';
 import { startRegime } from './government';
 import { startTies } from './ties';
 
-export const SAVE_VERSION = 39;
+export const SAVE_VERSION = 40;
 
 type Raw = Record<string, unknown> & { v: number };
 
@@ -84,6 +84,11 @@ const MIGRATIONS: Record<number, (s: Raw) => void> = {
   // v37: governments remember the wrongs they go to war over; wars record their cause and the loser's terms.
   // v38: occupation and conquest. No world has been taken in war yet, and no war holds any.
   // v39: the fuel sector (Meridian has always run the depots) and war weariness, which counts from the day a war began.
+  // v40 counts days at each tariff. Older saves only record the current rate.
+  39: (s) => {
+    const elapsed = Number(s.day) % YEAR;
+    (s.acc as GameState['acc']).tariffDays = elapsed ? { [Number(s.tariff)]: elapsed } : {};
+  },
   38: (s) => { s.fuel = 'company'; if (s.war) (s.war as { since: number }).since = s.day as number; },
   37: (s) => {
     for (const x of s.sys as Sys[]) Object.assign(x, { taken: -1, garrison: false });

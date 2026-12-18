@@ -7,6 +7,7 @@
 import { clamp, live, note, progE, sumP, totalDebt } from './core';
 import { AUTH_MAX, YEAR } from './data';
 import { CREED_AUTH, CREED_AUTH_MAX, creedCount } from './obligations';
+import { annualTariffEffect, tariffLabel } from './tariffs';
 import { COMMS } from './comms';
 import { rand, pickIndex } from './rng';
 import type { GameState as G, IndKey, Mode, Pressure } from './types';
@@ -82,7 +83,7 @@ export function blocPress(S: G, b: BlocId): Pressure[] {
   if (b === 'merchants') {
     const ks = Object.keys(S.ind) as IndKey[];
     push(`Who runs the industries (${ks.filter((k) => S.ind[k] !== 'state').length} open or chartered)`, ks.reduce((a, k) => a - per(S.ind[k]), 0));
-    if (S.tariff > 15) push(`Tariffs at ${S.tariff}%`, -(S.tariff - 15) / 5);
+    push(tariffLabel(S), annualTariffEffect(S, rate => -Math.max(0, rate - 15)) / 5);
     if (S.defaulted >= 0 && S.day - S.defaulted < 5 * YEAR) push('A default on the treasury\'s debts', -5);
     if (S.comms !== 'company') push(S.comms === 'free' ? 'News flows freely' : 'Censored relays', S.comms === 'free' ? 1 : -2);
     if (S.mint === 'open') push('Private banks', 1);
