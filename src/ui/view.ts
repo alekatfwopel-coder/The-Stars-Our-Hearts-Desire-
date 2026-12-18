@@ -5,7 +5,7 @@ import {
   score, forces, declarationBlock, frontier, ambition, constituency, creditFrozen, chartersOf, coPower, coPress, cols, dayOfYear, budgetLeft, OVERFLOW, OVERFLOWS, fleetAt, fleetEta, fleetStr, grantLabel, grantVal, holder, hostile, hullStr, imposed, lev,
   levyStr, mercStr, militia, negChance, pirPress, pirateBase, patrolReport, pressures, rate, restoreOdds, sumP, sys, yearOf, PETITIONS,
   FOUNDER, COLONISTS, COLONY_COST, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, voyage, BOND_BLOCK, BOND_YEARS, OST_LOAN, OST_YEARS, bondCost, bondRate, bondRoom, creditPress, debtService, instalment, ostCost, ostRate, ostRefusal, totalDebt,
-  EMPIRES, HOME, REALM, midName, REALM_LANES, DARK_LANES, REGION_BOX, realmWorld, worldsOf, foreignColonies, foreignWorld, currentWorld, canTrade, tradeIncome, dispatchCost, outlook, relPress, POLICY,
+  EMPIRES, HOME, REALM, midName, REALM_LANES, DARK_LANES, REGION_BOX, realmWorld, worldsOf, foreignColonies, foreignWorld, currentWorld, canTrade, tradeIncome, dispatchCost, outlook, relPress, POLICY, others, tie, borders,
   COMMS, COMMS_LIST, COMMS_COST, COMMS_LOCK, commsBlock,
   OBLS, IMPOSABLE, EMIG, EMIGS, EMIG_COST, EMIG_LOCK, emigBlock,
   RUNGS, INTEGRATE_COST, appointsGov, art, integrateBlock, looser, mayImpose, tighter,
@@ -499,6 +499,10 @@ function realmPanel(S: GameState, r: RealmWorld) {
     ${rp.length ? `<div class="sub-rows">${rows(rp)}</div>` : '<p class="small">Frozen while you are at war with it.</p>'}
     ${policy}
     <p>${g.ships} warships · ${r0(g.cash)} cr held. ${esc(g.decision)}</p>
+    <h3>Its relations with the others</h3><div class="sub-rows">${others(g.id).map((x) => {
+      const t = tie(S, g.id, x), c = t.rel >= 55 ? 'pos' : t.rel < 35 ? 'neg' : '';
+      return `<div class="row tt" data-tip="tie:${g.id}-${x}"><span>${esc(EMPIRES[x].short)}${borders(g.id, x) ? ' · neighbour' : ''}</span><span><b class="${c}">${r0(t.rel)}</b>${t.pact ? ' · treaty' : ''}</span></div>`;
+    }).join('')}</div>
     <div class="btns"><button data-a="diplomacy" data-e="${g.id}" data-order="mission"${dis(S.war?.enemy === g.id || S.day < g.missionReady || avail(S) < dispatchCost)}>Embassy (60 cr, +15 relations)</button>
     ${g.treaty ? `<button data-a="diplomacy" data-e="${g.id}" data-order="withdraw">Leave treaty (−20 relations, lose ${tradeIncome(g)} cr a year)</button>`
       : `<button data-a="diplomacy" data-e="${g.id}" data-order="trade"${dis(!canTrade(S,g))}>Trade (55 relations, 10 authority, +${tradeIncome(g)} cr a year)</button>`}</div>

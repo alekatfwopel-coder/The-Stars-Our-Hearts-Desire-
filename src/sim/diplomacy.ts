@@ -10,6 +10,7 @@ import { rand } from './rng';
 import { groupsFor, worldGroups } from './peoples';
 import { isClaim } from './claims';
 import type { GameState as G, Pressure } from './types';
+import { rivalsOf, tie, tieTrade, tiesYear } from './ties';
 
 /** The seat of the Antar in your realm, which the Throne of Antar watches. */
 export const ANTARI_SEAT = 3;
@@ -45,6 +46,13 @@ export function relPress(S: G, g: Government): Pressure[] {
     const f = fleetStr(S);
     add(f >= g.ships ? `Your navy (${r1(f)}) matches its ${g.ships} ships` : `Your navy (${r1(f)}) is weaker than its ${g.ships} ships`, f >= g.ships ? 1 : -1);
   }
+  // Your treaties with its friends and its rivals.
+  for (const x of RIVALS) {
+    if (x === g.id || !S.neighbours[x].treaty) continue;
+    const t = tie(S, g.id, x), name = EMPIRES[x].short;
+    if (t.pact) add(`You trade with ${name}, its treaty partner`, 0.5);
+    else if (t.rel < WARY_BELOW) add(`You trade with ${name}, which it distrusts`, -1);
+  }
   return L;
 }
 
@@ -53,7 +61,7 @@ export function policyWeights(S: G, g: Government): Record<Policy, number> {
   const lean = TEMPER[g.id].lean, claims = worldsOf(g.id).some((w) => isClaim(S.sys[w.id]) && S.sys[w.id].found < 0);
   return {
     expand: claims ? lean.expand : 0,
-    arm: lean.arm * (g.relations < WARY_BELOW ? 2 : 1),
+    arm: lean.arm * (g.relations < WARY_BELOW || rivalsOf(S, g.id).length ? 2 : 1),
     trade: lean.trade * (g.treaty ? 1.5 : 1),
     hoard: lean.hoard * (g.cash < 100 ? 1.5 : 1),
   };
@@ -101,15 +109,16 @@ function invest(S: G, g: Government) {
     if (s.pop) s.pop = Math.round(100 * s.pop * (s.pop < 10 ? 1.08 : 1.01)) / 100;
   }
   const tax = Math.round(2 * openness(g) * worlds.reduce((a, w) => a + S.sys[w.id].pop, 0));
-  const net = tax + (g.treaty ? tradeIncome(g) : 0) - 5 * g.ships;
+  const trade = (g.treaty ? tradeIncome(g) : 0) + tieTrade(S, g.id), net = tax + trade - 5 * g.ships;
   g.cash = Math.max(0, g.cash + net);
   const target = worlds.filter(w => !S.sys[w.id].pop && S.sys[w.id].found < 0).sort((a,b) =>
     Math.hypot(a.x - capital.x, a.y - capital.y) - Math.hypot(b.x - capital.x, b.y - capital.y))[0];
-  const desired = O.patrol + (g.policy === 'arm' || g.relations < WARY_BELOW ? ARM_SHIPS : 0);
+  const foes = rivalsOf(S, g.id), desired = O.patrol + (g.policy === 'arm' || g.relations < WARY_BELOW || foes.length ? ARM_SHIPS : 0);
+  const why = g.policy === 'arm' ? ', as it is rearming' : g.relations < WARY_BELOW ? ', as it distrusts you' : foes.length ? `, as it distrusts ${foes.map((f) => EMPIRES[f].short).join(' and ')} next door` : '';
   const keep = g.policy === 'expand' ? 0 : O.reserve;
   if (g.ships < desired && g.cash >= O.ship && net >= 5) {
     g.cash -= O.ship; g.ships++;
-    g.decision = `Commissioned a warship for ${O.ship} cr, toward the ${desired} it wants.`;
+    g.decision = `Commissioned a warship for ${O.ship} cr, toward the ${desired} it wants${why}.`;
   } else if (target && g.policy !== 'hoard' && g.cash >= O.colony + keep) {
     g.cash -= O.colony; Object.assign(S.sys[target.id], { pop: 2, groups: groupsFor(worldGroups(g.id, target.id)) });
     g.decision = `Settled ${target.name}, the nearest empty claim, for ${O.colony} cr.`;
@@ -121,10 +130,11 @@ function invest(S: G, g: Government) {
   } else {
     g.decision = `Saving for ${target.name}, the nearest empty claim: ${O.colony} cr${keep ? ` plus ${keep} cr it keeps back` : ''}.`;
   }
-  g.decision += ` Taxes ${tax} cr, trade ${g.treaty ? tradeIncome(g) : 0} cr, net ${net} cr before investment.`;
+  g.decision += ` Taxes ${tax} cr, trade ${trade} cr, net ${net} cr before investment.`;
 }
 
 export function foreignYear(S: G) {
+  tiesYear(S);
   for (const id of RIVALS) {
     const g = S.neighbours[id];
     if (S.day >= g.review) review(S, g);

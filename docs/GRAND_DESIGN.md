@@ -275,7 +275,9 @@ AI empires run on the same rules as you. Treaties: trade pacts and tariffs, lane
 
 The Khlalomn Choirs change their minds at half speed and never start a war.
 
-*Still to come:* governments that deal with each other, internal politics, freight across borders and companies working abroad. The free worlds (Lastlight, Nimbus, Orrery and Gallowmere) are settled and independent; taking them would be conquest or federation, which belong to phases 5 and 6.
+*Governments dealing with each other (#49):* every pair of governments has a standing out of 100, which moves each year for reasons shown cause by cause. It drifts back toward their usual standing: 45, plus 20 between the two Antari realms, plus 5 if they run their shipyards the same way or minus 5 if one keeps a state monopoly and the other an open market, and minus 10 with the Marches. Neighbours (worlds within 650 of each other) lose half a point a year, and a point more while either is rearming. A trade policy and a treaty each add one. At 55 two governments sign a trade treaty, which earns each of them a few cr a year, and it lapses below 40. A government arms against a neighbour it distrusts (below 35) as it would against you, and says so. Your own treaties count: trading with a government's treaty partner pleases it (+0.5 a year), and trading with one it distrusts annoys it (−1).
+
+*Still to come:* internal politics, freight across borders and companies working abroad. The free worlds (Lastlight, Nimbus, Orrery and Gallowmere) are settled and independent; taking them would be conquest or federation, which belong to phases 5 and 6.
 
 ### 5.10 Research and great projects
 
@@ -463,3 +465,4 @@ What comes:
 | 2026-12-18 | Four new obligations: the official creed, appeals to your courts, emergency aid, your governor (#46) | Phase 4's list. Who appoints the governor is now part of the compact, so the ladder's rungs and negotiation use one rule. |
 | 2026-12-18 | Communications is a three-way sector: state relays (rebels ×0.6, +3 authority, goodwill −0.3, Chancery +1, merchants −2), company relays (the default, no effect), free relays (rebels ×1.3, goodwill +1, merchants +1) (#47) | Phase 4's list. Company relays as the default keep the game as it was until the player chooses. |
 | 2026-12-18 | Phase 4 done-when checks; assembly goodwill bonus halved to +1 (#48) | Under +2, every strategy scored higher under an assembly, so reform was simply better. Each government should reward a different way of governing. |
+| 2026-12-18 | Governments deal with each other: a standing for every pair, with causes; treaties between them; distrusted neighbours arm against each other (#49) | Phase 5's first step. The rules are those already used for their view of you, so the player can read one government's choices the same way as another's. |

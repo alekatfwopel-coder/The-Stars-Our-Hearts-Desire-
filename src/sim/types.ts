@@ -4,6 +4,7 @@ import type { War } from './war';
 import type { Overflow } from './overflow';
 import type { Voyage } from './gateways';
 import type { Government, Rival } from './neighbours';
+import type { Tie } from './ties';
 import type { LoggedCommand } from './commands';
 import type { Group } from './peoples';
 import type { EmpId } from './region';
@@ -134,7 +135,7 @@ export interface Loan { id: number; left: number; rate: number; pay: number; day
 export interface Bond { id: number; amt: number; rate: number; due: number; day: number }
 
 export interface GameState {
-  v: 32;
+  v: 33;
   player: EmpId;
   comms: Comms;              // who runs the news relays (comms.ts)
   emig: Emig;                // emigration policy: who may leave, and where they go (migration.ts)
@@ -145,6 +146,7 @@ export interface GameState {
   navyFund: number;          // cr saved toward the next warship
   war: War | null;
   neighbours: Record<Rival, Government>;
+  ties: Record<string, Tie>;  // how the other governments regard each other, pair by pair (ties.ts)
   seed: number | null;       // the seed the game started from; null for a game migrated from an older save, which can't be replayed
   rng: number;               // seeded RNG state (see rng.ts)
   day: number;               // whole days elapsed; a year is YEAR days

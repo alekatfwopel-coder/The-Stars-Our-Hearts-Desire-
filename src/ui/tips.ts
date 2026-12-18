@@ -14,6 +14,7 @@ import {
   RUNGS, INTEGRATE_COST, INTEGRATE_GW, INTEGRATE_CONSENT,
   BLOCS, GOV_TYPES, COUP_BELOW, COUP_CHANCE, REFORM_COST, REVOLT_BELOW, TERM, age, blocAuth, blocPress, deathChance, reignYears, type BlocId,
   RACES, VARIANTS, groupName, groupSize, mood, moodPress,
+  PAIRS, TIE_BREAK, TIE_PACT, borders, tie, tieBase, tieIncome, tiePress,
   EMPIRES, midName, foreignColonies, foreignWorld, outlook, relPress, POLICY, YEAR, GATE_COST, KIT_COST, KIT_SUPPORT_YEARS, OWNER_NAME,
   type CoId, type EmpId, type Econ, type GameState, type IndKey, type Pressure, type ProgKey, type Rival,
 } from '../sim';
@@ -307,6 +308,19 @@ export function tip(S: GameState, E: Econ, key: string): Tip | null {
     }
     case 'sys': return sysTip(S, E, +arg!);
     case 'emp': return empTip(S, arg as EmpId);
+    case 'tie': {
+      const [a, b] = arg!.split('-') as [Rival, Rival];
+      if (!PAIRS.some(([x, y]) => (x === a && y === b) || (x === b && y === a))) return null;
+      const t = tie(S, a, b), P = tiePress(S, a, b), B = tieBase(a, b);
+      return {
+        title: `${EMPIRES[a].short} and ${EMPIRES[b].short}: ${r0(t.rel)} of 100`,
+        body: rows(P) + total('Change per year', sg(sumP(P)))
+          + row('Usual standing', `${B.v}`) + B.why.map((w) => `<p>${lk(w)}</p>`).join('')
+          + (borders(a, b) ? '<p>They are neighbours. Neighbours who fall below 35 arm against each other.</p>' : '<p>Their worlds are far apart.</p>')
+          + (t.pact ? row('Their trade treaty', `${tieIncome(S, a, b)} cr a year to each`) : '')
+          + `<p>${lk(`Two governments sign a trade treaty at ${TIE_PACT} and let it lapse below ${TIE_BREAK}. Your own trade with one of them pleases its treaty partners and annoys those it distrusts.`)}</p>`,
+      };
+    }
   }
   return null;
 }
