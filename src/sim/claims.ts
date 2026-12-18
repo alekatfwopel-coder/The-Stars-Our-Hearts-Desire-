@@ -1,6 +1,7 @@
 // Other empires' empty claims. Most of the region emptied in the Sundering, and every empire claims far more than it has
 // settled. A colony ship may settle an unsettled claim within reach of your worlds; the claimant takes it badly.
 import { dist, note } from './core';
+import { grudge } from './neighbours';
 import { EMPIRES, midName, type EmpId } from './region';
 import type { GameState as G, Sys } from './types';
 
@@ -36,6 +37,6 @@ export function takeClaim(S: G, s: Sys) {
   const e = s.owner as Exclude<EmpId, 'hearth'>, g = S.neighbours[e];
   s.claim = e;
   if (!s.prod) s.prod = claimProd(s.id);
-  if (g) g.relations = Math.max(0, g.relations - CLAIM_ANGER);
+  if (g) { g.relations = Math.max(0, g.relations - CLAIM_ANGER); grudge(S, g, `Your colonists settled ${s.name}, its claim`, -CLAIM_ANGER); }
   note(S, `${EMPIRES[e].short} protests: ${s.name} was its claim (relations −${CLAIM_ANGER}).`, 'bad');
 }

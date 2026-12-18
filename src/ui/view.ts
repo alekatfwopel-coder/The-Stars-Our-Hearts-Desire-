@@ -2,7 +2,7 @@
 // No game rules live here; anything the player can learn comes from src/sim.
 import {
   AUTH_COST, AUTH_MAX, CHARTER_YEARS, PROG, PROGS, PROG_ABOLISH, PROG_CREEP, PROG_FUND_MAX, PROG_RAMP, PROG_OVER, abolishCost, fundingAt, progE, progMaturity, CO, COS, authPress, IND, IND_INFO, LOCK_YEARS, MODE_LABEL, changeCost, OBL, OBL_DESC, TRAIT, YEAR, armsTerms, assaultOdds, avail, bid, charterPay,
-  score, forces, escortBlock, escortStr, ESCORT_COST, declarationBlock, frontier, ambition, constituency, creditFrozen, chartersOf, coPower, coPress, cols, dayOfYear, budgetLeft, OVERFLOW, OVERFLOWS, fleetAt, fleetEta, fleetStr, grantLabel, grantVal, holder, hostile, hullStr, imposed, lev,
+  score, forces, warRisk, demandText, peaceBlock, tariffCap, escortBlock, escortStr, ESCORT_COST, declarationBlock, frontier, ambition, constituency, creditFrozen, chartersOf, coPower, coPress, cols, dayOfYear, budgetLeft, OVERFLOW, OVERFLOWS, fleetAt, fleetEta, fleetStr, grantLabel, grantVal, holder, hostile, hullStr, imposed, lev,
   levyStr, mercStr, militia, negChance, pirPress, pirateBase, patrolReport, pressures, rate, restoreOdds, sumP, sys, yearOf, PETITIONS,
   FOUNDER, COLONISTS, COLONY_COST, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, voyage, BOND_BLOCK, BOND_YEARS, OST_LOAN, OST_YEARS, bondCost, bondRate, bondRoom, creditPress, debtService, instalment, ostCost, ostRate, ostRefusal, totalDebt,
   EMPIRES, HOME, REALM, midName, REALM_LANES, DARK_LANES, REGION_BOX, realmWorld, worldsOf, foreignColonies, foreignWorld, currentWorld, canTrade, tradeIncome, dispatchCost, outlook, relPress, POLICY, others, tie, borders, foreignTariff, tariffOnYou, BRANCHES, abroadIncome, tradesIn, canNap, canOpenLanes, transit, LANES_AT, NAP_AT, NAP_COST,
@@ -294,11 +294,14 @@ function warPanel(S: GameState) {
     return why && w.hired.includes(co) ? '' : `<button data-a="escort" data-co="${co}"${why ? ` disabled title="${esc(why)}"` : ''}>Hire the ${CO[co].short} fleet (${ESCORT_COST} cr, strength ${r1(escortStr(S, co))})</button>`; }).join('');
   const why = COS.map(co => escortBlock(S, co)).filter((x): x is string => !!x && !x.includes('already') && !x.startsWith('A contract')).map(x => `<p class="small">${lk(x)}</p>`).join('');
   return `<div class="card"><h3 data-tip="t:war">${EMPIRES[w.enemy].short} at ${c.name} · ${w.wins}–${w.losses}</h3>
+    <p class="small">Over: ${w.cause.map(esc).join('; ')}.</p>
     <p>Battle in ${w.battle - S.day} days. Our strength ${r1(f.ours)} against ${f.enemy} warships${f.turncoats ? ` and ${r1(f.turncoats)} turncoats` : ''}. Current odds ${pct(f.odds)}%. First to two wins.</p>
     ${list}${why}
     <div class="btns"><button data-a="fleet" data-id="${c.id}"${dis(fleetAt(S) === c.id)}>Defend ${c.name} (${fleetEta(S, c.id)} days)</button>${hire}
     ${S.ind.arms === 'open' && !mercStr(S) ? `<button data-a="mercs"${dis(avail(S) < 70)}>Hire mercenaries (70 cr, 3 years)</button>` : ''}
-    <button data-a="concede">Concede (40 cr a year for three years)</button></div>
+    <button data-a="peace"${peaceBlock(S) ? ` disabled title="${esc(peaceBlock(S)!)}"` : ''}>Offer peace without terms</button>
+    <button data-a="concede">Concede: ${esc(demandText(w))}</button></div>
+    ${peaceBlock(S) ? `<p class="small">${esc(peaceBlock(S)!)}</p>` : ''}
     ${w.report.length ? `<details><summary>Last battle</summary>${w.report.map(l => `<p class="small">${lk(l)}</p>`).join('')}</details>` : ''}</div>`;
 }
 
@@ -465,7 +468,7 @@ function policy(S: GameState, ui: UI, E: Econ) {
   }).join('');
   return `<div class="card" id="industries"><h3>Who runs what</h3><p class="small" style="margin-top:0">Monopolies are hard to change. Making an open market a monopoly takes great political effort; giving up a state monopoly is cheaper, but winning it back is hard. After a change, an industry stays as it is for ${LOCK_YEARS} years. Charters run ${CHARTER_YEARS} years; when one runs out you can renew it, give it to the other company or open the market without spending authority.</p>${ind}${emigration(S)}${relays(S)}${mint(S)}</div>
   <div class="card" id="rates"><h3>Rates</h3>
-    <div class="rl"><label for="tariff" class="tt" data-tip="t:tariff">Tariff on trade</label><b id="tariffV">${S.tariff}%</b></div><input type="range" id="tariff" data-in="tariff" min="0" max="30" step="1" value="${S.tariff}">
+    <div class="rl"><label for="tariff" class="tt" data-tip="t:tariff">Tariff on trade</label><b id="tariffV">${S.tariff}%</b></div><input type="range" id="tariff" data-in="tariff" min="0" max="${tariffCap(S)}" step="1" value="${S.tariff}">${tariffCap(S) < 30 ? `<p class="small">A lost war's terms cap your tariff at ${tariffCap(S)}% until year ${Math.floor(S.flags.tariffCapUntil / YEAR) + 1}.</p>` : ''}
     <div class="rl"><label for="toll" class="tt" data-tip="t:toll">Toll on state lanes</label><b id="tollV">${S.toll}%</b></div><input type="range" id="toll" data-in="toll" min="0" max="30" step="1" value="${S.toll}">
     <p class="small">Higher tolls earn more per hauler but slow trade along your lanes.</p></div>
   <div class="card" id="auth">${authority(S)}</div>
@@ -554,6 +557,8 @@ function realmPanel(S: GameState, r: RealmWorld) {
     : '<p>Its government chooses its policy when this year\'s budget closes.</p>';
   const later = `<h3 data-tip="emp:${g.id}">Relations ${r0(g.relations)}/100 · ${sg(sumP(rp))} a year</h3>
     ${rp.length ? `<div class="sub-rows">${rows(rp)}</div>` : '<p class="small">Frozen while you are at war with it.</p>'}
+    ${warRisk(S, g) ? `<p class="neg tt" data-tip="t:war">${esc(warRisk(S, g)!)}</p>` : ''}
+    ${g.grudges.length ? `<details><summary>What it remembers</summary>${g.grudges.map((x) => `<p class="small">Year ${Math.floor(x.day / YEAR) + 1}: ${esc(x.t)} (${x.v})${S.day - x.day >= 10 * YEAR ? ', long ago' : ''}</p>`).join('')}</details>` : ''}
     ${policy}
     <p>${g.ships} warships · ${r0(g.cash)} cr held. ${esc(g.decision)}</p>
     <h3>Its relations with the others</h3><div class="sub-rows">${others(g.id).map((x) => {

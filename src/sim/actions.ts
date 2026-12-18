@@ -10,6 +10,7 @@ import { claimBlock, isClaim, takeClaim } from './claims';
 import { cargoCost, gateBlock, GATE_COST, GATE_OUTFIT, KIT_POP, launch, nearestGate } from './gateways';
 import type { CoId, GameState as G, Imposable, IndKey, Mode, Obl, ProgKey, Sys, Trait } from './types';
 import { appointsGov, art, installPuppet, mayImpose } from './autonomy';
+import { tariffCap } from './war';
 
 export type Msg = string | undefined;
 
@@ -182,7 +183,7 @@ export function settleCharter(S: G, k: IndKey, choice: 'renew' | 'open' | 'state
 }
 
 export function setRate(S: G, which: 'tariff' | 'toll', v: number) {
-  S[which] = clamp(Math.round(v), 0, 30);
+  S[which] = clamp(Math.round(v), 0, which === 'tariff' ? tariffCap(S) : 30);
 }
 
 export function laneCheck(S: G, a: number, b: number): { ok: boolean; cost: number; why?: string } {

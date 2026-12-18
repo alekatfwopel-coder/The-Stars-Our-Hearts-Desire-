@@ -135,7 +135,7 @@ export interface Loan { id: number; left: number; rate: number; pay: number; day
 export interface Bond { id: number; amt: number; rate: number; due: number; day: number }
 
 export interface GameState {
-  v: 36;
+  v: 37;
   player: EmpId;
   comms: Comms;
   mint: Mode;                // who issues money and lends it: a state mint, a chartered bank (Meridian) or private banks (mint.ts)

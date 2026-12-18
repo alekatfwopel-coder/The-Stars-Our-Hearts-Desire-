@@ -22,6 +22,16 @@ export interface Government {
   /** What the government is pursuing for now, and the day it next reviews that choice. */
   policy: Policy;
   review: number;
+  /** Wrongs it remembers you for, newest first: the reasons it gives if it goes to war. */
+  grudges: Grudge[];
+}
+/** A one-off wrong a government remembers: what you did, when, and what it cost in relations. */
+export interface Grudge { day: number; t: string; v: number }
+/** A government remembers this many wrongs, each for this many years. */
+export const GRUDGES_KEPT = 6, GRUDGE_YEARS = 10;
+export function grudge(S: G, g: Government, t: string, v: number) {
+  g.grudges.unshift({ day: S.day, t, v });
+  if (g.grudges.length > GRUDGES_KEPT) g.grudges.length = GRUDGES_KEPT;
 }
 
 /** A government's line for a few years. Chosen at random, weighted by its outlook and its situation. */
@@ -85,7 +95,7 @@ export function neighbours(): Record<Rival, Government> {
   return Object.fromEntries(RIVALS.map(id => [id, {
     id, cash: 160, ships: id === 'marches' ? 7 : 3, relations: TEMPER[id].base,
     treaty: false, nap: false, lanes: false, infl: 0, missionReady: 0,
-    decision: 'The first budget has yet to close.', policy: 'hoard', review: 0,
+    decision: 'The first budget has yet to close.', policy: 'hoard', review: 0, grudges: [] as Grudge[],
   }])) as Record<Rival, Government>;
 }
 
@@ -117,7 +127,8 @@ export function tariffParts(g: Government): Pressure[] {
   return L;
 }
 export const foreignTariff = (g: Government) => tariffParts(g).reduce((a, p) => a + p.v, 0);
-export const tariffOnYou = (S: G, g: Government) => foreignTariff(g) + (S.tariff > 20 ? RETALIATE : 0);
+/** Its tariff on your goods: none while a peace treaty waives it (flags.waive_<id>), more if yours is above 20%. */
+export const tariffOnYou = (S: G, g: Government) => (S.day < (S.flags['waive_' + g.id] ?? 0) ? 0 : foreignTariff(g) + (S.tariff > 20 ? RETALIATE : 0));
 /** How much of a trade treaty's value survives a tariff: 1.08 at 6%, 0.96 at 12%, 0.78 at 21%. */
 export const tariffFactor = (t: number) => Math.max(0.6, Math.min(1.2, 1.2 - t / 50));
 /** What a trade treaty with a government earns you, and it, each year: less the higher its tariff on your goods. */

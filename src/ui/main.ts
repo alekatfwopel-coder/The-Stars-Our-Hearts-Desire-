@@ -278,6 +278,7 @@ const A: Record<string, (d: Data) => string | undefined | void> = {
   ostLoan: () => cmd({ type: 'ostLoan' }),
   declare: (d) => cmd({ type: 'declare', id: d.e as Rival }),
   concede: () => cmd({ type: 'concede' }),
+  peace: () => cmd({ type: 'peace' }),
   escort: (d) => cmd({ type: 'escort', co: d.co as CoId }),
   diplomacy: (d) => cmd({ type: 'diplomacy', id: d.e as Rival, order: d.order as DiplomaticOrder }),
   accession: (d) => cmd({ type: 'accession', id: +d.id! }),
