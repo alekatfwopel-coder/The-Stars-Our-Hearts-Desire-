@@ -1,6 +1,13 @@
 import { expect, it } from 'vitest';
 import { advance, land, claimBlock, CLAIM_ANGER, econ, foreignColonies, foreignYear, isClaim, migrate, newGame, REACH, run, SAVE_VERSION, sys, YEAR } from '../src/sim';
 
+it('gives empty claims varied starting productivity that stays fixed across seeds', () => {
+  const claims = (seed: number) => newGame(seed).sys.filter(isClaim).map(w => w.prod);
+  const values = claims(11);
+  expect(values).toEqual(claims(22));
+  expect([...new Set(values)].sort((a, b) => a - b)).toEqual([0.85, 0.9, 0.95, 1, 1.05, 1.1, 1.15]);
+});
+
 it('lets colonists settle another empire\'s empty claim within reach, and the claimant resents it', () => {
   const S = newGame(1), w = sys(S, 53); // Wayfarer, a Free Ports claim past Selk
   expect(isClaim(w)).toBe(true);

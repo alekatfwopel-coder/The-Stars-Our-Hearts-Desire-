@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { econ, newGame } from '../src/sim';
+import { econ, land, newGame } from '../src/sim';
 import { HOME_VIEW, panel, map, type UI } from '../src/ui/view';
 
 const ui = (): UI => ({
@@ -28,4 +28,14 @@ it('changes the information on the atlas without changing the simulation', () =>
   U.layer = 'trade';
   expect(map(S,U,E)).toContain('m ·');
   expect(S).toEqual(before);
+});
+
+it('stops listing a landed colony as an empty claim of its previous owner', () => {
+  const S = newGame(7), U = ui();
+  U.tab = 'sys';
+  U.sel = S.sys.find(w => w.owner === 'ports' && w.pop > 0)!.id;
+  const count = () => Number(panel(S, U, econ(S)).match(/Unsettled worlds it claims<\/span><span>(\d+)/)?.[1]);
+  const before = count();
+  land(S, S.sys[53]); // Wayfarer, a Free Ports claim
+  expect(count()).toBe(before - 1);
 });
