@@ -7,7 +7,7 @@
 import {
   AUTH_COST, AUTH_MAX, CHARTER_YEARS, PROG, PROG_CREEP, abolishCost, progE, progFunding, progMaturity, CO, IND, IND_INFO, LOCK_YEARS, MODE_LABEL, OBL, PETITION_DAYS, TRAIT, armsTerms, authPress,
   avail, changeCost, coPress, eff, fleetAt, fleetStr, hullStr, imposed, lev, levyStr, mercStr, militia, negChance, negPress, pirPress,
-  powerPress, pressures, rate, ratePress, sumP, sys, BOND_BLOCK, BOND_YEARS, DEFAULT_YEARS, OST_LOAN, OST_MIN_OP, OST_YEARS, bondRate, creditPress, debtService, ostRate, totalDebt,
+  powerPress, pressures, rate, ratePress, sumP, sys, BOND_BLOCK, BOND_YEARS, COLONISTS, COLONY_COST, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, voyage, DEFAULT_YEARS, OST_LOAN, OST_MIN_OP, OST_YEARS, bondRate, creditPress, debtService, ostRate, totalDebt,
   type CoId, type Econ, type GameState, type IndKey, type Pressure, type ProgKey,
 } from '../sim';
 import { esc } from './view';
@@ -51,6 +51,7 @@ const TERMS: Record<string, [string, string]> = {
   ostrevan: ['House Ostrevan', `${CO.ost.desc} Its fortunes are tied to Velan Reach, which prospers when the house holds your charters.`],
   antari: ['The Antar', 'The people who ruled this sector before humans came, long-lived and proud of it. Now they are a minority across the cluster and the majority only at Velan Reach, where anything imposed on them is felt half again as strongly.'],
   expect: ['Rising expectations', `People judge you against what they have grown used to. As a colony's people grow richer than they were when you took office (output per head, not more people), it loses goodwill every year: 2 a year at 1.5 times richer, 3.5 a year at twice as rich, and each further doubling adds the same again. Companies are the same: a company heavier than 60 in political weight loses opinion of you every year, more the heavier it gets and the more it cares. What kept them happy early on will not be enough later.`],
+  colony: ['Founding a colony', `Colonies cost an absurd amount to found: ${COLONY_COST} cr up front for ships, colonists and supplies, far more than a year's budget, and ${COLONY_SUPPORT} cr a year of support for their first ${COLONY_SUPPORT_YEARS} years. You will have to borrow or save for years. The expedition takes months to outfit and fly. Then ${COLONISTS} million colonists land, loyal and grateful, with a compact that accepts trade duties, the military levy and crown monopolies. A young colony grows fast, and a beacon joins it to the nearest world by a lane. It repays you over decades through its trade and taxes, if it stays loyal.`],
   program: ['Programs', `Institutions the state funds: relief, industrialisation, research, a naval academy and more. Establishing one costs authority; abolishing one costs three times as much, and whoever it served resents it. Each program has a bureaucracy whose cost grows by itself every year, whatever the program achieves, and a budget for its work. The work has diminishing returns: the first credits do the most. A new program takes two years to reach full strength.`],
   maw: ['The Maw', 'The pirates\' haven, at the cluster\'s edge. A fleet parked there stops raids and slows the pirates\' growth to 40%.'],
   loyalist: ['Loyalist', TRAIT.loyalist[1]],
@@ -68,7 +69,7 @@ const LINKS: [RegExp, string][] = [
   [/charters?/i, 'charter'], [/monopol(?:y|ies)/i, 'monopoly'], [/opinion/i, 'opinion'], [/tariffs?/i, 'tariff'], [/tolls?/i, 'toll'],
   [/hyperlanes?|lanes?/i, 'lane'], [/rebels?/i, 'rebels'], [/militias?/i, 'militia'], [/governors?/i, 'governor'], [/pirates?|raiders?/i, 'pirates'],
   [/the navy|the fleet|warships?/i, 'fleet'], [/remittances|remits/i, 'remits'], [/outposts?/i, 'outpost'], [/petitions?/i, 'petition'],
-  [/treasury bonds?|bonds?/i, 'bonds'], [/credit/i, 'credit'], [/default(?:ed|s)?/i, 'default'], [/interest|debts?/i, 'debt'], [/programs?/i, 'program'], [/rising expectations|grown used to its weight/i, 'expect'], [/bureaucracy/i, 'program'], [/loyalist/i, 'loyalist'], [/mercantile/i, 'mercantile'], [/autonomist/i, 'autonomist'], [/corrupt/i, 'corrupt'],
+  [/treasury bonds?|bonds?/i, 'bonds'], [/credit/i, 'credit'], [/default(?:ed|s)?/i, 'default'], [/interest|debts?/i, 'debt'], [/programs?/i, 'program'], [/found(?:ing)? a colony|new colon(?:y|ies)|young colon(?:y|ies)/i, 'colony'], [/rising expectations|grown used to its weight/i, 'expect'], [/bureaucracy/i, 'program'], [/loyalist/i, 'loyalist'], [/mercantile/i, 'mercantile'], [/autonomist/i, 'autonomist'], [/corrupt/i, 'corrupt'],
 ];
 const LINK_RE = new RegExp(`\\b(?:${LINKS.map(([r]) => `(${r.source})`).join('|')})\\b`, 'gi');
 
@@ -231,6 +232,7 @@ const COST: Record<string, [string, string]> = {
   advance: ['Repaying advances', 'Advances cost 30% extra, taken out of next year\'s budget.'],
   ostrevan: ['Instalments to House Ostrevan', 'Each Ostrevan loan costs the same every year until it is paid off: interest plus part of the sum.'],
   bonds: ['Interest on treasury bonds', 'Each bond pays its fixed rate every year until it falls due.'],
+  settlers: ['Supporting new colonies', `Each colony you found costs ${COLONY_SUPPORT} cr a year for its first ${COLONY_SUPPORT_YEARS} years.`],
   programs: ['Programs', 'What your programs cost: each one\'s bureaucracy, which grows every year, plus the funding you give its work.'],
 };
 
@@ -241,6 +243,14 @@ function sysTip(S: GameState, E: Econ, id: number): Tip {
   if (s.k === 'site') {
     const who = s.dev === 'state' ? 'A state outpost' : s.dev ? `${CO[s.dev].name} works` : 'Undeveloped';
     return { title: `${s.name}: ${s.res.toLowerCase()}`, body: row('Run by', lk(who)) + (s.dev ? row('Output', r0(E.out[s.id]).toString()) : '') + more('outpost') };
+  }
+  if (s.k === 'wild') {
+    if (s.found >= 0) return { title: `${s.name}: colonists on the way`, body: row('They land in', `${s.found - S.day} days`) + `<p>${lk(s.desc)}</p>` + more('colony') };
+    return {
+      title: `${s.name}: unsettled`,
+      body: row('To found a colony', `${COLONY_COST} cr`) + row('Then, for ' + COLONY_SUPPORT_YEARS + ' years', `${COLONY_SUPPORT} cr a year`) + row('Colonists land after', `${voyage(S, s.id)} days`)
+        + row('How productive its people will be', `${s.prod}× a worker at Hearth`) + `<p>${lk(s.desc)}</p>` + more('colony'),
+    };
   }
   if (s.sec) return tip(S, E, 'gw:' + id)!;
   const P = pressures(S, s, E).sort((a, b) => Math.abs(b.v) - Math.abs(a.v)).slice(0, 3);

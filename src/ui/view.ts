@@ -4,7 +4,7 @@ import {
   AUTH_COST, AUTH_MAX, CHARTER_YEARS, PROG, PROGS, PROG_ABOLISH, PROG_CREEP, PROG_FUND_MAX, PROG_RAMP, abolishCost, progE, progMaturity, CO, COS, authPress, IND, IND_INFO, LOCK_YEARS, MODE_LABEL, changeCost, OBL, OBL_DESC, TRAIT, YEAR, armsTerms, assaultOdds, avail, bid, charterPay,
   chartersOf, coPower, coPress, cols, dayOfYear, eff, fleetAt, fleetEta, fleetStr, grantVal, holder, hostile, hullStr, imposed, laneCheck, lev,
   levyStr, mercStr, militia, negChance, pirPress, pressures, rate, restoreOdds, sumP, sys, yearOf, PETITIONS,
-  BOND_BLOCK, BOND_YEARS, OST_LOAN, OST_YEARS, bondCost, bondRate, bondRoom, creditPress, debtService, instalment, ostCost, ostRate, ostRefusal, totalDebt,
+  COLONISTS, COLONY_COST, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, voyage, BOND_BLOCK, BOND_YEARS, OST_LOAN, OST_YEARS, bondCost, bondRate, bondRoom, creditPress, debtService, instalment, ostCost, ostRate, ostRefusal, totalDebt,
   type CoId, type Econ, type EventType, type GameState, type IndKey, type Obl, type Pressure, type Sys,
 } from '../sim';
 import { nextHint } from './guide';
@@ -31,10 +31,10 @@ const rows = (L: Pressure[]) => L.map((x) => `<div class="row"><span>${esc(x.t)}
 const rowsF = (L: Pressure[], f: (v: number) => string) => L.map((x) => `<div class="row"><span>${esc(x.t)}</span><span>${f(x.v)}</span></div>`).join('');
 const dis = (b: boolean) => (b ? ' disabled' : '');
 
-const COLC: Record<number, [string, string]> = { 1: ['#d6edb9', '#5c8a43'], 2: ['#d2e8f7', '#4a7aa1'], 3: ['#f2d6ec', '#93598a'], 4: ['#f4dfc6', '#a3744a'] };
+const COLC: Record<number, [string, string]> = { 1: ['#d6edb9', '#5c8a43'], 2: ['#d2e8f7', '#4a7aa1'], 3: ['#f2d6ec', '#93598a'], 4: ['#f4dfc6', '#a3744a'], 10: ['#cdeef0', '#3f8c94'], 11: ['#efe9c2', '#8f8a46'], 12: ['#e3e3ea', '#6d6f86'] };
 const STARS = (() => { let s = 11; const r = () => (s = (s * 16807) % 2147483647) / 2147483647; return Array.from({ length: 160 }, () => [r() * 1000, r() * 650, r() * 1.4 + 0.3, r() * 0.55 + 0.2]); })();
 const grad = (id: string, a: string, b: string) => `<radialGradient id="${id}" cx=".35" cy=".32" r=".75"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></radialGradient>`;
-const rad = (s: Sys) => (s.k === 'cap' ? 21 : s.k === 'col' ? Math.min(19, 9 + s.pop / 3) : s.k === 'site' ? 9 : 17);
+const rad = (s: Sys) => (s.k === 'cap' ? 21 : s.k === 'col' ? Math.min(19, 9 + s.pop / 3) : s.k === 'site' ? 9 : s.k === 'wild' ? 8 : 17);
 
 /* ---------- header ---------- */
 export function clock(S: GameState, ui: UI) {
@@ -84,6 +84,8 @@ export function map(S: GameState, ui: UI, E: Econ) {
     } else if (s.k === 'site') {
       const f = s.dev === 'state' ? 'var(--st)' : s.dev ? `var(--${s.dev})` : 'url(#gsite)';
       g = `<rect x="${-r}" y="${-r}" width="${r * 2}" height="${r * 2}" rx="2" transform="rotate(45)" fill="${f}" stroke="#0d1418" stroke-width="2"/>${s.dev ? '<circle r="3" fill="#0d1418"/>' : ''}`;
+    } else if (s.k === 'wild') {
+      g = `<circle r="${r}" fill="#ffffff10" stroke="#9eabb3" stroke-width="1.5" stroke-dasharray="3 4"/>${s.found >= 0 ? `<circle r="${r + 7}" fill="none" stroke="#f1e6cc" stroke-width="1.5" stroke-dasharray="2 6"/>` : ''}`;
     } else {
       const pts: string[] = [];
       for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2, rr = i % 2 ? r * 0.55 : r * 1.1; pts.push((Math.cos(a) * rr).toFixed(1) + ',' + (Math.sin(a) * rr).toFixed(1)); }
@@ -94,7 +96,8 @@ export function map(S: GameState, ui: UI, E: Econ) {
     if (ui.pick === s.id) g += `<circle r="${r + 17}" fill="none" stroke="#3cc3cb" stroke-width="2.5"/>`;
     if (ui.attn.sys.includes(s.id)) g += `<circle class="attn-ring" r="${r + 24}"/>`;
     const sub = s.k === 'cap' ? 'Capital' : s.k === 'col' ? (s.sec ? 'Independent' : `Goodwill ${r0(s.gw)}`)
-      : s.k === 'site' ? s.res + (s.dev === 'state' ? ' · state' : s.dev ? ' · ' + CO[s.dev].short : '') : `Pirates ${r1(S.pir.str)}`;
+      : s.k === 'site' ? s.res + (s.dev === 'state' ? ' · state' : s.dev ? ' · ' + CO[s.dev].short : '')
+      : s.k === 'wild' ? (s.found >= 0 ? `Colonists in ${s.found - S.day} days` : 'Unsettled') : `Pirates ${r1(S.pir.str)}`;
     W.push(`<g class="sys" data-a="sel" data-id="${s.id}" data-tip="sys:${s.id}" transform="translate(${s.x},${s.y})" tabindex="0" role="button" aria-label="${esc(s.name)}">${g}<circle class="hit" r="38"/><text class="lbl" y="${r + 28}" text-anchor="middle">${esc(s.name)}</text><text class="sub" y="${r + 49}" text-anchor="middle">${esc(sub)}</text></g>`);
   }
   let fx = F.x, fy = F.y;
@@ -332,6 +335,17 @@ function system(S: GameState, ui: UI, E: Econ) {
       <p>${s.dev && s.dev !== 'state' ? `${CO[s.dev].name} runs works here. Its output trades through your cluster and pays duties.` : s.dev === 'state' ? 'A state outpost. It pays you 12 cr a year directly, and its output trades.' : conn ? 'Connected by a lane, so it can be developed. A company will do it if it has the cash; you can do it first.' : 'Nobody will develop it until a lane reaches it.'}</p>
       ${s.dev ? `<div class="row"><span>Output</span><span>${r0(E.out[s.id])}</span></div><div class="row"><span>Trade</span><span>${r0(E.tv[s.id])}</span></div>` : ''}
       <div class="btns">${!s.dev ? `<button data-a="develop" data-id="${s.id}"${dis(!conn || avail(S) < 110)}>Found a state outpost (110 cr)</button>` : ''}${laneBtn}${fleetBtn}</div></div>`;
+  }
+  if (s.k === 'wild') {
+    const v = voyage(S, s.id), short = COLONY_COST - avail(S);
+    return `<div class="card"><div class="who"><span>Unsettled world</span></div><h2>${esc(s.name)}</h2><p>${esc(s.desc)}</p>
+      ${s.found >= 0 ? `<div class="row"><span>Colonists land in</span><span>${days(s.found - S.day)}</span></div>` : `
+      <div class="row"><span class="tt" data-tip="t:colony">To found a colony</span><span>${COLONY_COST} cr now</span></div>
+      <div class="row"><span>Then, for ${COLONY_SUPPORT_YEARS} years</span><span>${COLONY_SUPPORT} cr a year</span></div>
+      <div class="row"><span>Colonists land after</span><span>${days(v)}</span></div>
+      <div class="row"><span>How productive its people will be</span><span>${s.prod}× a worker at Hearth</span></div>`}
+      <div class="btns">${s.found < 0 ? `<button data-a="colonize" data-id="${s.id}"${dis(short > 0)}>Found a colony (${COLONY_COST} cr)</button>` : ''}${laneBtn}${fleetBtn}</div>
+      ${s.found < 0 ? `<p class="small">${lk(short > 0 ? `You have ${avail(S)} cr of this year's budget: ${short} cr short. Borrow it (Ostrevan loans, treasury bonds or Meridian), draw on the reserve, or take an advance; the Treasury card on the Policy tab has all of them.` : `You have the money. ${COLONISTS} million colonists would land in ${days(v)}, loyal, and grow fast.`)}</p>` : ''}</div>`;
   }
   const c = s, P = pressures(S, c, E), d = sumP(P), T = c.gov.known ? TRAIT[c.gov.trait] : TRAIT.hidden;
   const obl = (['duty', 'head', 'levy', 'mono'] as Obl[]).map((o) => {

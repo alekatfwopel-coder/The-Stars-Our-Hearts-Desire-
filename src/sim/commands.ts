@@ -3,7 +3,7 @@
 // recorded in S.cmds with the day it was given, so a game can be replayed exactly from its
 // seed and its command log (see replay). Later, AI empires and other players issue the same commands.
 import {
-  abolish, assault, audit, establish, fundProgram, buildLane, charterIndustry, commission, develop, drawReserve, grant, hireMercs, moveFleet, negotiate, recall,
+  abolish, assault, colonize, audit, establish, fundProgram, buildLane, charterIndustry, commission, develop, drawReserve, grant, hireMercs, moveFleet, negotiate, recall,
   repay, requestLoan, restore, setIndustry, setRate, takeAdvance, toggleImposition, type Msg,
 } from './actions';
 import { borrowOst, issueBonds, redeem } from './credit';
@@ -33,6 +33,7 @@ const HANDLERS = {
   takeAdvance: (S: G) => takeAdvance(S),
   loan: (S: G) => requestLoan(S),
   repay: (S: G) => repay(S),
+  colonize: (S: G, a: { id: number }) => colonize(S, a.id),
   ostLoan: (S: G) => borrowOst(S),
   bonds: (S: G) => issueBonds(S),
   redeem: (S: G, a: { b: number }) => redeem(S, a.b),

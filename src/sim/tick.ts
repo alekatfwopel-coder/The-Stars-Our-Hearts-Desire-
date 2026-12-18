@@ -1,13 +1,14 @@
 // The clock. advance() moves the world forward in whole days. Slow processes
 // (goodwill, growth, pirate strength, money) change a little every day; Meridian
 // and petitions act monthly; the budget rolls over yearly.
-import { CO, COS, FLEET_SPEED, PETITION_DAYS, PROG_CREEP, RENEW_NOTICE, YEAR, AUTH_MAX } from './data';
+import { CO, COS, FLEET_SPEED, FRONTIER, FRONTIER_POP, PETITION_DAYS, PROG_CREEP, RENEW_NOTICE, YEAR, AUTH_MAX } from './data';
 import {
   armsFactor, authPress, bestLane, clamp, coOp, coPress, cols, dist, econ, emit, fleetAt, fleetStr, holder, innov, laneOf, led, lev,
   militia, note, pirPress, pressures, progE, score, sumP, sys, yearOf,
 } from './core';
 import { expirePetitions, addPetition, maybePetition } from './petitions';
 import { creditDaily, rollOver } from './credit';
+import { land } from './actions';
 import { rand } from './rng';
 import type { Econ, GameState as G, IndKey } from './types';
 
@@ -27,6 +28,7 @@ export function dailyStep(S: G) {
   S.acc.rev += E.revT * dt;
   S.acc.cost += (E.costT - E.cost.advance) * dt;
   creditDaily(S, dt);
+  for (const s of S.sys) if (s.k === 'wild' && s.found >= 0 && S.day >= s.found) land(S, s);
   for (const co of COS) {
     S.co[co].cash += (Object.values(E.ci[co]).reduce((a, b) => a + b, 0) - E.paid[co]) * dt;
     coOp(S, co, sumP(coPress(S, co)) * dt);
@@ -47,7 +49,7 @@ function colonyStep(S: G, E: Econ, dt: number) {
   const rebF = (S.ind.ships === 'open' ? 1.3 : 1) * (S.ind.arms === 'open' ? 1.4 : armsFactor(S)); // how easily rebels arm
   for (const c of cols(S)) {
     const o = E.out[c.id] || 1;
-    c.pop *= 1 + (0.01 + (c.sec ? 0 : (c.gw - 50) / 3000)) * dt;
+    c.pop *= 1 + (0.01 + (c.sec ? 0 : (c.gw - 50) / 3000) + (c.found >= 0 ? FRONTIER * Math.max(0, 1 - c.pop / FRONTIER_POP) : 0)) * dt; // young colonies grow fast
     c.prod += (Math.min(0.015, (E.tv[c.id] / o) * 0.0015) * innov(S) + 0.012 * progE(S, 'industry')) * dt;
     if (c.sec) continue;
     const d = sumP(pressures(S, c, E));

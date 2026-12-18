@@ -24,7 +24,7 @@ console.log('bot'.padEnd(12), 'mean'.padStart(6), 'min'.padStart(6), 'max'.padSt
 for (const r of rows) console.log(r.bot.padEnd(12), String(r.mean).padStart(6), String(r.min).padStart(6), String(r.max).padStart(6), `  ${r.survived}/${SEEDS.length}`);
 
 const by = Object.fromEntries(rows.map((r) => [r.bot, r]));
-const VIABLE = ['charterer', 'statist', 'liberal', 'broker'];
+const VIABLE = ['charterer', 'statist', 'liberal', 'broker', 'settler'];
 const viable = VIABLE.map((b) => by[b].mean).sort((a, b) => b - a);
 const problems: string[] = [];
 if (viable[0] > viable[1] * 1.35) problems.push(`One viable strategy dominates: best ${viable[0]} vs next ${viable[1]} (limit 1.35x).`);
