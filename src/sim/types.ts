@@ -3,7 +3,7 @@
 import type { LoggedCommand } from './commands';
 
 export type Obl = 'duty' | 'head' | 'levy' | 'mono';
-export type IndKey = 'ships' | 'lanes' | 'arms';
+export type IndKey = 'ships' | 'lanes' | 'arms' | 'colonies';
 export type Mode = 'state' | 'charter' | 'open';
 /** The companies. Meridian is a human combine; Ostrevan is an old Antari house. */
 export type CoId = 'mer' | 'ost';
@@ -31,6 +31,7 @@ export interface Sys {
   prod: number;         // output per million (cap, col)
   base: number;         // output per million (prod) when the game began or the colony was founded; colonies expect more as they grow richer per head
   found: number;        // day a colony was founded, or its colonists will land (wild); -1 for the original colonies and untouched worlds
+  by: Owner | null;     // who founded it (or is on the way to): the state, a company or independent settlers; null if no one
   raided: number;       // current output loss from a raid, 0..0.4, decays
   lastRaid: number;     // day of the last successful raid, -1 if never
   // colonies
@@ -102,7 +103,7 @@ export interface Loan { id: number; left: number; rate: number; pay: number; day
 export interface Bond { id: number; amt: number; rate: number; due: number; day: number }
 
 export interface GameState {
-  v: 10;
+  v: 11;
   seed: number | null;       // the seed the game started from; null for a game migrated from an older save, which can't be replayed
   rng: number;               // seeded RNG state (see rng.ts)
   day: number;               // whole days elapsed; a year is YEAR days
@@ -160,7 +161,7 @@ export interface Econ {
   costT: number;
   net: number;
 }
-export type CoIncome = Record<'base' | 'ships' | 'arms' | 'tolls' | 'works', number>;
+export type CoIncome = Record<'base' | 'ships' | 'arms' | 'tolls' | 'works' | 'colonies', number>;
 export type RevKey = 'core' | 'duty' | 'head' | 'mono' | 'arms' | 'tolls' | 'fees_mer' | 'fees_ost' | 'outposts';
 export type CostKey = 'fleet' | 'lanes' | 'yards' | 'arsenal' | 'interest' | 'advance' | 'programs' | 'ostrevan' | 'bonds' | 'settlers';
 export interface Pressure { t: string; v: number }

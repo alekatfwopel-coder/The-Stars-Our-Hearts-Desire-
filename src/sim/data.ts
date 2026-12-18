@@ -1,5 +1,5 @@
 // Static content (names, texts) and the starting scenario.
-import type { CoId, GameState, IndKey, Mode, Obl, ProgKey, Sys, Trait } from './types';
+import type { CoId, GameState, IndKey, Mode, Obl, Owner, ProgKey, Sys, Trait } from './types';
 
 /** Days in a game year. One year is one budget cycle. */
 export const YEAR = 360;
@@ -15,7 +15,9 @@ export const OBL_DESC: Record<Obl, string> = {
   levy: 'Crews for your navy. Set per colony.',
   mono: 'In force while any industry is a state monopoly or a charter.',
 };
-export const IND: Record<IndKey, string> = { ships: 'Shipbuilding', lanes: 'Hyperlanes', arms: 'Arms' };
+export const IND: Record<IndKey, string> = { ships: 'Shipbuilding', lanes: 'Hyperlanes', arms: 'Arms', colonies: 'Colonization' };
+/** The industries that touch trade. Colonies resent these as monopolies; colonization is not one of them. */
+export const TRADE_INDS: IndKey[] = ['ships', 'lanes', 'arms'];
 export const MODE_LABEL: Record<Mode, string> = { state: 'State monopoly', charter: 'Charter', open: 'Open market' };
 export const IND_INFO: Record<IndKey, Record<Mode, string>> = {
   ships: {
@@ -32,6 +34,11 @@ export const IND_INFO: Record<IndKey, Record<Mode, string>> = {
     state: 'Warships cost 70 at full quality. Arms sales are yours, minus the cost of running the arsenals. Pirates and rebels struggle to arm.',
     charter: 'The charter holder sells you warships and pays you a share of its arms income. Colonies arm small militias.',
     open: 'Warships cost 42 and mercenaries are for hire. Colonies arm their own militias, and so do pirates and rebels.',
+  },
+  colonies: {
+    state: 'Only you found colonies, and you pay for them: 800 cr each, plus support for ten years. They start loyal and accept nearly everything you ask.',
+    charter: 'Only the charter holder founds colonies, with its own money, when it can afford to. They are company towns: it earns from them and pays you a share. They accept duties and monopolies, little else.',
+    open: 'Anyone may found a colony: you, both companies, and free settlers who come on their own every few years. Their colonies cost you nothing, and owe you almost nothing: proud, and quick to resent.',
   },
 };
 export const TRAIT: Record<Trait | 'hidden', [string, string]> = {
@@ -132,6 +139,7 @@ export const CO: Record<CoId, CoInfo> = {
       ships: 'Trade runs at 95%. It takes a tenth of all trade in yard fees.',
       lanes: 'Builds a lane every three months toward whatever pays, at its own tolls, and raises them when it can.',
       arms: 'Sells you warships at 50 cr, built to its margin (80% quality), and lobbies for more. Some of its arms reach the pirates.',
+      colonies: 'Founds company towns as soon as it has the cash, run for profit by its own men: mercantile, middling goodwill.',
     },
   },
   ost: {
@@ -143,6 +151,7 @@ export const CO: Record<CoId, CoInfo> = {
       ships: 'Trade runs at 90%: the house builds sturdy hulls the old way, and the economy innovates a little more slowly.',
       lanes: 'Builds a lane twice a year, favouring routes near Velan Reach, at low tolls it never raises.',
       arms: 'Sells you warships at 62 cr at 95% quality, and keeps its arms out of pirate hands.',
+      colonies: 'Founds colonies slowly, settled by Antari families loyal to the house. They are content, but they are Antari: they feel impositions half again as strongly.',
     },
   },
 };
@@ -161,6 +170,7 @@ function makeSystem(p: Partial<Sys> & Pick<Sys, 'id' | 'name' | 'k' | 'x' | 'y'>
     ...p,
     base: p.prod ?? 0,
     found: -1,
+    by: null,
   };
 }
 
@@ -188,6 +198,24 @@ export const WILD = [
 ];
 /** Founding a colony costs this much up front: ships, colonists, supplies. Far more than a year's budget, on purpose. */
 export const COLONY_COST = 800;
+/** How a new colony starts, by who founded it. */
+// pop: colonists who land (millions). grow: how much of the frontier growth rate (FRONTIER) it gets: the state backs its
+// colonies for years; companies less; free settlers are on their own.
+export const FOUNDING: Record<Owner, { gw: number; compact: Record<Obl, boolean>; trait: Trait; min: boolean; led: string; pop: number; grow: number }> = {
+  state: { gw: 70, compact: { duty: true, head: false, levy: true, mono: true }, trait: 'loyalist', min: false, led: 'Founded by the centre', pop: 2, grow: 1 },
+  mer: { gw: 55, compact: { duty: true, head: false, levy: false, mono: true }, trait: 'mercantile', min: false, led: 'Founded as a Meridian company town', pop: 1.5, grow: 0.7 },
+  ost: { gw: 62, compact: { duty: true, head: false, levy: false, mono: true }, trait: 'loyalist', min: true, led: 'Settled by Antari families of House Ostrevan', pop: 1.5, grow: 0.7 },
+  ind: { gw: 50, compact: { duty: true, head: false, levy: false, mono: false }, trait: 'autonomist', min: false, led: 'Founded by free settlers, who owe the centre nothing', pop: 0.8, grow: 0.4 },
+};
+/** Who founded a colony, in words. */
+export const FOUNDER: Record<Owner, string> = { state: 'the state', mer: 'the Meridian Combine', ost: 'House Ostrevan', ind: 'free settlers' };
+/** A company founds a colony when it has this much cash to spare; it costs it this much. */
+export const CO_COLONY_CASH = 650;
+export const CO_COLONY_COST = 500;
+/** Under an open market, the chance each month that free settlers set out for an unsettled world. */
+export const SETTLER_CHANCE = 0.035;
+/** A company earns this share of the output of each colony it founded. */
+export const COMPANY_TOWN_CUT = 0.25;
 /** Then the colony needs this much a year of support for its first years. */
 export const COLONY_SUPPORT = 30;
 export const COLONY_SUPPORT_YEARS = 10;
@@ -201,9 +229,9 @@ export const FRONTIER_POP = 20;
 /** A new game. The seed decides everything random in it; the UI picks one, the sim never reads the clock. */
 export function newGame(seed: number): GameState {
   return {
-    v: 10, seed: seed | 0, cmds: [], rng: seed | 0, day: 0, frac: 0, years: 30,
+    v: 11, seed: seed | 0, cmds: [], rng: seed | 0, day: 0, frac: 0, years: 30,
     budget: 160, spent: 0, reserve: 0, debt: 0, loans: [], bonds: [], hist: [], defaulted: -1, adv: 0, auth: 30, tariff: 10, toll: 10,
-    ind: { ships: 'state', lanes: 'state', arms: 'state' }, charters: {}, progs: {}, cooldown: {}, foughtUntil: 0, flags: {},
+    ind: { ships: 'state', lanes: 'state', arms: 'state', colonies: 'state' }, charters: {}, progs: {}, cooldown: {}, foughtUntil: 0, flags: {},
     sys: [
       makeSystem({ id: 0, name: 'Hearth', k: 'cap', x: 500, y: 330, pop: 40, prod: 1, desc: 'Your capital. Its core taxes are always yours, and the navy is based here.' }),
       colony(1, 'Tarrow', 300, 215, 18, 0.9, 65, C(true, false, true, true), 'Ilse Varn', 'loyalist', false, 'Grain world settled by the first wave, proud of its loyalty.'),

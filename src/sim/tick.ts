@@ -1,15 +1,15 @@
 // The clock. advance() moves the world forward in whole days. Slow processes
 // (goodwill, growth, pirate strength, money) change a little every day; Meridian
 // and petitions act monthly; the budget rolls over yearly.
-import { CO, COS, FLEET_SPEED, FRONTIER, FRONTIER_POP, PETITION_DAYS, PROG_CREEP, RENEW_NOTICE, YEAR, AUTH_MAX } from './data';
+import { CO, CO_COLONY_CASH, FOUNDING, CO_COLONY_COST, COS, FLEET_SPEED, SETTLER_CHANCE, FRONTIER, FRONTIER_POP, PETITION_DAYS, PROG_CREEP, RENEW_NOTICE, YEAR, AUTH_MAX } from './data';
 import {
   armsFactor, authPress, bestLane, clamp, coOp, coPress, cols, dist, econ, emit, fleetAt, fleetStr, holder, innov, laneOf, led, lev,
-  militia, note, pirPress, pressures, progE, score, sumP, sys, yearOf,
+  militia, note, pirPress, pressures, progE, score, sumP, sys, voyage, yearOf,
 } from './core';
 import { expirePetitions, addPetition, maybePetition } from './petitions';
 import { creditDaily, rollOver } from './credit';
 import { land } from './actions';
-import { rand } from './rng';
+import { pickIndex, rand } from './rng';
 import type { Econ, GameState as G, IndKey } from './types';
 
 const r1 = (v: number) => Math.round(v * 10) / 10;
@@ -49,7 +49,7 @@ function colonyStep(S: G, E: Econ, dt: number) {
   const rebF = (S.ind.ships === 'open' ? 1.3 : 1) * (S.ind.arms === 'open' ? 1.4 : armsFactor(S)); // how easily rebels arm
   for (const c of cols(S)) {
     const o = E.out[c.id] || 1;
-    c.pop *= 1 + (0.01 + (c.sec ? 0 : (c.gw - 50) / 3000) + (c.found >= 0 ? FRONTIER * Math.max(0, 1 - c.pop / FRONTIER_POP) : 0)) * dt; // young colonies grow fast
+    c.pop *= 1 + (0.01 + (c.sec ? 0 : (c.gw - 50) / 3000) + (c.found >= 0 ? FRONTIER * FOUNDING[c.by ?? 'state'].grow * Math.max(0, 1 - c.pop / FRONTIER_POP) : 0)) * dt; // young colonies grow fast
     c.prod += (Math.min(0.015, (E.tv[c.id] / o) * 0.0015) * innov(S) + 0.012 * progE(S, 'industry')) * dt;
     if (c.sec) continue;
     const d = sumP(pressures(S, c, E));
@@ -115,6 +115,25 @@ function fleetStep(S: G) {
   }
 }
 
+/** Under a colonization charter the holder founds colonies; under an open market both companies may, and free settlers come on their own. */
+function foundings(S: G) {
+  const free = () => S.sys.filter((s) => s.k === 'wild' && s.found < 0), m = S.ind.colonies;
+  if (m === 'state' || !free().length) return;
+  for (const co of COS) {
+    const may = m === 'open' || holder(S, 'colonies') === co, C = S.co[co];
+    if (!may || C.cash < CO_COLONY_CASH || S.sys.some((s) => s.k === 'wild' && s.by === co) || rand(S) > 0.3) continue;
+    const w = free().sort((a, b) => voyage(S, a.id) - voyage(S, b.id))[0];
+    if (!w) return;
+    C.cash -= CO_COLONY_COST; w.found = S.day + voyage(S, w.id); w.by = co;
+    note(S, `${CO[co].name} is sending colonists to ${w.name}.`);
+  }
+  if (m === 'open' && S.day >= YEAR && free().length && rand(S) < SETTLER_CHANCE) {
+    const f = free(), w = f[pickIndex(S, f.length)];
+    w.found = S.day + voyage(S, w.id); w.by = 'ind';
+    note(S, `Free settlers have set out for ${w.name}, on their own.`);
+  }
+}
+
 function monthly(S: G, E: Econ) {
   const m = S.co.mer;
   // Companies build lanes when the market is open, or when they hold the lane charter.
@@ -132,6 +151,7 @@ function monthly(S: G, E: Econ) {
     const co = [...COS].sort((a, b) => owns(b) - owns(a) || S.co[b].cash - S.co[a].cash).find((c) => S.co[c].cash >= 80);
     if (co) { S.co[co].cash -= 80; site.dev = co; note(S, `${CO[co].short} opened ${site.res.toLowerCase()} works at ${site.name}.`); }
   }
+  foundings(S);
   // Charters coming to an end go on the desk.
   for (const k of Object.keys(S.charters) as IndKey[]) if (S.charters[k]!.until - S.day <= RENEW_NOTICE) addPetition(S, 'renew', { k });
   for (const b of [...S.bonds]) {

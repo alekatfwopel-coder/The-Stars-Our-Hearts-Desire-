@@ -168,7 +168,7 @@ Private actors produce, carry and sell; you tax, regulate and choose who may do 
 | Shipbuilding | Fees on every hull; dear ships, slow growth | A company builds and pays you a share | Cheap ships, fast growth, rebels get ships | Built |
 | Hyperlanes | You build and toll; upkeep grows with the network | A company builds where it pays | Anyone builds and tolls | Built |
 | Arms | Secure, costly, good quality | Cheaper, worse, and the maker lobbies for war | Cheap; militias, pirates and mercenaries arm | Built |
-| Colonization | Loyal colonies, slowly | Company or house colonies grow fast and form their own identity | A land rush with messy claims | Phase 3 |
+| Colonization | Loyal colonies at your own absurd cost | The holder founds company towns with its own money; they pay it a share, lean its way and owe you less | Companies and free settlers race for worlds; independent-minded colonies that cost you nothing | Built (first version) |
 | Resource sites | State mines | Grants to companies | Prospectors | Partly built |
 | Private force | Only state forces exist | Licensed military companies | Anyone may hire mercenaries | Partly built (mercenaries) |
 | Communications (FTL relays) | Censorship and surveillance | A company sells information | News flows freely, including to rebels | Phase 4 |
@@ -315,7 +315,7 @@ Each phase ends with a complete, balanced, playable game. Phases are in order, b
 - **Monopolies hard to change:** establishing one takes great political effort; abandoning one is easier but a large sacrifice (section 5.1). *Done (#4).*
 - Fix what the playtests find. From the first playtests: nested tooltips (#10), authority out of 100 (#8), a visible pause button and a glowing reminder of what needs an answer (#9).
 - **Budget drains and a tenser late game:** programs (#12) and rising expectations (#13). Unspent money piled up and the game grew easier with time.
-- **Brought forward from phase 3 and 5:** a first version of colonization at an absurd cost, with Ostrevan loans, treasury bonds and credit to pay for it (section 5.3).
+- **Brought forward from phase 3 and 5:** a first version of colonization at an absurd cost, with Ostrevan loans, treasury bonds and credit to pay for it (section 5.3). Then colonization as a sector you run, charter or open, with founding compacts that depend on who founded the colony.
 
 **Done when:** the owner enjoys a full game and can say why things happened; the balance check passes with a new bot that plays the companies against each other.
 **Split:** one agent on the second company and charters, the other on guidance and the legibility pass. Different files, few conflicts.

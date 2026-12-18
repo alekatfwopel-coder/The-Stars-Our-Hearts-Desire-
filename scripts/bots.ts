@@ -26,6 +26,12 @@ const settle = (S: GameState, max: number) => {
   for (let i = 0; i < 3 && need() > 0; i++) run(S, { type: 'loan' });
   run(S, { type: 'colonize', id: to.id });
 };
+/** Open these markets as soon as there is the authority, keep them open (decline charter offers), and otherwise answer yes. */
+const opener = (S: GameState, ks: IndKey[]) => {
+  for (const k of ks) if (S.ind[k] !== 'open') run(S, { type: 'industry', k, mode: 'open' });
+  answerAll(S, (t) => (t === 'charter' ? 1 : t === 'renew' ? 2 : (t === 'loan' && S.debt > 100) || (t === 'lobby' && S.fleet.ships.length >= 6) ? 1 : 0));
+  if (avail(S) >= 42 && S.fleet.ships.length < 6) run(S, { type: 'commission' });
+};
 const lowest = (S: GameState) => S.sys.filter((s) => s.k === 'col' && !s.sec).sort((a, b) => a.gw - b.gw)[0];
 const answerAll = (S: GameState, pick: (type: string, P: Petition) => number) => {
   for (const P of [...S.pets]) run(S, { type: 'answer', id: P.id, i: pick(P.type, P) });
@@ -62,15 +68,11 @@ export const BOTS: Record<string, Bot> = {
   },
 
   /** Opens every market as soon as it has the authority, keeps them open (declines charter offers), and otherwise answers yes. */
-  liberal: (S) => {
-    for (const k of ['ships', 'arms', 'lanes'] as const) if (S.ind[k] !== 'open') run(S, { type: 'industry', k, mode: 'open' });
-    answerAll(S, (t) => (t === 'charter' ? 1 : t === 'renew' ? 2 : (t === 'loan' && S.debt > 100) || (t === 'lobby' && S.fleet.ships.length >= 6) ? 1 : 0));
-    if (avail(S) >= 42 && S.fleet.ships.length < 6) run(S, { type: 'commission' });
-  },
+  liberal: (S) => opener(S, ['ships', 'arms', 'lanes', 'colonies']),
 
-  /** Plays like the liberal, and borrows to found two colonies as early as it can. */
+  /** Opens the trade markets like the liberal, keeps colonization in state hands, and borrows to found two colonies as early as it can. */
   settler: (S) => {
-    BOTS.liberal(S);
+    opener(S, ['ships', 'arms', 'lanes']);
     settle(S, 2);
   },
 

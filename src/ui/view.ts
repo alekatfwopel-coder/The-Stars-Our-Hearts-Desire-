@@ -4,7 +4,7 @@ import {
   AUTH_COST, AUTH_MAX, CHARTER_YEARS, PROG, PROGS, PROG_ABOLISH, PROG_CREEP, PROG_FUND_MAX, PROG_RAMP, PROG_OVER, abolishCost, fundingAt, progE, progMaturity, CO, COS, authPress, IND, IND_INFO, LOCK_YEARS, MODE_LABEL, changeCost, OBL, OBL_DESC, TRAIT, YEAR, armsTerms, assaultOdds, avail, bid, charterPay,
   score, chartersOf, coPower, coPress, cols, dayOfYear, eff, fleetAt, fleetEta, fleetStr, grantVal, holder, hostile, hullStr, imposed, laneCheck, lev,
   levyStr, mercStr, militia, negChance, pirPress, pressures, rate, restoreOdds, sumP, sys, yearOf, PETITIONS,
-  COLONISTS, COLONY_COST, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, voyage, BOND_BLOCK, BOND_YEARS, OST_LOAN, OST_YEARS, bondCost, bondRate, bondRoom, creditPress, debtService, instalment, ostCost, ostRate, ostRefusal, totalDebt,
+  FOUNDER, COLONISTS, COLONY_COST, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, voyage, BOND_BLOCK, BOND_YEARS, OST_LOAN, OST_YEARS, bondCost, bondRate, bondRoom, creditPress, debtService, instalment, ostCost, ostRate, ostRefusal, totalDebt,
   type ProgKey, type CoId, type Econ, type EventType, type GameState, type IndKey, type Obl, type Pressure, type Sys,
 } from '../sim';
 import { nextHint } from './guide';
@@ -110,7 +110,7 @@ export function map(S: GameState, ui: UI, E: Econ) {
     if (ui.attn.sys.includes(s.id)) g += `<circle class="attn-ring" r="${r + 24}"/>`;
     const sub = s.k === 'cap' ? 'Capital' : s.k === 'col' ? (s.sec ? 'Independent' : `Goodwill ${r0(s.gw)}`)
       : s.k === 'site' ? s.res + (s.dev === 'state' ? ' · state' : s.dev ? ' · ' + CO[s.dev].short : '')
-      : s.k === 'wild' ? (s.found >= 0 ? `Colonists in ${s.found - S.day} days` : 'Unsettled') : `Pirates ${r1(S.pir.str)}`;
+      : s.k === 'wild' ? (s.found >= 0 ? `${s.by === 'state' ? 'Your colonists' : s.by === 'ind' ? 'Settlers' : CO[s.by as CoId].short} in ${s.found - S.day} days` : 'Unsettled') : `Pirates ${r1(S.pir.str)}`;
     W.push(`<g class="sys" data-a="sel" data-id="${s.id}" data-tip="sys:${s.id}" transform="translate(${s.x},${s.y})" tabindex="0" role="button" aria-label="${esc(s.name)}">${g}<circle class="hit" r="38"/><text class="lbl" y="${r + 28}" text-anchor="middle">${esc(s.name)}</text><text class="sub" y="${r + 49}" text-anchor="middle">${esc(sub)}</text></g>`);
   }
   let fx = F.x, fy = F.y;
@@ -371,15 +371,16 @@ function system(S: GameState, ui: UI, E: Econ) {
       <div class="btns">${!s.dev ? `<button data-a="develop" data-id="${s.id}"${dis(!conn || avail(S) < 110)}>Found a state outpost (110 cr)</button>` : ''}${laneBtn}${fleetBtn}</div></div>`;
   }
   if (s.k === 'wild') {
-    const v = voyage(S, s.id), short = COLONY_COST - avail(S);
+    const v = voyage(S, s.id), short = COLONY_COST - avail(S), chartered = S.ind.colonies === 'charter';
     return `<div class="card"><div class="who"><span>Unsettled world</span></div><h2>${esc(s.name)}</h2><p>${esc(s.desc)}</p>
-      ${s.found >= 0 ? `<div class="row"><span>Colonists land in</span><span>${days(s.found - S.day)}</span></div>` : `
+      ${s.found >= 0 ? `<div class="row"><span>Colonists sent by ${FOUNDER[s.by ?? 'state']} land in</span><span>${days(s.found - S.day)}</span></div>` : `
       <div class="row"><span class="tt" data-tip="t:colony">To found a colony</span><span>${COLONY_COST} cr now</span></div>
       <div class="row"><span>Then, for ${COLONY_SUPPORT_YEARS} years</span><span>${COLONY_SUPPORT} cr a year</span></div>
       <div class="row"><span>Colonists land after</span><span>${days(v)}</span></div>
       <div class="row"><span>How productive its people will be</span><span>${s.prod}× a worker at Hearth</span></div>`}
-      <div class="btns">${s.found < 0 ? `<button data-a="colonize" data-id="${s.id}"${dis(short > 0)}>Found a colony (${COLONY_COST} cr)</button>` : ''}${laneBtn}${fleetBtn}</div>
-      ${s.found < 0 ? `<p class="small">${lk(short > 0 ? `You have ${avail(S)} cr of this year's budget: ${short} cr short. Borrow it (Ostrevan loans, treasury bonds or Meridian), draw on the reserve, or take an advance; the Treasury card on the Policy tab has all of them.` : `You have the money. ${COLONISTS} million colonists would land in ${days(v)}, loyal, and grow fast.`)}</p>` : ''}</div>`;
+      <div class="btns">${s.found < 0 && !chartered ? `<button data-a="colonize" data-id="${s.id}"${dis(short > 0)}>Found a colony (${COLONY_COST} cr)</button>` : ''}${laneBtn}${fleetBtn}</div>
+      ${s.found < 0 && chartered ? `<p class="small">${lk(`Colonization is chartered to ${CO[holder(S, 'colonies')!].name}: only it may found a colony here, with its own money, when it can afford to.`)}</p>`
+      : s.found < 0 ? `<p class="small">${lk((S.ind.colonies === 'open' ? 'Colonization is open: the companies and free settlers may get here first. ' : '') + (short > 0 ? `You have ${avail(S)} cr of this year's budget: ${short} cr short. Borrow it (Ostrevan loans, treasury bonds or Meridian), draw on the reserve, or take an advance; the Treasury card on the Policy tab has all of them.` : `You have the money. ${COLONISTS} million colonists would land in ${days(v)}, loyal, and grow fast.`))}</p>` : ''}</div>`;
   }
   const c = s, P = pressures(S, c, E), d = sumP(P), T = c.gov.known ? TRAIT[c.gov.trait] : TRAIT.hidden;
   const obl = (['duty', 'head', 'levy', 'mono'] as Obl[]).map((o) => {
@@ -391,7 +392,7 @@ function system(S: GameState, ui: UI, E: Econ) {
     }
     return `<div class="obl"><div><b class="tt" data-tip="t:${o}">${OBL[o]}</b> <span class="chip${inC ? ' ok' : ''}">${inC ? 'In compact' : 'Not in compact'}</span><div class="s">${imp ? (inC ? 'Imposed, accepted' : 'Imposed, resented') : 'Not imposed'}${o === 'duty' && c.free ? ' · free port' : ''}. ${OBL_DESC[o]}</div></div><div>${ctl}</div></div>`;
   }).join('');
-  return `<div class="card"><div class="who"><span>${c.sec ? 'Independent since rebellion' : c.min ? 'Colony · Antari homeworld' : 'Colony'}</span></div><h2>${esc(c.name)}</h2><p>${lk(c.desc)}</p>
+  return `<div class="card"><div class="who"><span>${c.sec ? 'Independent since rebellion' : c.min ? 'Colony · Antari' : 'Colony'}${c.by && c.by !== 'state' ? ` · founded by ${FOUNDER[c.by]}` : ''}</span></div><h2>${esc(c.name)}</h2><p>${lk(c.desc)}</p>
     <div class="row"><span>Population · output</span><span>${r1(c.pop)}m · ${r0(E.out[c.id])}</span></div>
     <div class="row"><span>Trade</span><span>${r0(E.tv[c.id])}</span></div>
     <div class="row"><span class="tt" data-tip="t:remits">Remits to you</span><span>${r0(E.rm[c.id] || 0)} cr a year</span></div>
