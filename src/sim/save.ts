@@ -4,7 +4,7 @@
 import { newGame } from './data';
 import type { GameState, Sys } from './types';
 
-export const SAVE_VERSION = 11;
+export const SAVE_VERSION = 12;
 
 type Raw = Record<string, unknown> & { v: number };
 
@@ -26,6 +26,8 @@ const MIGRATIONS: Record<number, (s: Raw) => void> = {
   9: (s) => { s.hist = []; },
   // v11 made colonization an industry (state, charter or open) and records who founded each colony.
   10: (s) => { (s.ind as Record<string, string>).colonies = 'state'; for (const x of s.sys as Sys[]) x.by = x.found >= 0 ? 'state' : null; },
+  // v12 put the cluster on the map of the whole region, with unsettled frontier worlds farther out.
+  11: (s) => { const L = s.sys as Sys[]; for (const w of newGame(0).sys) if (!L.some((x) => x.id === w.id)) L.push(w); L.sort((a, b) => a.id - b.id); },
 };
 
 /** The oldest save version that can still be loaded. */

@@ -326,7 +326,7 @@ Each phase ends with a complete, balanced, playable game. Phases are in order, b
 - Every action becomes a **command**, a plain object like `{ day, empire, type, args }` applied by the simulation. The player, bots and later AI empires all issue commands. This gives replays and save debugging for free, and multiplayer later. *Done (#6), without the `empire` field until there are empires.*
 - **Population groups** (race, variants, size, mood) replace the single population number.
 - Content (races, variants, empires, maps) moves into data files.
-- A map that zooms and pans, ready for 60+ systems.
+- A map that zooms and pans, ready for 60+ systems. *Done (#20): the map of the whole region, with the other empires drawn but not yet acting.*
 - Saves migrate between versions instead of breaking. *Done (#6).*
 
 **Done when:** today's scenario plays the same on the new model; a test replays a whole game from its command log and gets an identical result; a 60-system test map runs smoothly at the top speed.
@@ -335,6 +335,7 @@ Each phase ends with a complete, balanced, playable game. Phases are in order, b
 ### Phase 3: expansion and the lane network
 Colony ships with cargo slots; founding colonies; beacons and player-drawn lanes; lane upkeep and dark lanes; colonization as a monopolisable sector; founding compacts that depend on who founded the colony.
 **Done when:** a game grows from a few worlds to twenty or more, and state, charter and open colonization are all viable in the balance check.
+*Started early (#20):* seven unsettled frontier worlds between your realm and your neighbours, so colonization is valued on a map that looks like the final one.
 
 ### Phase 4: politics at home
 Two or three government types with power blocs; leaders, elections, successions and coups; authority reworked around blocs; new obligations (ideological loyalty, emergency aid, courts, governor appointment); governors with ambitions; the ladder of autonomy with puppets; population moods and migration; communications and emigration sectors.
@@ -350,6 +351,7 @@ State navy, levies, company fleets and mercenaries with their own commanders; fu
 
 ### Phase 7: the Sundering
 The full designed map of about 80 systems; the eight empires; all four races and their variants; texts and history; the victory conditions; the two-century span; the chronicle.
+*First draft of the map built early (#20):* 78 systems and the eight empires of section 4.5 in `src/sim/region.ts`. The other empires are drawn and described but don't act until phase 5.
 **Done when:** you can play any of the eight empires to a win or a loss, and the balance check runs all eight as AIs.
 
 ### Phases 8–10

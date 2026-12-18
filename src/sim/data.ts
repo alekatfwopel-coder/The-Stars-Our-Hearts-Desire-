@@ -195,6 +195,14 @@ export const WILD = [
   { id: 10, name: 'Merrow', x: 150, y: 105, prod: 1.1, desc: 'An ocean world under a breathable sky, far out past Tarrow. Rich, if anyone will go so far.' },
   { id: 11, name: 'Aubade', x: 870, y: 120, prod: 1, desc: 'A temperate world the Antar once farmed. Their terraces still climb its hills.' },
   { id: 12, name: 'Calder', x: 170, y: 580, prod: 0.85, desc: 'Cold highlands and deep mines, close to Velan Reach. Hard living, quick to reach.' },
+  // The frontier: unclaimed worlds between your realm and your neighbours, farther out.
+  { id: 13, name: 'Brightwater', x: 400, y: -270, prod: 1.05, desc: 'A water world beyond Brisk, on the way to the Integrate. Its Hegemony beacon went dark in the Sundering.' },
+  { id: 14, name: 'Selk', x: 1110, y: 320, prod: 1.15, desc: 'A warm, fertile world past Sable Gate, a short hop from the Kessa Free Ports, who would like it too.' },
+  { id: 15, name: 'Ember', x: 1150, y: 790, prod: 0.9, desc: 'A volcanic world beyond the Maw, rich in metals. Settlers there would need protecting.' },
+  { id: 16, name: 'Noon', x: 620, y: 800, prod: 0.95, desc: 'A world that always shows the same face to its sun, habitable along its twilight band. The Haskari Marches lie just beyond.' },
+  { id: 17, name: 'Fallow', x: -110, y: 450, prod: 1, desc: 'Abandoned farmland past Halden\'s Drift. Its last colonists left when the lanes failed; their fields are still there.' },
+  { id: 18, name: 'Weatherly', x: 990, y: -300, prod: 0.9, desc: 'A stormy world past Aubade, on the road to the Vantor Concession.' },
+  { id: 19, name: 'Harrowgate', x: -60, y: -440, prod: 1.2, desc: 'A rich world in the dark between the Antari Houses and the Integrate. Far away, and worth it.' },
 ];
 /** Founding a colony costs this much up front: ships, colonists, supplies. Far more than a year's budget, on purpose. */
 export const COLONY_COST = 800;
@@ -229,7 +237,7 @@ export const FRONTIER_POP = 20;
 /** A new game. The seed decides everything random in it; the UI picks one, the sim never reads the clock. */
 export function newGame(seed: number): GameState {
   return {
-    v: 11, seed: seed | 0, cmds: [], rng: seed | 0, day: 0, frac: 0, years: 30,
+    v: 12, seed: seed | 0, cmds: [], rng: seed | 0, day: 0, frac: 0, years: 30,
     budget: 160, spent: 0, reserve: 0, debt: 0, loans: [], bonds: [], hist: [], defaulted: -1, adv: 0, auth: 30, tariff: 10, toll: 10,
     ind: { ships: 'state', lanes: 'state', arms: 'state', colonies: 'state' }, charters: {}, progs: {}, cooldown: {}, foughtUntil: 0, flags: {},
     sys: [
