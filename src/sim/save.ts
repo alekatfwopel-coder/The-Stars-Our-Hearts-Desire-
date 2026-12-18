@@ -1,9 +1,10 @@
 // Saves: a save is JSON.stringify(state). When the shape of GameState changes, `v` goes up by one and
 // a step is added to MIGRATIONS that turns a save of the previous version into the new one, so old
 // saves keep working instead of being thrown away.
-import type { GameState } from './types';
+import { newGame } from './data';
+import type { GameState, Sys } from './types';
 
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 
 type Raw = Record<string, unknown> & { v: number };
 
@@ -15,6 +16,8 @@ const MIGRATIONS: Record<number, (s: Raw) => void> = {
   4: (s) => { s.auth = (s.auth as number) * 10; },
   // v6 added programs.
   5: (s) => { s.progs = {}; },
+  // v7 remembers each system's starting output per head, for rising expectations. Every game starts on the same map.
+  6: (s) => { const start = newGame(0).sys; for (const x of s.sys as Sys[]) { const o = start.find((y) => y.id === x.id); x.base = o ? o.base : x.prod; } },
 };
 
 /** The oldest save version that can still be loaded. */
