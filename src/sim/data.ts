@@ -49,7 +49,11 @@ export const TRAIT: Record<Trait | 'hidden', [string, string]> = {
   corrupt: ['Corrupt', 'Keeps a quarter of everything the colony remits.'],
   hidden: ['Pragmatic', 'Gets things done. No complaints on file.'],
 };
-export const GOV_NAMES = ['Mara Quell', 'Tobin Ashe', 'Ludo Ferrant', 'Ines Calder', 'Rhee Sato', 'Dov Marchetti', 'Yara Bek', 'Halvard Moss'];
+// Enough names for every colony, even if all starting governors have been recalled, plus replacements.
+export const GOV_NAMES = [
+  'Mara Quell', 'Tobin Ashe', 'Ludo Ferrant', 'Ines Calder', 'Rhee Sato', 'Dov Marchetti', 'Yara Bek', 'Halvard Moss',
+  'Anik Vale', 'Hana Vos', 'Sela Renn', 'Petra Lin', 'Darien Holt', 'Vera Ilyin', 'Ivo Tan', 'Nara Senn',
+];
 export const AID_REASON: Record<number, string> = {
   1: 'a blight in the southern grain belts',
   2: 'a breach in the habitat ring',
@@ -58,6 +62,13 @@ export const AID_REASON: Record<number, string> = {
   10: 'storm surges that drowned the first harbours',
   11: 'a terrace collapse above the main settlement',
   12: 'a mine flood in the high valleys',
+  13: 'a failing water purifier at the main settlement',
+  14: 'a blight in the seed nurseries',
+  15: 'an eruption that buried the smelter road',
+  16: 'a power failure along the twilight belt',
+  17: 'the collapse of an old irrigation dam',
+  18: 'storm damage to the landing fields',
+  19: 'a food shortage after a lost supply convoy',
 };
 /** Warship cost and quality under state arsenals or an open market. Under a charter it depends on the holder (CO). */
 export const ARMS: Record<'state' | 'open', { c: number; q: number }> = { state: { c: 70, q: 1 }, open: { c: 42, q: 0.9 } };
