@@ -80,7 +80,7 @@ const FAR = 1.8;
 /** Any world on the map: one of yours (or unsettled), or a world of another realm. */
 export const world = (S: GameState, id: number): Sys | RealmWorld | undefined => S.sys[id] ?? realmWorld(id);
 const darkLine = (a: { x: number; y: number }, b: { x: number; y: number }, s: number) =>
-  `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#9eabb3" stroke-opacity=".38" stroke-width="${(1.5 * s).toFixed(1)}" stroke-dasharray="${(5 * s).toFixed(1)} ${(7 * s).toFixed(1)}"/>`;
+  `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#c9b98f" stroke-opacity=".6" stroke-width="${(2.2 * s).toFixed(1)}" stroke-dasharray="${(7 * s).toFixed(1)} ${(7 * s).toFixed(1)}"/>`;
 const realmRad = (r: RealmWorld) => (r.cap ? 13 : Math.min(11, 5 + r.pop / 2));
 const empName = (e: EmpId, s: number) => { const [x, y] = EMPIRES[e].label; return `<text class="emp" x="${x}" y="${y}" text-anchor="middle" style="fill:${EMPIRES[e].color};font-size:${(20 * s).toFixed(0)}px">${esc(EMPIRES[e].name.toUpperCase())}</text>`; };
 
