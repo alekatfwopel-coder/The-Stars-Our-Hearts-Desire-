@@ -5,7 +5,7 @@ import {
   score, forces, declarationBlock, frontier, ambition, constituency, creditFrozen, chartersOf, coPower, coPress, cols, dayOfYear, budgetLeft, OVERFLOW, OVERFLOWS, fleetAt, fleetEta, fleetStr, grantLabel, grantVal, holder, hostile, hullStr, imposed, lev,
   levyStr, mercStr, militia, negChance, pirPress, pirateBase, patrolReport, pressures, rate, restoreOdds, sumP, sys, yearOf, PETITIONS,
   FOUNDER, COLONISTS, COLONY_COST, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, voyage, BOND_BLOCK, BOND_YEARS, OST_LOAN, OST_YEARS, bondCost, bondRate, bondRoom, creditPress, debtService, instalment, ostCost, ostRate, ostRefusal, totalDebt,
-  EMPIRES, HOME, REALM, midName, REALM_LANES, DARK_LANES, REGION_BOX, realmWorld, worldsOf, foreignColonies, foreignWorld, currentWorld, canTrade, tradeIncome, dispatchCost, outlook, relPress, POLICY, others, tie, borders,
+  EMPIRES, HOME, REALM, midName, REALM_LANES, DARK_LANES, REGION_BOX, realmWorld, worldsOf, foreignColonies, foreignWorld, currentWorld, canTrade, tradeIncome, dispatchCost, outlook, relPress, POLICY, others, tie, borders, foreignTariff, tariffOnYou,
   COMMS, COMMS_LIST, COMMS_COST, COMMS_LOCK, commsBlock,
   OBLS, IMPOSABLE, EMIG, EMIGS, EMIG_COST, EMIG_LOCK, emigBlock,
   RUNGS, INTEGRATE_COST, appointsGov, art, integrateBlock, looser, mayImpose, tighter,
@@ -504,8 +504,8 @@ function realmPanel(S: GameState, r: RealmWorld) {
       return `<div class="row tt" data-tip="tie:${g.id}-${x}"><span>${esc(EMPIRES[x].short)}${borders(g.id, x) ? ' · neighbour' : ''}</span><span><b class="${c}">${r0(t.rel)}</b>${t.pact ? ' · treaty' : ''}</span></div>`;
     }).join('')}</div>
     <div class="btns"><button data-a="diplomacy" data-e="${g.id}" data-order="mission"${dis(S.war?.enemy === g.id || S.day < g.missionReady || avail(S) < dispatchCost)}>Embassy (60 cr, +15 relations)</button>
-    ${g.treaty ? `<button data-a="diplomacy" data-e="${g.id}" data-order="withdraw">Leave treaty (−20 relations, lose ${tradeIncome(g)} cr a year)</button>`
-      : `<button data-a="diplomacy" data-e="${g.id}" data-order="trade"${dis(!canTrade(S,g))}>Trade (55 relations, 10 authority, +${tradeIncome(g)} cr a year)</button>`}</div>
+    ${g.treaty ? `<button data-a="diplomacy" data-e="${g.id}" data-order="withdraw">Leave treaty (−20 relations, lose ${tradeIncome(S, g)} cr a year)</button>`
+      : `<button data-a="diplomacy" data-e="${g.id}" data-order="trade"${dis(!canTrade(S,g))}>Trade (55 relations, 10 authority, +${tradeIncome(S, g)} cr a year)</button>`}</div>
     <p data-tip="t:war">Border war · ${dispute}</p>`;
   const I = EMPIRES[r.emp], W = foreignColonies(S, r.emp), pop = W.reduce((a, x) => a + x.pop, 0), claims = worldsOf(r.emp).length - W.length;
   return `<div class="card"><div class="who"><span style="color:${I.color}">${!r.pop ? `Unsettled world claimed by ${esc(midName(r.emp))}` : `${r.cap ? 'Capital' : 'World'} of ${esc(midName(r.emp))}`}</span></div><h2>${esc(r.name)}</h2>${r.desc ? `<p>${esc(r.desc)}</p>` : ''}
@@ -513,6 +513,7 @@ function realmPanel(S: GameState, r: RealmWorld) {
     <div class="card"><h2 style="color:${I.color}" data-tip="emp:${r.emp}">${esc(I.name)}</h2><p>${lk(I.desc)}</p>
     ${row('Government', esc(I.gov))}${row('Peoples', esc(I.peoples))}${row('Worlds settled', `${W.length}, about ${mil(pop)} million people`)}${row('Unsettled worlds it claims', `${claims}`)}
     ${(['ships', 'lanes', 'arms'] as const).map((k) => row(IND[k], MODE_LABEL[I.ind[k]])).join('')}
+    <div class="row tt" data-tip="ftar:${g.id}"><span>Tariff</span><span>${foreignTariff(g)}%${tariffOnYou(S, g) > foreignTariff(g) ? `, ${tariffOnYou(S, g)}% on your goods` : ''}</span></div>
     ${outlook(g.id).traits.map((t) => `<p class="small">${lk(t)}</p>`).join('')}${later}</div>`;
 }
 
