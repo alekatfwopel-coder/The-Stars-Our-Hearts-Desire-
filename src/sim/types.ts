@@ -37,6 +37,7 @@ export interface Sys {
   k: SysKind;
   owner: EmpId | null;  // the empire that governs it; null for unsettled, free and independent worlds
   seat?: true;          // the capital of another empire (yours is the 'cap')
+  claim?: EmpId;        // the empire whose empty claim this was, before your realm settled it
   x: number;
   y: number;
   desc: string;
@@ -126,7 +127,7 @@ export interface Loan { id: number; left: number; rate: number; pay: number; day
 export interface Bond { id: number; amt: number; rate: number; due: number; day: number }
 
 export interface GameState {
-  v: 25;
+  v: 26;
   player: EmpId;             // the empire the player governs; the others are run by the simulation
   voyages: Voyage[];         // ships in flight: colonists, materials and gateways
   overflow: Overflow;        // where unspent budget goes when the year closes

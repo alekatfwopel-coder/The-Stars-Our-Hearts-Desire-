@@ -8,6 +8,7 @@ import {
 import { EMPIRES, worldsOf } from './region';
 import { rand } from './rng';
 import { groupsFor, worldGroups } from './peoples';
+import { isClaim } from './claims';
 import type { GameState as G, Pressure } from './types';
 
 /** The seat of the Antar in your realm, which the Throne of Antar watches. */
@@ -49,7 +50,7 @@ export function relPress(S: G, g: Government): Pressure[] {
 
 /** Every few years a government reviews its line, choosing at random weighted by its temperament and situation. */
 export function policyWeights(S: G, g: Government): Record<Policy, number> {
-  const lean = TEMPER[g.id].lean, claims = worldsOf(g.id).some((w) => !S.sys[w.id].pop);
+  const lean = TEMPER[g.id].lean, claims = worldsOf(g.id).some((w) => isClaim(S.sys[w.id]) && S.sys[w.id].found < 0);
   return {
     expand: claims ? lean.expand : 0,
     arm: lean.arm * (g.relations < WARY_BELOW ? 2 : 1),
@@ -94,7 +95,7 @@ export function diplomacy(S: G, id: Rival, order: DiplomaticOrder) {
 
 // Foreign budgets use population and shipbuilding policy as a proxy for domestic trade.
 function invest(S: G, g: Government) {
-  const worlds = worldsOf(g.id), capital = worlds.find(w => w.cap)!, O = outlook(g.id);
+  const worlds = worldsOf(g.id).filter((w) => S.sys[w.id].owner === g.id && S.sys[w.id].k === 'foreign'), capital = worlds.find(w => w.cap)!, O = outlook(g.id);
   for (const w of worlds) {
     const s = S.sys[w.id];
     if (s.pop) s.pop = Math.round(100 * s.pop * (s.pop < 10 ? 1.08 : 1.01)) / 100;
@@ -102,7 +103,7 @@ function invest(S: G, g: Government) {
   const tax = Math.round(2 * openness(g) * worlds.reduce((a, w) => a + S.sys[w.id].pop, 0));
   const net = tax + (g.treaty ? tradeIncome(g) : 0) - 5 * g.ships;
   g.cash = Math.max(0, g.cash + net);
-  const target = worlds.filter(w => !S.sys[w.id].pop).sort((a,b) =>
+  const target = worlds.filter(w => !S.sys[w.id].pop && S.sys[w.id].found < 0).sort((a,b) =>
     Math.hypot(a.x - capital.x, a.y - capital.y) - Math.hypot(b.x - capital.x, b.y - capital.y))[0];
   const desired = O.patrol + (g.policy === 'arm' || g.relations < WARY_BELOW ? ARM_SHIPS : 0);
   const keep = g.policy === 'expand' ? 0 : O.reserve;

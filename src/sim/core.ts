@@ -10,8 +10,8 @@ export const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b
 export const sys = (S: G, i: number): Sys => S.sys[i];
 /** Is this one of the systems the player's economy, lanes and fleet work on: not a world of another empire or a free world? */
 export const local = (S: G, i: number) => !!S.sys[i] && S.sys[i].k !== 'foreign';
-/** How many local systems there are. They come first in S.sys (ids 0..n-1); the rest of the region follows. */
-export const nLocal = (S: G) => { let n = 0; while (n < S.sys.length && S.sys[n].k !== 'foreign') n++; return n; };
+/** The ids of the local systems, in order: your realm and the unsettled worlds first, then other empires' claims you have settled. */
+export const localIds = (S: G) => S.sys.filter((s) => s.k !== 'foreign').map((s) => s.id);
 export const cols = (S: G) => S.sys.filter((s) => s.k === 'col' && !s.unaligned);
 export const live = (S: G) => cols(S).filter((c) => !c.sec);
 /** What you can spend now: what is left of this year's budget, then the reserve. */
@@ -167,35 +167,38 @@ export const charterPay = (S: G, E: Econ, k: IndKey) => { const ch = S.charters[
 
 /** Trade, revenue, costs and company income at the current moment (per year). */
 export function econ(S: G): Econ {
-  const n = nLocal(S), M = pirateBase(S), W: number[][] = [], O: (Owner | null)[][] = [];
+  // Trade runs between local systems only. W and O are indexed by position in `ids`; out, tv and lane keys by system id.
+  const ids = localIds(S), n = ids.length, M = pirateBase(S), W: number[][] = [], O: (Owner | null)[][] = [];
   for (let i = 0; i < n; i++) {
     W.push([]); O.push([]);
     for (let j = 0; j < n; j++) {
-      const a = sys(S, i), b = sys(S, j);
+      const a = sys(S, ids[i]), b = sys(S, ids[j]);
       if (i === j || a.k === 'haven' || b.k === 'haven') { W[i].push(Infinity); O[i].push(null); continue; }
-      const d = dist(a, b), l = laneOf(S, i, j);
+      const d = dist(a, b), l = laneOf(S, a.id, b.id);
       let c = l ? (d / 400) * (1 + tollOf(S, l.o) / 50) : d / 100;
       if (Math.hypot((a.x + b.x) / 2 - M.x, (a.y + b.y) / 2 - M.y) < 260) c *= 1 + S.pir.str / 20; // pirate risk
       W[i].push(c); O[i].push(l ? l.o : null);
     }
   }
-  const out = S.sys.slice(0, n).map(outOf), fr = freight(S), tv = Array(n).fill(0) as number[], use: Record<string, number> = {}, lt: Record<string, number> = {};
+  const out = S.sys.map((s) => (s.k === 'foreign' ? 0 : outOf(s))), fr = freight(S), tv = Array(S.sys.length).fill(0) as number[], use: Record<string, number> = {}, lt: Record<string, number> = {};
   const toll: Record<Owner, number> = { state: 0, mer: 0, ost: 0, ind: 0 };
   let total = 0;
   for (let i = 0; i < n; i++) {
-    if (!out[i]) continue;
+    const I = ids[i];
+    if (!out[I]) continue;
     const { d, p } = dijk(W, i);
     for (let j = i + 1; j < n; j++) {
-      if (!out[j] || !isFinite(d[j])) continue;
-      const v = ((0.25 * out[i] * out[j]) / (d[j] ** 1.2 + 1)) * fr; // gravity model
-      total += v; tv[i] += v; tv[j] += v;
+      const J = ids[j];
+      if (!out[J] || !isFinite(d[j])) continue;
+      const v = ((0.25 * out[I] * out[J]) / (d[j] ** 1.2 + 1)) * fr; // gravity model
+      total += v; tv[I] += v; tv[J] += v;
       const seg: [number, number, number][] = [];
       let tot = 0;
-      for (let k = j; p[k] >= 0; k = p[k]) { const L = dist(sys(S, p[k]), sys(S, k)); tot += L; seg.push([p[k], k, L]); }
+      for (let k = j; p[k] >= 0; k = p[k]) { const L = dist(sys(S, ids[p[k]]), sys(S, ids[k])); tot += L; seg.push([p[k], k, L]); }
       for (const [a, b, L] of seg) {
         const o = O[a][b];
         if (!o) continue;
-        const key = Math.min(a, b) + '-' + Math.max(a, b);
+        const key = Math.min(ids[a], ids[b]) + '-' + Math.max(ids[a], ids[b]);
         use[key] = (use[key] || 0) + v;
         const tl = ((v * L) / tot) * tollOf(S, o) / 100;
         toll[o] += tl; lt[key] = (lt[key] || 0) + tl;
@@ -381,12 +384,6 @@ export function ratePress(S: G): Pressure[] {
   return L;
 }
 
-/** Shortest distances using lanes only, for every pair. */
-export function laneDist(S: G): number[][] {
-  const n = nLocal(S), W: number[][] = [];
-  for (let i = 0; i < n; i++) { W.push([]); for (let j = 0; j < n; j++) W[i].push(i !== j && laneOf(S, i, j) ? dist(sys(S, i), sys(S, j)) : Infinity); }
-  return W.map((_, i) => dijk(W, i).d);
-}
 /** The dark lane between two systems, if the Hegemony left one there. */
 export const darkOf = (S: G, a: number, b: number) => S.dark.find((l) => (l.a === a && l.b === b) || (l.a === b && l.b === a));
 /** What a lane costs to build: more the longer it is. Relighting a dark lane costs half. */
@@ -397,44 +394,21 @@ export function addLane(S: G, l: Omit<Lane, 'cond' | 'keep'>) {
   S.dark = S.dark.filter((d) => !((d.a === l.a && d.b === l.b) || (d.a === l.b && d.b === l.a)));
 }
 
-/** The lane an AI builder would open next, or null. Skips lanes that merely shortcut an existing route. */
-export function bestLane(S: G, who: CoId | 'ind', E: Econ) {
-  let best: { a: number; b: number; sc: number; cost: number } | null = null;
-  const LD = laneDist(S);
-  const n = nLocal(S);
-  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
-    const a = sys(S, i), b = sys(S, j);
-    if (a.k === 'haven' || b.k === 'haven' || laneOf(S, i, j)) continue;
-    const d = dist(a, b);
-    if ((d > 400 && !darkOf(S, i, j)) || LD[i][j] < 1.6 * d) continue;
-    let sc: number;
-    if (who === 'ind') {
-      if (!['cap', 'col'].includes(a.k) || !['cap', 'col'].includes(b.k)) continue;
-      sc = (E.out[i] * E.out[j]) / d;
-    } else {
-      const home = CO[who].home, bonus = who === 'ost' ? 8 : 5; // each company favours routes near its home colony
-      sc = ((E.out[i] + 8) * (E.out[j] + 8)) / d + ((a.k === 'site' && !a.dev) || (b.k === 'site' && !b.dev) ? 25 : 0) + (i === home || j === home ? bonus : 0);
-      if (a.k === 'site' && b.k === 'site') sc -= 20;
-    }
-    if (!best || sc > best.sc) best = { a: i, b: j, sc, cost: laneCost(S, i, j) };
-  }
-  return best;
-}
-
 /** Fastest fleet route as a list of waypoints (excluding the start) and its length in days. */
 export function fleetRoute(S: G, from: number, to: number) {
-  const n = nLocal(S), W: number[][] = [];
+  // Through local systems, plus the two ends (a colony ship may be bound for another empire's empty claim).
+  const ids = [...new Set([...localIds(S), from, to])], n = ids.length, W: number[][] = [];
   for (let i = 0; i < n; i++) {
     W.push([]);
     for (let j = 0; j < n; j++) {
       if (i === j) { W[i].push(Infinity); continue; }
-      const d = dist(sys(S, i), sys(S, j));
-      W[i].push((d / (laneOf(S, i, j) ? FLEET_SPEED.lane : FLEET_SPEED.off)) * YEAR);
+      const d = dist(sys(S, ids[i]), sys(S, ids[j]));
+      W[i].push((d / (laneOf(S, ids[i], ids[j]) ? FLEET_SPEED.lane : FLEET_SPEED.off)) * YEAR);
     }
   }
-  const { d, p } = dijk(W, from), path: number[] = [];
-  for (let k = to; k !== from && k >= 0; k = p[k]) path.unshift(k);
-  return { path, days: Math.ceil(d[to]) };
+  const T = ids.indexOf(to), { d, p } = dijk(W, ids.indexOf(from)), path: number[] = [];
+  for (let k = T; ids[k] !== from && k >= 0; k = p[k]) path.unshift(ids[k]);
+  return { path, days: Math.ceil(d[T]) };
 }
 /** Days for the fleet to reach a system from where it is now. */
 export function fleetEta(S: G, to: number): number {

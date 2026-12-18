@@ -6,6 +6,7 @@ import {
   levyStr, mercStr, militia, negChance, pirPress, pirateBase, patrolReport, pressures, rate, restoreOdds, sumP, sys, yearOf, PETITIONS,
   FOUNDER, COLONISTS, COLONY_COST, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, voyage, BOND_BLOCK, BOND_YEARS, OST_LOAN, OST_YEARS, bondCost, bondRate, bondRoom, creditPress, debtService, instalment, ostCost, ostRate, ostRefusal, totalDebt,
   EMPIRES, HOME, REALM, midName, REALM_LANES, DARK_LANES, REGION_BOX, realmWorld, worldsOf, foreignColonies, foreignWorld, currentWorld, canTrade, tradeIncome, dispatchCost, outlook, relPress, POLICY,
+  claimBlock, claimProd, isClaim, nearestHeld, CLAIM_ANGER, REACH,
   groupName, groupSize, mood, local, upkeep, laneKey, laneTolls, relightBlock, yearsLeft, RELIGHT_COST, DARK_LANES as TRUNK_LANES,
   cargoCost, gateBlock, gateBound, nearestGate, trunkWakes, shipPos, GATE_COST, GATE_OUTFIT, KIT_COST, KIT_POP, KIT_SUPPORT_YEARS, OWNER_NAME, fleetRoute,
   type ProgKey, type CoId, type EmpId, type Econ, type EventType, type GameState, type IndKey, type Obl, type Pressure, type RealmWorld, type Sys,
@@ -103,7 +104,7 @@ const empName = (e: EmpId, s: number) => { const [x, y] = EMPIRES[e].label; retu
  */
 export function mapBg(S: GameState, ui: UI) {
   const s = glyphScale(ui), far = ui.view.w / 1000 >= FAR, W: string[] = [];
-  W.push(`<defs>${grad('gcap', '#fff8e6', '#b59f73')}${S.sys.filter((x) => x.k !== 'foreign').map((x) => grad('g' + x.id, ...colc(x.id))).join('')}${grad('gsite', '#c3ccd3', '#59636b')}
+  W.push(`<defs>${grad('gcap', '#fff8e6', '#b59f73')}${S.sys.map((x) => grad('g' + x.id, ...colc(x.id))).join('')}${grad('gsite', '#c3ccd3', '#59636b')}
   <radialGradient id="neb"><stop offset="0" stop-color="#3b6c7c" stop-opacity=".38"/><stop offset="1" stop-color="#3b6c7c" stop-opacity="0"/></radialGradient>
   <radialGradient id="neb2"><stop offset="0" stop-color="#7a3d52" stop-opacity=".34"/><stop offset="1" stop-color="#7a3d52" stop-opacity="0"/></radialGradient></defs>`);
   W.push('<ellipse cx="300" cy="300" rx="380" ry="220" fill="url(#neb)"/><ellipse cx="880" cy="560" rx="260" ry="170" fill="url(#neb2)"/>'
@@ -125,6 +126,7 @@ export function mapBg(S: GameState, ui: UI) {
   }
   if (far) for (const e of others) W.push(empName(e, s));
   for (const initial of REALM) {
+    if (local(S, initial.id)) continue; // a claim you settled is drawn as your own, in map()
     const r = currentWorld(S, initial);
     const rr = realmRad(r), c = r.emp ? EMPIRES[r.emp].color : '#9eabb3';
     const g = !r.pop ? `<circle r="${rr}" fill="#ffffff08" stroke="${c}" stroke-opacity=".6" stroke-width="1.5" stroke-dasharray="3 4"/>`
@@ -508,13 +510,40 @@ function laneCard(S: GameState, E: Econ, s: Sys) {
   return `<div class="card"><h3 class="tt" data-tip="t:decay">Lanes</h3>${lit}${dark}</div>`;
 }
 
+/** The colony ship card for an unsettled world of yours, or another empire's claim within reach. */
+function colonyCard(S: GameState, ui: UI, s: Sys, fleetBtn: string) {
+    const v = voyage(S, s.id), chartered = S.ind.colonies === 'charter', noGate = gateBlock(S, s.id);
+    const cg = { col: true, kit: ui.cargo.kit, gate: ui.cargo.gate && !noGate }, cost = cargoCost(cg), short = cost - avail(S), near = nearestGate(S, s.id);
+    const wakes = trunkWakes(S, s.id).filter((w) => w !== near).map((w) => w.name);
+    const ship = `<h4 class="tt" data-tip="t:colony">Colony ship</h4>
+      <div class="seg"><button disabled aria-pressed="true">Colonists<small>${COLONY_COST} cr</small></button>
+        <button data-a="cargo" data-k="kit" aria-pressed="${cg.kit}">Materials<small>+${KIT_COST} cr</small></button>
+        <button data-a="cargo" data-k="gate" data-tip="t:gate" aria-pressed="${cg.gate}"${dis(!!noGate)}>Gateway<small>+${GATE_COST} cr</small></button></div>
+      <p class="small">${lk(`${r1(COLONISTS * (cg.kit ? KIT_POP : 1))} million colonists${cg.kit ? ', with materials to build: support needed for ' + KIT_SUPPORT_YEARS + ' years, not ' + COLONY_SUPPORT_YEARS : ''}. ${
+        cg.gate ? `Its gateway will link to ${near?.name}${wakes.length ? `, and wake the Old Trunk to ${wakes.join(' and ')}` : ''}.` : noGate && !s.gate ? esc(noGate) : 'Without a gateway the colony gets no lane: ships and trade reach it slowly until one is lit.'}`)}</p>`;
+    const claim = s.k === 'foreign', blocked = claim && s.found < 0 ? claimBlock(S, s) : undefined;
+    const head = claim ? `<h3>Settle it</h3><p class="small">${lk(blocked ?? `Settling another empire's claim costs ${CLAIM_ANGER} relations with ${midName(s.owner as EmpId)}, whoever's colonists land.`)}</p>`
+      : `<div class="who"><span>Unsettled world</span></div><h2>${esc(s.name)}</h2><p>${esc(s.desc)}</p>`;
+    if (blocked) return `<div class="card">${head}</div>`;
+    return `<div class="card">${head}
+      ${s.found >= 0 ? `<div class="row"><span>Colonists sent by ${FOUNDER[s.by ?? 'state']} land in</span><span>${days(s.found - S.day)}</span></div>` : `
+      ${chartered ? '' : ship}
+      <div class="row"><span class="tt" data-tip="t:colony">This colony ship</span><span>${cost} cr now</span></div>
+      <div class="row"><span>Then, for ${cg.kit ? KIT_SUPPORT_YEARS : COLONY_SUPPORT_YEARS} years</span><span>${COLONY_SUPPORT} cr a year</span></div>
+      <div class="row"><span>Colonists land after</span><span>${days(v)}</span></div>
+      <div class="row"><span>How productive its people will be</span><span>${s.prod || claimProd(s.id)}× a worker at Hearth</span></div>`}
+      <div class="btns">${s.found < 0 && !chartered ? `<button data-a="colonize" data-id="${s.id}" data-kit="${cg.kit}" data-gate="${cg.gate}"${dis(short > 0)}>Launch the colony ship (${cost} cr)</button>` : ''}${s.found >= 0 ? gateBtn(S, s) : ''}${fleetBtn}</div>
+      ${s.found < 0 && chartered ? `<p class="small">${lk(`Colonization is chartered to ${CO[holder(S, 'colonies')!].name}: only it may found a colony here, with its own money, when it can afford to.`)}</p>`
+      : s.found < 0 ? `<p class="small">${lk((S.ind.colonies === 'open' ? 'Colonization is open: the companies and free settlers may get here first. ' : '') + (short > 0 ? `You have ${avail(S)} cr, counting the reserve: ${short} cr short. Borrow it (Ostrevan loans, treasury bonds or Meridian) or take an advance; the Treasury card on the Chancery tab has all of them.` : `You have the money. The colonists would land in ${days(v)}, loyal, and grow fast.`))}</p>` : ''}</div>`;
+}
+
 function system(S: GameState, ui: UI, E: Econ) {
   const s0 = S.sys[ui.sel];
   return systemBody(S, ui, E) + (s0 && local(S, s0.id) && s0.k !== 'haven' ? laneCard(S, E, s0) : '');
 }
 function systemBody(S: GameState, ui: UI, E: Econ) {
-  const rw = local(S, ui.sel) ? undefined : foreignWorld(S, ui.sel);
-  if (rw) return realmPanel(S, rw);
+  const rw = local(S, ui.sel) ? undefined : foreignWorld(S, ui.sel), fs = S.sys[ui.sel];
+  if (rw) return realmPanel(S, rw) + (fs && isClaim(fs) && (fs.found >= 0 || nearestHeld(S, fs).d <= REACH * 1.5) ? colonyCard(S, ui, fs, '') : '');
   const s = sys(S, ui.sel), F = S.fleet, here = fleetAt(S) === s.id, heading = F.path.length && F.path[F.path.length - 1] === s.id;
   const fleetBtn = here ? '<button disabled>The fleet is here</button>'
     : heading ? `<button disabled>Fleet arriving in ${days(fleetEta(S, s.id))}</button>`
@@ -549,27 +578,7 @@ function systemBody(S: GameState, ui: UI, E: Econ) {
       ${s.dev ? `<div class="row"><span>Output</span><span>${r0(E.out[s.id])}</span></div><div class="row"><span>Trade</span><span>${r0(E.tv[s.id])}</span></div>` : ''}
       <div class="btns">${!s.dev ? `<button data-a="develop" data-id="${s.id}"${dis(!conn || avail(S) < 110)}>Found a state outpost (110 cr)</button>` : ''}${laneBtn}${fleetBtn}</div></div>`;
   }
-  if (s.k === 'wild') {
-    const v = voyage(S, s.id), chartered = S.ind.colonies === 'charter', noGate = gateBlock(S, s.id);
-    const cg = { col: true, kit: ui.cargo.kit, gate: ui.cargo.gate && !noGate }, cost = cargoCost(cg), short = cost - avail(S), near = nearestGate(S, s.id);
-    const wakes = trunkWakes(S, s.id).filter((w) => w !== near).map((w) => w.name);
-    const ship = `<h4 class="tt" data-tip="t:colony">Colony ship</h4>
-      <div class="seg"><button disabled aria-pressed="true">Colonists<small>${COLONY_COST} cr</small></button>
-        <button data-a="cargo" data-k="kit" aria-pressed="${cg.kit}">Materials<small>+${KIT_COST} cr</small></button>
-        <button data-a="cargo" data-k="gate" data-tip="t:gate" aria-pressed="${cg.gate}"${dis(!!noGate)}>Gateway<small>+${GATE_COST} cr</small></button></div>
-      <p class="small">${lk(`${r1(COLONISTS * (cg.kit ? KIT_POP : 1))} million colonists${cg.kit ? ', with materials to build: support needed for ' + KIT_SUPPORT_YEARS + ' years, not ' + COLONY_SUPPORT_YEARS : ''}. ${
-        cg.gate ? `Its gateway will link to ${near?.name}${wakes.length ? `, and wake the Old Trunk to ${wakes.join(' and ')}` : ''}.` : noGate && !s.gate ? esc(noGate) : 'Without a gateway the colony gets no lane: ships and trade reach it slowly until one is lit.'}`)}</p>`;
-    return `<div class="card"><div class="who"><span>Unsettled world</span></div><h2>${esc(s.name)}</h2><p>${esc(s.desc)}</p>
-      ${s.found >= 0 ? `<div class="row"><span>Colonists sent by ${FOUNDER[s.by ?? 'state']} land in</span><span>${days(s.found - S.day)}</span></div>` : `
-      ${chartered ? '' : ship}
-      <div class="row"><span class="tt" data-tip="t:colony">This colony ship</span><span>${cost} cr now</span></div>
-      <div class="row"><span>Then, for ${cg.kit ? KIT_SUPPORT_YEARS : COLONY_SUPPORT_YEARS} years</span><span>${COLONY_SUPPORT} cr a year</span></div>
-      <div class="row"><span>Colonists land after</span><span>${days(v)}</span></div>
-      <div class="row"><span>How productive its people will be</span><span>${s.prod}× a worker at Hearth</span></div>`}
-      <div class="btns">${s.found < 0 && !chartered ? `<button data-a="colonize" data-id="${s.id}" data-kit="${cg.kit}" data-gate="${cg.gate}"${dis(short > 0)}>Launch the colony ship (${cost} cr)</button>` : ''}${s.found >= 0 ? gateBtn(S, s) : ''}${fleetBtn}</div>
-      ${s.found < 0 && chartered ? `<p class="small">${lk(`Colonization is chartered to ${CO[holder(S, 'colonies')!].name}: only it may found a colony here, with its own money, when it can afford to.`)}</p>`
-      : s.found < 0 ? `<p class="small">${lk((S.ind.colonies === 'open' ? 'Colonization is open: the companies and free settlers may get here first. ' : '') + (short > 0 ? `You have ${avail(S)} cr, counting the reserve: ${short} cr short. Borrow it (Ostrevan loans, treasury bonds or Meridian) or take an advance; the Treasury card on the Chancery tab has all of them.` : `You have the money. The colonists would land in ${days(v)}, loyal, and grow fast.`))}</p>` : ''}</div>`;
-  }
+  if (s.k === 'wild') return colonyCard(S, ui, s, fleetBtn);
   if (s.unaligned) return `<div class="card"><h2>${esc(s.name)}</h2><p data-tip="t:colony">Free settlement · ${r1(s.pop)}m people. It trades with you but pays no taxes and adds no standing. The assembly must agree to join.</p>
     <div class="btns"><button data-a="accession" data-id="${s.id}">Request terms</button>${fleetBtn}${laneBtn}</div></div>`;
   const c = s, P = pressures(S, c, E), d = sumP(P), T = c.gov.known || c.gov.trait !== 'corrupt' ? TRAIT[c.gov.trait] : TRAIT.hidden;

@@ -6,6 +6,7 @@ import {
 } from './core';
 import { rand, pickIndex } from './rng';
 import { FOUNDING_GROUPS, groupsFor } from './peoples';
+import { claimBlock, isClaim, takeClaim } from './claims';
 import { cargoCost, gateBlock, GATE_COST, GATE_OUTFIT, KIT_POP, launch, nearestGate } from './gateways';
 import type { CoId, GameState as G, IndKey, Mode, Obl, ProgKey, Sys, Trait } from './types';
 
@@ -200,7 +201,7 @@ export function buildLane(_S: G, _a: number, _b: number): Msg {
 
 /** Send a ship carrying only a gateway from Hearth. When it arrives the gateway links to the nearest one. */
 export function sendGateway(S: G, id: number): Msg {
-  const why = gateBlock(S, id);
+  const why = S.sys[id]?.k === 'foreign' ? 'Another empire\'s world: a gateway alone can\'t be lit there. Settle it first.' : gateBlock(S, id);
   if (why) return why;
   const e = spend(S, GATE_COST);
   if (e) return e;
@@ -391,7 +392,8 @@ export function repay(S: G): Msg {
 /** Send a colony ship from Hearth: colonists, and if you choose, construction materials and a gateway. */
 export function colonize(S: G, id: number, kit = false, gate = true): Msg {
   const s = S.sys[id];
-  if (!s || s.k !== 'wild') return 'There is no unsettled world there.';
+  if (!s || (s.k !== 'wild' && !isClaim(s))) return 'There is no unsettled world there.';
+  if (s.k === 'foreign') { const why = claimBlock(S, s); if (why) return why; }
   if (s.found >= 0) return 'An expedition is already on its way.';
   if (S.ind.colonies === 'charter') return `The colonization charter gives that right to ${CO[holder(S, 'colonies')!].name} alone.`;
   const cargo = { col: true, kit, gate: gate && !gateBlock(S, id) }, cost = cargoCost(cargo);
@@ -405,6 +407,7 @@ export function colonize(S: G, id: number, kit = false, gate = true): Msg {
 export function land(S: G, s: Sys, kit = false) {
   const gov = GOV_NAMES.find((x) => !S.sys.some((o) => o.gov.name === x)) ?? GOV_NAMES[s.id % GOV_NAMES.length];
   const by = s.by ?? 'state', F = FOUNDING[by];
+  if (s.k === 'foreign') takeClaim(S, s);
   Object.assign(s, {
     k: 'col', owner: by === 'ind' ? null : S.player, unaligned: by === 'ind', pop: F.pop * (kit ? KIT_POP : 1), groups: groupsFor(FOUNDING_GROUPS[by]), kit, gw: F.gw, consent: F.consent, found: S.day, by, compact: { ...F.compact }, imp: { head: false, levy: by === 'state' }, min: F.min,
     gov: { ...office(S.day + 3 * YEAR), name: gov, trait: F.trait, known: true },

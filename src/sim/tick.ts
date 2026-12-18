@@ -14,6 +14,7 @@ import { overflow, settleSpending } from './overflow';
 import { arrivals, bestGate, gateBlock, GATE_COST, launch, mayLight } from './gateways';
 import { RIVALS, pactThreshold } from './neighbours';
 import { localProjects } from './governors';
+import { openWorld } from './claims';
 import { bestRelight, laneYear, RELIGHT_COST } from './lanes';
 import { creditFrozen, land } from './actions';
 import { pickIndex, rand } from './rng';
@@ -155,13 +156,13 @@ function fleetStep(S: G) {
 
 /** Under a colonization charter the holder founds colonies; under an open market both companies may, and free settlers come on their own. */
 function foundings(S: G) {
-  const free = () => S.sys.filter((s) => s.k === 'wild' && s.found < 0), m = S.ind.colonies;
+  const free = () => S.sys.filter((s) => openWorld(S, s)), m = S.ind.colonies;
   if (m === 'state' || !free().length) return;
   for (const co of COS) {
     const may = m === 'open' || holder(S, 'colonies') === co, C = S.co[co];
     // Exclusive settlement rights attract outside investment. The house pools family capital.
     const backing = m === 'charter' ? (co === 'ost' ? 300 : 200) : 0;
-    if (!may || C.cash < CO_COLONY_CASH - backing || S.sys.some((s) => s.k === 'wild' && s.by === co) || rand(S) > 0.3) continue;
+    if (!may || C.cash < CO_COLONY_CASH - backing || S.voyages.some((v) => v.by === co && v.cargo.col) || rand(S) > 0.3) continue;
     const w = free().sort((a, b) => voyage(S, a.id) - voyage(S, b.id))[0];
     if (!w) return;
     const gate = !gateBlock(S, w.id, co); // a company that may light gateways sends one with its colonists
@@ -184,7 +185,7 @@ function monthly(S: G, E: Econ) {
       const c = bestGate(S, co, E);
       // A colonization charter holder saves for its next expedition once it is halfway there; until then it keeps building.
       const need = CO_COLONY_CASH - (co === 'ost' ? 300 : 200);
-      const saving = holder(S, 'colonies') === co && S.sys.some(s => s.k === 'wild' && s.found < 0) && C.cash >= need / 2;
+      const saving = holder(S, 'colonies') === co && S.sys.some(s => openWorld(S, s)) && C.cash >= need / 2;
       const r = !saving && C.cash >= RELIGHT_COST + 30 ? bestRelight(S, co, E) : null;
       if (r) {
         C.cash -= RELIGHT_COST; addLane(S, { a: r.a, b: r.b, o: co });

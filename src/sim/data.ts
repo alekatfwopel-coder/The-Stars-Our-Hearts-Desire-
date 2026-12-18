@@ -3,6 +3,7 @@ import type { CoId, GameState, IndKey, Mode, Obl, Owner, ProgKey, Sys, Trait } f
 import { neighbours } from './neighbours';
 import { DARK_LANES, HOME, REALM } from './region';
 import { START_GROUPS, groupsFor, worldGroups } from './peoples';
+import { claimProd } from './claims';
 
 /** Days in a game year. One year is one budget cycle. */
 export const YEAR = 360;
@@ -256,7 +257,7 @@ export const SYSTEMS = 10 + WILD.length;
 /** A new game. The seed decides everything random in it; the UI picks one, the sim never reads the clock. */
 export function newGame(seed: number): GameState {
   const S: GameState = {
-    v: 25, player: HOME, voyages: [], overflow: 'relief', navyFund: 0, war: null, neighbours: neighbours(), seed: seed | 0, cmds: [], rng: seed | 0, day: 0, frac: 0, years: 30,
+    v: 26, player: HOME, voyages: [], overflow: 'relief', navyFund: 0, war: null, neighbours: neighbours(), seed: seed | 0, cmds: [], rng: seed | 0, day: 0, frac: 0, years: 30,
     budget: 160, spent: 0, reserve: 0, debt: 0, loans: [], bonds: [], hist: [], defaulted: -1, adv: 0, auth: 30, tariff: 10, toll: 10,
     ind: { ships: 'state', lanes: 'state', arms: 'state', colonies: 'state' }, charters: {}, progs: {}, cooldown: {}, foughtUntil: 0, flags: {},
     sys: [
@@ -272,7 +273,7 @@ export function newGame(seed: number): GameState {
       makeSystem({ id: 9, name: 'The Maw', k: 'haven', x: 915, y: 560, desc: 'A pirate haven in the dust at the edge of the cluster.' }),
       ...WILD.map((w) => makeSystem({ ...w, k: 'wild' })),
       // The rest of the region: other empires' worlds and the free worlds, owned by their empires.
-      ...REALM.map((r) => makeSystem({ id: r.id, name: r.name, k: 'foreign', x: r.x, y: r.y, pop: r.pop, groups: r.pop ? groupsFor(worldGroups(r.emp, r.id)) : [], desc: r.desc ?? '', owner: r.emp, ...(r.cap ? { seat: true as const } : {}) })),
+      ...REALM.map((r) => makeSystem({ id: r.id, name: r.name, k: 'foreign', x: r.x, y: r.y, pop: r.pop, prod: claimProd(r.id), groups: r.pop ? groupsFor(worldGroups(r.emp, r.id)) : [], desc: r.desc ?? '', owner: r.emp, ...(r.cap ? { seat: true as const } : {}) })),
     ],
     lanes: [{ a: 0, b: 1, o: 'state', cond: 100 }], // Hearth's one working lane; both ends have gateways
     dark: DARK_LANES.filter(([a, b]) => a < SYSTEMS && b < SYSTEMS).map(([a, b]) => ({ a, b })),
