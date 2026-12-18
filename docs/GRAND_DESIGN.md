@@ -238,7 +238,9 @@ The owner's original idea:
 
 **Gateways (#36), as the owner described them.** A colony ship has three slots: colonists, construction materials and a hyperlane gateway. A ship can also carry a gateway alone. When it arrives, the gateway is lit and linked to the nearest lit gateway, so the network grows like a railroad, one station at a time, and its shape follows geography. Construction materials make a stronger colony: half as many colonists again, and half the years of support. Every capital starts with a gateway; empires start with none to two working lanes, Hearth with one (to Tarrow). Who may light gateways follows the hyperlane sector: only you under a state monopoly, only the holder under a charter, anyone under an open market. Companies and independent haulers send their own gateway ships, visible on the map, to wherever a link pays.
 
-*Today: gateways, tolls, network upkeep, ships moving on and off lanes, and the Old Trunk (#21), the one old lane left: the Hegemony's dark highway across the region, which wakes, for free, wherever gateways burn at both ends of a stretch. (A dense dark network was tried and dropped: empires would only retrace it.) Still to come: ships you redirect in flight, lane decay, and neighbours lighting their own gateways.*
+*Today: gateways, tolls, network upkeep, ships moving on and off lanes, and the Old Trunk (#21), the one old lane left: the Hegemony's dark highway across the region, which wakes, for free, wherever gateways burn at both ends of a stretch. (A dense dark network was tried and dropped: empires would only retrace it.) Still to come: ships you redirect in flight, and neighbours lighting their own gateways.*
+
+**Lane upkeep and decay (#39).** Every lane has a condition. The state pays for its lanes as network upkeep, unless you stop maintaining one or the treasury can't pay its suppliers at the year's close. A company pays 6 cr a year a lane from its cash and lets a lane go when its tolls don't cover that; independent haulers keep a lane up only while it carries enough trade. An unpaid lane loses a third of its condition a year and goes dark; a colony whose lane a company is letting go asks you to take it over. A dark lane between two lit gateways can be relit for 60 cr by whoever may light gateways, and companies and haulers relight the ones that pay.
 
 ### 5.8 Military
 
@@ -363,7 +365,7 @@ Each phase ends with a complete, balanced, playable game. Phases are in order, b
 **Split:** one agent owns the model change (it touches everything, so it must have a single owner). The other works on the map view and content files, against types agreed early in a draft PR.
 
 ### Phase 3: expansion and the lane network
-Colony ships with cargo slots and gateways (built, #36); founding colonies; lane upkeep, decay and dark lanes; colonization as a monopolisable sector; founding compacts that depend on who founded the colony.
+Colony ships with cargo slots and gateways (built, #36); founding colonies; lane upkeep, decay and dark lanes (built, #39); colonization as a monopolisable sector; founding compacts that depend on who founded the colony.
 **Done when:** a game grows from a few worlds to twenty or more, and state, charter and open colonization are all viable in the balance check.
 *Started early (#20–#22, #27):* seven unsettled frontier worlds between your realm and your neighbours, so colonization is valued on a map that looks like the final one; a lightly settled start with few lit lanes and one dark highway; free settlers who must be negotiated with and company expeditions with private backers; colony ships with slots, and lanes grown from gateways (#36).
 

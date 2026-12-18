@@ -6,7 +6,7 @@ import {
   levyStr, mercStr, militia, negChance, pirPress, pirateBase, patrolReport, pressures, rate, restoreOdds, sumP, sys, yearOf, PETITIONS,
   FOUNDER, COLONISTS, COLONY_COST, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, voyage, BOND_BLOCK, BOND_YEARS, OST_LOAN, OST_YEARS, bondCost, bondRate, bondRoom, creditPress, debtService, instalment, ostCost, ostRate, ostRefusal, totalDebt,
   EMPIRES, HOME, REALM, midName, REALM_LANES, DARK_LANES, REGION_BOX, realmWorld, worldsOf, foreignColonies, foreignWorld, currentWorld, canTrade, tradeIncome, dispatchCost, outlook, relPress, POLICY,
-  groupName, groupSize, mood, local,
+  groupName, groupSize, mood, local, upkeep, laneKey, laneTolls, relightBlock, yearsLeft, RELIGHT_COST, DARK_LANES as TRUNK_LANES,
   cargoCost, gateBlock, gateBound, nearestGate, trunkWakes, shipPos, GATE_COST, GATE_OUTFIT, KIT_COST, KIT_POP, KIT_SUPPORT_YEARS, OWNER_NAME, fleetRoute,
   type ProgKey, type CoId, type EmpId, type Econ, type EventType, type GameState, type IndKey, type Obl, type Pressure, type RealmWorld, type Sys,
 } from '../sim';
@@ -147,7 +147,9 @@ export function map(S: GameState, ui: UI, E: Econ) {
   for (const d of S.dark) W.push(darkLine(sys(S, d.a), sys(S, d.b), s));
   for (const l of S.lanes) {
     const a = sys(S, l.a), b = sys(S, l.b), u = E.use[Math.min(l.a, l.b) + '-' + Math.max(l.a, l.b)] || 0;
-    W.push(`<line class="ln ln-${l.o}" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke-width="${sw(trade ? 2 + Math.min(10, u / 22) : 1.7)}" opacity="${defence ? .35 : .85}"/>`);
+    const worn = l.cond < 100, dash = worn ? ` stroke-dasharray="${sw(10)} ${sw(4 + (100 - l.cond) / 8)}"` : '';
+    W.push(`<line class="ln ln-${l.o}" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke-width="${sw(trade ? 2 + Math.min(10, u / 22) : 1.7)}" opacity="${(defence ? .35 : .85) * (worn ? 0.45 + l.cond / 200 : 1)}"${dash}/>`
+      + `<line class="ln-hit" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="transparent" stroke-width="${sw(12)}" data-tip="lane:${laneKey(l)}"/>`);
   }
   // Ships in flight: a dotted line to where they are going, and the ship itself.
   for (const v of S.voyages) {
@@ -487,7 +489,30 @@ function gateBtn(S: GameState, s: Sys) {
   return `<button data-a="gateway" data-id="${s.id}" data-tip="t:gate"${dis(!!why || avail(S) < GATE_COST)}${why ? ` title="${esc(why)}"` : ''}>Send a gateway (${GATE_COST} cr, ${days(eta)})${near && !why ? `: links to ${esc(near.name)}${wakes ? ' and the Old Trunk' : ''}` : ''}</button>`;
 }
 
+const LANE_BY: Record<string, string> = { state: 'State', mer: 'Meridian', ost: 'Ostrevan', ind: 'Haulers' };
+/** The lanes at a system, lit and dark, with what keeps each one up and what you can do about it. */
+function laneCard(S: GameState, E: Econ, s: Sys) {
+  const L = S.lanes.filter((l) => l.a === s.id || l.b === s.id), D = S.dark.filter((d) => d.a === s.id || d.b === s.id);
+  if (!L.length && !D.length) return '';
+  const lit = L.map((l) => {
+    const o = sys(S, l.a === s.id ? l.b : l.a), u = upkeep(S, E, l);
+    const ctl = l.o === 'state' ? `<button data-a="maintain" data-x="${l.a}" data-y="${l.b}" data-keep="${l.keep === false}">${l.keep === false ? 'Maintain it again' : 'Stop maintaining'}</button>` : '';
+    return `<div class="obl"><div><b class="tt" data-tip="lane:${laneKey(l)}">To ${esc(o.name)}</b> <span class="chip${u.paid ? ' ok' : ''}">${LANE_BY[l.o]} · ${l.cond < 100 ? `condition ${l.cond}` : 'in repair'}</span>
+      <div class="s">${esc(u.paid ? u.why : `${u.why} Dark in ${yearsLeft(l)} ${yearsLeft(l) === 1 ? 'year' : 'years'}.`)}${l.o !== 'state' ? ` Tolls ${laneTolls(E, l).toFixed(1)} cr a year.` : ''}</div></div><div>${ctl}</div></div>`;
+  }).join('');
+  const dark = D.map((d) => {
+    const o = sys(S, d.a === s.id ? d.b : d.a), why = relightBlock(S, d.a, d.b), trunk = TRUNK_LANES.some(([a, b]) => (a === d.a && b === d.b) || (a === d.b && b === d.a));
+    return `<div class="obl"><div><b class="tt" data-tip="t:dark">To ${esc(o.name)}</b> <span class="chip">Dark${trunk ? ' · the Old Trunk' : ''}</span><div class="s">${esc(why ?? `Both ends have gateways: it can be relit for ${RELIGHT_COST} cr.`)}</div></div>
+      <div>${why ? '' : `<button data-a="relight" data-x="${d.a}" data-y="${d.b}"${dis(avail(S) < RELIGHT_COST)}>Relight (${RELIGHT_COST} cr)</button>`}</div></div>`;
+  }).join('');
+  return `<div class="card"><h3 class="tt" data-tip="t:decay">Lanes</h3>${lit}${dark}</div>`;
+}
+
 function system(S: GameState, ui: UI, E: Econ) {
+  const s0 = S.sys[ui.sel];
+  return systemBody(S, ui, E) + (s0 && local(S, s0.id) && s0.k !== 'haven' ? laneCard(S, E, s0) : '');
+}
+function systemBody(S: GameState, ui: UI, E: Econ) {
   const rw = local(S, ui.sel) ? undefined : foreignWorld(S, ui.sel);
   if (rw) return realmPanel(S, rw);
   const s = sys(S, ui.sel), F = S.fleet, here = fleetAt(S) === s.id, heading = F.path.length && F.path[F.path.length - 1] === s.id;

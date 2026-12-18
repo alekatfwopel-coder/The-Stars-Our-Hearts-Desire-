@@ -8,6 +8,7 @@ import {
   AUTH_COST, AUTH_MAX, CHARTER_YEARS, PROG, PROG_CREEP, abolishCost, fundingAt, progE, progFunding, progMaturity, CO, IND, IND_INFO, LOCK_YEARS, MODE_LABEL, OBL, PETITION_DAYS, TRAIT, armsTerms, authPress,
   avail, changeCost, coPress, consentPress, OVERFLOW, patrolReport, fleetStr, hullStr, imposed, lev, levyStr, mercStr, militia, negChance, negPress, pirPress,
   powerPress, pressures, rate, score, standing, ratePress, sumP, sys, FOUNDER, BOND_BLOCK, BOND_YEARS, COLONISTS, COLONY_COST, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, voyage, DEFAULT_YEARS, OST_LOAN, OST_MIN_OP, OST_YEARS, bondRate, creditPress, debtService, ostRate, totalDebt,
+  upkeep, laneTolls, yearsLeft, LANE_UPKEEP, DECAY, HAUL_TRADE, RELIGHT_COST,
   RACES, VARIANTS, groupName, groupSize, mood, moodPress,
   EMPIRES, midName, foreignColonies, foreignWorld, outlook, relPress, POLICY, YEAR, GATE_COST, KIT_COST, KIT_SUPPORT_YEARS, OWNER_NAME,
   type CoId, type EmpId, type Econ, type GameState, type IndKey, type Pressure, type ProgKey, type Rival,
@@ -62,6 +63,7 @@ const TERMS: Record<string, [string, string]> = {
   colony: ['Founding a colony', `Who may found colonies depends on how colonization is run (state, charter or open); this is what it costs the state. Colonies cost an absurd amount to found: a colony ship with ${COLONY_COST} cr of colonists and supplies, far more than a year's budget, and ${COLONY_SUPPORT} cr a year of support for their first ${COLONY_SUPPORT_YEARS} years. It has two more slots: construction materials (+${KIT_COST} cr: half as many colonists again, and only ${KIT_SUPPORT_YEARS} years of support) and a gateway (+${GATE_COST} cr), which links the colony to the nearest gateway by a lane. You will have to borrow or save for years. The expedition takes months to outfit and fly. Then ${COLONISTS} million colonists land, loyal and grateful, with a compact that accepts trade duties, the military levy and crown monopolies. A young colony grows fast. Without a gateway it has no lane, and ships and trade reach it slowly. It repays you over decades through its trade and taxes, if it stays loyal. A company founds colonies with its own money, as company towns that pay it a share of their output; free settlers found them on their own. A charter attracts 200 cr of outside capital per Meridian expedition or 300 cr for Ostrevan. Charter holders put founding before lane building. Company towns follow their founder’s opinion. Free settlements join only on negotiated terms.`],
   program: ['Programs', `Institutions the state funds: relief, industrialisation, research, a naval academy and more. Establishing one costs authority; abolishing one costs three times as much, and whoever it served resents it. Each program has a bureaucracy whose cost grows by itself every year, whatever the program achieves, and a budget for its work. The work has diminishing returns: the first credits do the most. A new program takes two years to reach full strength.`],
   maw: ['The Maw', 'The pirates\' haven, at the cluster\'s edge. Blockade strength equals fleet strength divided by pirate strength, up to 100%. At full strength it cuts raids 85% and growth 60%. After 360 days it falls to one fifth. Each further unsupplied year costs a ship. Member ports restore four days of stores and repair four days of wear per day.'],
+  decay: ['Lane upkeep and decay', `Every lane needs upkeep from its owner. Your lanes are paid for as network upkeep, from the budget, unless you stop maintaining one or the treasury cannot pay its suppliers at the year's close. A company pays ${LANE_UPKEEP} cr a year for each of its lanes, and lets a lane go when its tolls don't cover that. Independent haulers keep a lane up only while it carries at least ${HAUL_TRADE} trade a year. An unpaid lane loses ${DECAY} condition a year and goes dark at nothing, as the Hegemony's lanes did; a lane paid for again recovers. A dark lane between two lit gateways can be relit for ${RELIGHT_COST} cr by whoever may light gateways.`],
   peoples: ['Peoples', 'Every world\'s population is made of groups: a race, sometimes with a way of life (a variant), and a share of the people. Each group has a mood: today it follows the world\'s goodwill, with a lean of its own (the Antar resent a head tax or a levy, the Voidborn high tolls). Moods are shown so you can see trouble coming; they do not yet change goodwill.'],
   loyalist: ['Loyalist', TRAIT.loyalist[1]],
   mercantile: ['Mercantile', TRAIT.mercantile[1]],
@@ -76,7 +78,7 @@ const LINKS: [RegExp, string][] = [
   [/(?:house )?ostrevan/i, 'ostrevan'], [/the maw/i, 'maw'], [/peoples|population groups?/i, 'peoples'], [/antar(?:i)?/i, 'antari'], [/goodwill/i, 'goodwill'], [/compacts?/i, 'compact'],
   [/authority/i, 'authority'], [/budget/i, 'budget'], [/reserve/i, 'reserve'], [/advances?/i, 'advance'], [/leverage/i, 'leverage'],
   [/charters?/i, 'charter'], [/monopol(?:y|ies)/i, 'monopoly'], [/opinion/i, 'opinion'], [/tariffs?/i, 'tariff'], [/tolls?/i, 'toll'],
-  [/old trunk|dark lanes?|old lanes?/i, 'dark'], [/hyperlanes?|lanes?/i, 'lane'], [/gateways?/i, 'gate'], [/rebels?/i, 'rebels'], [/militias?/i, 'militia'], [/governors?/i, 'governor'], [/pirates?|raiders?/i, 'pirates'],
+  [/upkeep|decay(?:s|ing)?|goes dark|gone dark/i, 'decay'], [/old trunk|dark lanes?|old lanes?/i, 'dark'], [/hyperlanes?|lanes?/i, 'lane'], [/gateways?/i, 'gate'], [/rebels?/i, 'rebels'], [/militias?/i, 'militia'], [/governors?/i, 'governor'], [/pirates?|raiders?/i, 'pirates'],
   [/the navy|the fleet|warships?/i, 'fleet'], [/remittances|remits/i, 'remits'], [/outposts?/i, 'outpost'], [/petitions?/i, 'petition'],
   [/treasury bonds?|bonds?/i, 'bonds'], [/credit/i, 'credit'], [/standing/i, 'standing'], [/default(?:ed|s)?/i, 'default'], [/interest|debts?/i, 'debt'], [/programs?/i, 'program'], [/found(?:ing)? a colony|new colon(?:y|ies)|young colon(?:y|ies)/i, 'colony'], [/rising expectations|grown used to its weight/i, 'expect'], [/bureaucracy/i, 'program'], [/loyalist/i, 'loyalist'], [/mercantile/i, 'mercantile'], [/autonomist/i, 'autonomist'], [/corrupt/i, 'corrupt'],
 ];
@@ -159,6 +161,16 @@ export function tip(S: GameState, E: Econ, key: string): Tip | null {
           + total('Left to spend', `${avail(S)} cr`) + row('Revenue at today\'s rates', `${r0(E.revT)} cr a year`, 'pos') + row('Costs at today\'s rates', `${r0(E.costT)} cr a year`, 'neg')
           + `<p>${lk(TERMS.budget[1], 'budget')}</p>`,
       };
+    case 'lane': {
+      const [a, b] = (arg ?? '').split('-').map(Number), l = S.lanes.find((x) => (x.a === a && x.b === b) || (x.a === b && x.b === a));
+      if (!l) return null;
+      const u = upkeep(S, E, l), k = `${Math.min(a, b)}-${Math.max(a, b)}`;
+      return {
+        title: `Lane: ${sys(S, a).name} to ${sys(S, b).name}`,
+        body: row('Owner', FOUNDER[l.o].replace(/^the /, 'The ').replace('free settlers', 'Independent haulers')) + row('Condition', `${l.cond}/100`) + row('Trade along it', `${r0(E.use[k] || 0)} a year`) + (l.o !== 'state' ? row('Tolls it earns', `${laneTolls(E, l).toFixed(1)} cr a year`) : '')
+          + `<p>${lk(u.why)}${u.paid ? '' : ` ${lk(`It loses ${DECAY} condition a year and goes dark in ${yearsLeft(l)} ${yearsLeft(l) === 1 ? 'year' : 'years'}.`)}`}</p>${more('decay', 'lane')}`,
+      };
+    }
     case 'ship': {
       const v = S.voyages.find((x) => x.id === +arg!);
       if (!v) return null;

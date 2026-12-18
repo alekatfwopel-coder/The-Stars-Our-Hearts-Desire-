@@ -124,7 +124,7 @@ export function setIndustry(S: G, k: IndKey, mode: Mode, free = false): Msg {
         coOp(S, co, -20);
         if (co === 'mer') S.co.mer.panicUntil = S.day + 3 * YEAR;
       }
-      pv.forEach((l) => (l.o = 'state'));
+      pv.forEach((l) => { l.o = 'state'; delete l.keep; });
       note(S, `Seized ${pv.length} private lanes into the state network.`, 'bad');
     }
   }
@@ -164,7 +164,7 @@ export function settleCharter(S: G, k: IndKey, choice: 'renew' | 'open' | 'state
     const L = choice === 'state' && k === 'lanes' ? S.lanes.filter((l) => l.o === co) : [];
     S.auth -= changeCost(S, k, choice, true);
     endCharter(S, k, choice, 'expire');
-    if (L.length) { S.spent += L.length * 25; S.co[co].cash += L.length * 25; L.forEach((l) => (l.o = 'state')); }
+    if (L.length) { S.spent += L.length * 25; S.co[co].cash += L.length * 25; L.forEach((l) => { l.o = 'state'; delete l.keep; }); }
     S.ind[k] = choice;
     S.cooldown[k] = S.day + LOCK_YEARS * YEAR;
     note(S, choice === 'open' ? `You let ${I.name}'s ${nm} charter lapse. The market is open to all.`

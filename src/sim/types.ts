@@ -70,7 +70,8 @@ export interface Sys {
   dev: null | 'state' | CoId;
 }
 
-export interface Lane { a: number; b: number; o: Owner }
+/** A working lane. cond: its condition, 0..100; an unpaid lane loses some every year and goes dark at 0 (lanes.ts). keep: false once you stop maintaining one of yours. */
+export interface Lane { a: number; b: number; o: Owner; cond: number; keep?: false }
 
 export interface Fleet {
   stores: number; // days of blockade supply
@@ -125,7 +126,7 @@ export interface Loan { id: number; left: number; rate: number; pay: number; day
 export interface Bond { id: number; amt: number; rate: number; due: number; day: number }
 
 export interface GameState {
-  v: 24;
+  v: 25;
   player: EmpId;             // the empire the player governs; the others are run by the simulation
   voyages: Voyage[];         // ships in flight: colonists, materials and gateways
   overflow: Overflow;        // where unspent budget goes when the year closes
@@ -178,6 +179,7 @@ export interface Econ {
   tv: number[];
   total: number;
   use: Record<string, number>;
+  lt: Record<string, number>;  // tolls each lane earns its owner, per year, by lane key
   toll: Record<Owner, number>;
   rev: Record<RevKey, number>;
   rm: Record<number, number>;

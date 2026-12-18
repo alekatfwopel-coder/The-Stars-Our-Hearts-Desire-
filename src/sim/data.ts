@@ -256,7 +256,7 @@ export const SYSTEMS = 10 + WILD.length;
 /** A new game. The seed decides everything random in it; the UI picks one, the sim never reads the clock. */
 export function newGame(seed: number): GameState {
   const S: GameState = {
-    v: 24, player: HOME, voyages: [], overflow: 'relief', navyFund: 0, war: null, neighbours: neighbours(), seed: seed | 0, cmds: [], rng: seed | 0, day: 0, frac: 0, years: 30,
+    v: 25, player: HOME, voyages: [], overflow: 'relief', navyFund: 0, war: null, neighbours: neighbours(), seed: seed | 0, cmds: [], rng: seed | 0, day: 0, frac: 0, years: 30,
     budget: 160, spent: 0, reserve: 0, debt: 0, loans: [], bonds: [], hist: [], defaulted: -1, adv: 0, auth: 30, tariff: 10, toll: 10,
     ind: { ships: 'state', lanes: 'state', arms: 'state', colonies: 'state' }, charters: {}, progs: {}, cooldown: {}, foughtUntil: 0, flags: {},
     sys: [
@@ -274,7 +274,7 @@ export function newGame(seed: number): GameState {
       // The rest of the region: other empires' worlds and the free worlds, owned by their empires.
       ...REALM.map((r) => makeSystem({ id: r.id, name: r.name, k: 'foreign', x: r.x, y: r.y, pop: r.pop, groups: r.pop ? groupsFor(worldGroups(r.emp, r.id)) : [], desc: r.desc ?? '', owner: r.emp, ...(r.cap ? { seat: true as const } : {}) })),
     ],
-    lanes: [{ a: 0, b: 1, o: 'state' }], // Hearth's one working lane; both ends have gateways
+    lanes: [{ a: 0, b: 1, o: 'state', cond: 100 }], // Hearth's one working lane; both ends have gateways
     dark: DARK_LANES.filter(([a, b]) => a < SYSTEMS && b < SYSTEMS).map(([a, b]) => ({ a, b })),
     fleet: { stores: YEAR, wear: 0, at: 0, path: [], x: 500, y: 330, ships: [1, 1, 1] },
     mercs: { str: 0, until: 0 },

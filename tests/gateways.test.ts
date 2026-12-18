@@ -5,7 +5,7 @@ import {
 
 it('starts Hearth with one working lane and gateways at both ends', () => {
   const S = newGame(1);
-  expect(S.lanes).toEqual([{ a: 0, b: 1, o: 'state' }]);
+  expect(S.lanes).toEqual([{ a: 0, b: 1, o: 'state', cond: 100 }]);
   expect(S.sys.filter((s) => s.gate).map((s) => s.id)).toEqual([0, 1]);
   expect(S.voyages).toEqual([]);
 });

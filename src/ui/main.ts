@@ -277,6 +277,8 @@ const A: Record<string, (d: Data) => string | undefined | void> = {
   colonize: (d) => cmd({ type: 'colonize', id: Number(d.id), kit: d.kit === 'true', gate: d.gate === 'true' }),
   cargo: (d) => { const k = d.k as 'kit' | 'gate'; ui.cargo[k] = !ui.cargo[k]; },
   gateway: (d) => cmd({ type: 'gateway', id: +d.id! }),
+  maintain: (d) => cmd({ type: 'maintain', a: +d.x!, b: +d.y!, keep: d.keep === 'true' }),
+  relight: (d) => cmd({ type: 'relight', a: +d.x!, b: +d.y! }),
   bonds: () => cmd({ type: 'bonds' }),
   redeem: (d) => cmd({ type: 'redeem', b: Number(d.b) }),
   establish: (d) => cmd({ type: 'establish', p: d.p as ProgKey }),

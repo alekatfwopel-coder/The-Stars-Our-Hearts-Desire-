@@ -179,7 +179,7 @@ export function econ(S: G): Econ {
       W[i].push(c); O[i].push(l ? l.o : null);
     }
   }
-  const out = S.sys.slice(0, n).map(outOf), fr = freight(S), tv = Array(n).fill(0) as number[], use: Record<string, number> = {};
+  const out = S.sys.slice(0, n).map(outOf), fr = freight(S), tv = Array(n).fill(0) as number[], use: Record<string, number> = {}, lt: Record<string, number> = {};
   const toll: Record<Owner, number> = { state: 0, mer: 0, ost: 0, ind: 0 };
   let total = 0;
   for (let i = 0; i < n; i++) {
@@ -197,7 +197,8 @@ export function econ(S: G): Econ {
         if (!o) continue;
         const key = Math.min(a, b) + '-' + Math.max(a, b);
         use[key] = (use[key] || 0) + v;
-        toll[o] += ((v * L) / tot) * tollOf(S, o) / 100;
+        const tl = ((v * L) / tot) * tollOf(S, o) / 100;
+        toll[o] += tl; lt[key] = (lt[key] || 0) + tl;
       }
     }
   }
@@ -238,7 +239,7 @@ export function econ(S: G): Econ {
     paid[co] = chartersOf(S, co).reduce((a, k) => a + ci[co][earnsFrom(k)] * S.charters[k]!.share, 0);
   }
   rev.fees_mer = paid.mer; rev.fees_ost = paid.ost;
-  const nState = S.lanes.filter((l) => l.o === 'state').length;
+  const nState = S.lanes.filter((l) => l.o === 'state' && l.keep !== false).length;
   const cost: Record<CostKey, number> = {
     fleet: S.fleet.ships.length * 5,
     campaign: S.war ? 12 + 4 * S.fleet.ships.length : 0,
@@ -256,7 +257,7 @@ export function econ(S: G): Econ {
     settlers: settlerCost(S),
   };
   const revT = Object.values(rev).reduce((a, b) => a + b, 0), costT = Object.values(cost).reduce((a, b) => a + b, 0);
-  return { out, tv, total, use, toll, rev, rm, rp, sk, ci, paid, cost, revT, costT, net: revT - costT };
+  return { out, tv, total, use, lt, toll, rev, rm, rp, sk, ci, paid, cost, revT, costT, net: revT - costT };
 }
 
 /** Why a colony's goodwill is moving, per year. The UI shows this list verbatim. */
@@ -391,8 +392,8 @@ export const darkOf = (S: G, a: number, b: number) => S.dark.find((l) => (l.a ==
 /** What a lane costs to build: more the longer it is. Relighting a dark lane costs half. */
 export const laneCost = (S: G, a: number, b: number) => Math.round((30 + dist(sys(S, a), sys(S, b)) / 6) * (darkOf(S, a, b) ? 0.5 : 1));
 /** Open a lane. If it follows a dark lane, that lane is lit again. */
-export function addLane(S: G, l: Lane) {
-  S.lanes.push(l);
+export function addLane(S: G, l: Omit<Lane, 'cond' | 'keep'>) {
+  S.lanes.push({ ...l, cond: 100 });
   S.dark = S.dark.filter((d) => !((d.a === l.a && d.b === l.b) || (d.a === l.b && d.b === l.a)));
 }
 

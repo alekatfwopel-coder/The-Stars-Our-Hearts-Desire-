@@ -16,6 +16,7 @@ describe('tooltips', () => {
     ...TERM_KEYS.map((k) => 't:' + k), 'auth', 'budget', 'reserve', 'debt', 'mer-debt', 'credit', 'standing', 'pir', 'fleet',
     ...S.sys.map((s) => 'sys:' + s.id), ...S.sys.filter((s) => s.k === 'col').flatMap((c) => ['gw:' + c.id, 'neg:' + c.id, 'gov:' + c.id]),
     ...COS.flatMap((co) => ['op:' + co, 'weight:' + co]), ...(Object.keys(IND) as IndKey[]).map((k) => 'ind:' + k),
+    ...S.lanes.map((l) => `lane:${l.a}-${l.b}`), ...S.sys.flatMap((s) => s.groups.map((_, i) => `grp:${s.id}-${i}`)),
     ...REALM.map((r) => 'sys:' + r.id), ...Object.keys(EMPIRES).map((e) => 'emp:' + e),
     ...Object.keys(E.rev).map((k) => 'rev:' + k), ...Object.keys(E.cost).map((k) => 'cost:' + k), ...PROGS.map((k) => 'prog:' + k),
   ];
