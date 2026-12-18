@@ -3,7 +3,7 @@
 // and petitions act monthly; the budget rolls over yearly.
 import { CO, CO_COLONY_CASH, FOUNDING, CO_COLONY_COST, COS, FLEET_SPEED, SETTLER_CHANCE, FRONTIER, FRONTIER_POP, PETITION_DAYS, PROG_CREEP, RENEW_NOTICE, YEAR, AUTH_MAX } from './data';
 import {
-  armsFactor, authPress, bestLane, clamp, coOp, coPress, cols, dist, econ, emit, fleetAt, fleetStr, holder, innov, laneOf, led, lev,
+  armsFactor, authPress, bestLane, addLane, clamp, coOp, coPress, cols, dist, econ, emit, fleetAt, fleetStr, holder, innov, laneOf, led, lev,
   militia, note, pirPress, pressures, progE, score, sumP, sys, voyage, yearOf,
 } from './core';
 import { expirePetitions, addPetition, maybePetition } from './petitions';
@@ -141,7 +141,7 @@ function monthly(S: G, E: Econ) {
     const C = S.co[co];
     if ((S.ind.lanes === 'open' || holder(S, 'lanes') === co) && S.day % CO[co].laneEvery === 0) {
       const c = bestLane(S, co, E);
-      if (c && C.cash >= c.cost + 30) { C.cash -= c.cost; S.lanes.push({ a: c.a, b: c.b, o: co }); note(S, `${CO[co].short} opened a lane: ${sys(S, c.a).name} – ${sys(S, c.b).name}.`); }
+      if (c && C.cash >= c.cost + 30) { C.cash -= c.cost; addLane(S, { a: c.a, b: c.b, o: co }); note(S, `${CO[co].short} opened a lane: ${sys(S, c.a).name} – ${sys(S, c.b).name}.`); }
     }
   }
   // A site reached by a lane gets developed: first by a company that owns a lane to it, otherwise by the richer one.
@@ -164,7 +164,7 @@ function monthly(S: G, E: Econ) {
   }
   if (S.ind.lanes === 'open' && rand(S) < 0.5 / 12) {
     const c = bestLane(S, 'ind', E);
-    if (c) { S.lanes.push({ a: c.a, b: c.b, o: 'ind' }); note(S, `Independent haulers opened a lane: ${sys(S, c.a).name} – ${sys(S, c.b).name}.`); }
+    if (c) { addLane(S, { a: c.a, b: c.b, o: 'ind' }); note(S, `Independent haulers opened a lane: ${sys(S, c.a).name} – ${sys(S, c.b).name}.`); }
   }
   maybePetition(S);
 }

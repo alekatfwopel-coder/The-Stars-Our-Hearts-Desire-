@@ -1,7 +1,7 @@
 // Shared helpers and the economic model. Everything here reads state; the
 // only writers are note/emit/led/coOp, which make small bookkeeping changes.
 import { ARMS, CO, COMPANY_TOWN_CUT, TRADE_INDS, COLONY_OUTFIT, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, COS, EXPECT_CO, EXPECT_COL, FLEET_SPEED, PROG, PROG_RAMP, YEAR } from './data';
-import type { CoId, CoIncome, CostKey, Econ, EventType, GameState as G, IndKey, Mode, Obl, Owner, Pressure, ProgKey, RevKey, Sys, Tone } from './types';
+import type { CoId, CoIncome, CostKey, Econ, EventType, GameState as G, IndKey, Lane, Mode, Obl, Owner, Pressure, ProgKey, RevKey, Sys, Tone } from './types';
 
 export const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 export const sys = (S: G, i: number): Sys => S.sys[i];
@@ -332,7 +332,15 @@ export function laneDist(S: G): number[][] {
   for (let i = 0; i < n; i++) { W.push([]); for (let j = 0; j < n; j++) W[i].push(i !== j && laneOf(S, i, j) ? dist(sys(S, i), sys(S, j)) : Infinity); }
   return W.map((_, i) => dijk(W, i).d);
 }
-export const laneCost = (S: G, a: number, b: number) => Math.round(30 + dist(sys(S, a), sys(S, b)) / 6);
+/** The dark lane between two systems, if the Hegemony left one there. */
+export const darkOf = (S: G, a: number, b: number) => S.dark.find((l) => (l.a === a && l.b === b) || (l.a === b && l.b === a));
+/** What a lane costs to build: more the longer it is. Relighting a dark lane costs half. */
+export const laneCost = (S: G, a: number, b: number) => Math.round((30 + dist(sys(S, a), sys(S, b)) / 6) * (darkOf(S, a, b) ? 0.5 : 1));
+/** Open a lane. If it follows a dark lane, that lane is lit again. */
+export function addLane(S: G, l: Lane) {
+  S.lanes.push(l);
+  S.dark = S.dark.filter((d) => !((d.a === l.a && d.b === l.b) || (d.a === l.b && d.b === l.a)));
+}
 
 /** The lane an AI builder would open next, or null. Skips lanes that merely shortcut an existing route. */
 export function bestLane(S: G, who: CoId | 'ind', E: Econ) {
@@ -342,7 +350,7 @@ export function bestLane(S: G, who: CoId | 'ind', E: Econ) {
     const a = sys(S, i), b = sys(S, j);
     if (a.k === 'haven' || b.k === 'haven' || laneOf(S, i, j)) continue;
     const d = dist(a, b);
-    if (d > 400 || LD[i][j] < 1.6 * d) continue;
+    if ((d > 400 && !darkOf(S, i, j)) || LD[i][j] < 1.6 * d) continue;
     let sc: number;
     if (who === 'ind') {
       if (!['cap', 'col'].includes(a.k) || !['cap', 'col'].includes(b.k)) continue;

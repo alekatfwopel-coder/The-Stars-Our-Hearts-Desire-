@@ -1,7 +1,7 @@
 // Invariants for the simulation. Run with `npm test`.
 import { describe, expect, it } from 'vitest';
 import {
-  advance, answer, authPress, score, standing, BOND_YEARS, COLONISTS, COLONY_COST, COLONY_SUPPORT, voyage, coPress, creditPress, OST_LOAN, OST_YEARS, ostRefusal, pressures, changeCost, charterIndustry, CHARTER_YEARS, econ, LOCK_YEARS, migrate, newGame, rate, ratePress, RENEW_NOTICE, replay, run, SAVE_VERSION, setIndustry, sumP, YEAR, WILD, REALM, REALM_LANES, laneCheck, type GameState,
+  advance, answer, authPress, score, standing, BOND_YEARS, COLONISTS, COLONY_COST, COLONY_SUPPORT, voyage, coPress, creditPress, OST_LOAN, OST_YEARS, ostRefusal, pressures, changeCost, charterIndustry, CHARTER_YEARS, econ, LOCK_YEARS, migrate, newGame, rate, ratePress, RENEW_NOTICE, replay, run, SAVE_VERSION, setIndustry, sumP, YEAR, WILD, REALM, REALM_LANES, laneCheck, laneCost, EMPIRES, type GameState,
 } from '../src/sim';
 import { BOTS, playGame } from '../scripts/bots';
 
@@ -60,6 +60,21 @@ describe('simulation', () => {
     expect(laneCheck(S, 0, r).ok).toBe(false);
     expect(run(S, { type: 'fleet', to: r })).toMatch(/another realm/);
     expect(S.fleet.path).toEqual([]);
+  });
+
+  it('starts every empire with few lit lanes, and relights dark ones at half price, however long', () => {
+    for (const e of Object.keys(EMPIRES)) expect(REALM_LANES.filter((l) => l.emp === e).length).toBeLessThanOrEqual(3);
+    const S = newGame(6);
+    expect(S.lanes.length).toBe(2);
+    expect(S.dark.length).toBeGreaterThan(10);
+    S.budget = 1000;
+    const before = laneCost(S, 0, 3);
+    expect(S.dark.some((d) => d.a === 0 && d.b === 3)).toBe(true);
+    expect(run(S, { type: 'lane', a: 0, b: 3 })).toBeUndefined();
+    expect(S.dark.some((d) => d.a === 0 && d.b === 3)).toBe(false);
+    expect(Math.abs(laneCost(S, 0, 3) - 2 * before)).toBeLessThanOrEqual(1); // lit now: no longer half price
+    expect(laneCheck(S, 10, 19).ok).toBe(true); // Merrow to Harrowgate: far longer than any new lane, but an old one runs there
+    expect(laneCheck(S, 10, 18).ok).toBe(false);
   });
 
   it('migrates an old save so it can be played on', () => {

@@ -163,8 +163,8 @@ export const realmWorld = (id: number) => REALM.find((r) => r.id === id);
 export const capitalOf = (e: EmpId) => REALM.find((r) => r.emp === e && r.cap);
 export const worldsOf = (e: EmpId) => REALM.filter((r) => r.emp === e);
 
-/** Each empire's own lanes: a network joining all its worlds, built outward from its capital along the shortest hops. */
-export const REALM_LANES: { a: number; b: number; emp: EmpId }[] = (() => {
+/** Each empire's old network: lanes joining all its worlds, built outward from its capital along the shortest hops, nearest first. */
+const NETWORK: { a: number; b: number; emp: EmpId }[] = (() => {
   const L: { a: number; b: number; emp: EmpId }[] = [];
   for (const e of Object.keys(EMPIRES) as EmpId[]) {
     const W = worldsOf(e), cap = W.find((r) => r.cap);
@@ -180,6 +180,28 @@ export const REALM_LANES: { a: number; b: number; emp: EmpId }[] = (() => {
   }
   return L;
 })();
+/** How many lanes each empire still keeps lit, nearest its capital first. The Sundering left everyone short of lanes. */
+const LIT: Record<EmpId, number> = { hearth: 0, throne: 2, houses: 2, ports: 2, integrate: 2, vantor: 3, choirs: 2, marches: 1 };
+/** The lanes other empires keep lit. */
+export const REALM_LANES = NETWORK.filter((l) => NETWORK.filter((m) => m.emp === l.emp).indexOf(l) < LIT[l.emp]);
+
+/**
+ * The Hegemony's lanes that went dark in the Sundering: their beacons still stand, unlit. Relighting one costs half
+ * as much as a new lane, however long it is. Those between your own systems (ids below the number of systems in
+ * GameState) start in GameState.dark and can be relit; the ones into other realms are only drawn for now.
+ */
+export const DARK_LANES: [number, number][] = [
+  // inside your realm
+  [0, 3], [0, 4], [0, 7], [1, 10], [1, 6], [2, 11], [2, 5], [3, 12], [4, 8],
+  // out to the frontier
+  [5, 13], [8, 14], [7, 16], [6, 17], [11, 18], [10, 19], [4, 15],
+  // from the frontier into other realms and free worlds
+  [13, 36], [18, 50], [14, 53], [15, 59], [16, 67], [12, 31], [17, 27], [19, 29], [17, 76], [12, 77], [18, 74],
+  // between other realms
+  [41, 50], [74, 41], [56, 59], [71, 60], [28, 32], [73, 34], [40, 75], [49, 54], [21, 76], [26, 75], [55, 59],
+  // what is left of each empire's own network
+  ...NETWORK.filter((l) => !REALM_LANES.includes(l)).map((l): [number, number] => [l.a, l.b]),
+];
 
 /** The bounds of the whole region, in map units. */
 export const REGION_BOX = { x: -1400, y: -1080, w: 3900, h: 2540 };

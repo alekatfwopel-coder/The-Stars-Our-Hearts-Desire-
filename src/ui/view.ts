@@ -5,7 +5,7 @@ import {
   score, chartersOf, coPower, coPress, cols, dayOfYear, eff, fleetAt, fleetEta, fleetStr, grantVal, holder, hostile, hullStr, imposed, laneCheck, lev,
   levyStr, mercStr, militia, negChance, pirPress, pressures, rate, restoreOdds, sumP, sys, yearOf, PETITIONS,
   FOUNDER, COLONISTS, COLONY_COST, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, voyage, BOND_BLOCK, BOND_YEARS, OST_LOAN, OST_YEARS, bondCost, bondRate, bondRoom, creditPress, debtService, instalment, ostCost, ostRate, ostRefusal, totalDebt,
-  EMPIRES, HOME, REALM, midName, REALM_LANES, REGION_BOX, realmWorld, worldsOf,
+  EMPIRES, HOME, REALM, midName, REALM_LANES, DARK_LANES, darkOf, REGION_BOX, realmWorld, worldsOf,
   type ProgKey, type CoId, type EmpId, type Econ, type EventType, type GameState, type IndKey, type Obl, type Pressure, type RealmWorld, type Sys,
 } from '../sim';
 import { nextHint } from './guide';
@@ -79,6 +79,8 @@ export const glyphScale = (ui: UI) => (ui.view.w / 1000) ** 0.7;
 const FAR = 1.8;
 /** Any world on the map: one of yours (or unsettled), or a world of another realm. */
 export const world = (S: GameState, id: number): Sys | RealmWorld | undefined => S.sys[id] ?? realmWorld(id);
+const darkLine = (a: { x: number; y: number }, b: { x: number; y: number }, s: number) =>
+  `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#9eabb3" stroke-opacity=".38" stroke-width="${(1.5 * s).toFixed(1)}" stroke-dasharray="${(5 * s).toFixed(1)} ${(7 * s).toFixed(1)}"/>`;
 const realmRad = (r: RealmWorld) => (r.cap ? 13 : Math.min(11, 5 + r.pop / 2));
 const empName = (e: EmpId, s: number) => { const [x, y] = EMPIRES[e].label; return `<text class="emp" x="${x}" y="${y}" text-anchor="middle" style="fill:${EMPIRES[e].color};font-size:${(20 * s).toFixed(0)}px">${esc(EMPIRES[e].name.toUpperCase())}</text>`; };
 
@@ -96,6 +98,11 @@ export function mapBg(S: GameState, ui: UI) {
   W.push(STARS.map((t) => `<circle cx="${t[0].toFixed(0)}" cy="${t[1].toFixed(0)}" r="${(t[2] * Math.sqrt(s)).toFixed(2)}" fill="#fff" opacity="${t[3].toFixed(2)}"/>`).join(''));
   const others = (Object.keys(EMPIRES) as EmpId[]).filter((e) => e !== HOME);
   for (const e of others) W.push(`<g fill="${EMPIRES[e].color}" opacity=".1">${worldsOf(e).map((r) => `<circle cx="${r.x}" cy="${r.y}" r="175"/>`).join('')}</g>`);
+  for (const [i, j] of DARK_LANES) {
+    if (S.sys[i] && S.sys[j]) continue; // dark lanes in your realm are drawn live, in map()
+    const a = world(S, i)!, b = world(S, j)!;
+    W.push(darkLine(a, b, s));
+  }
   for (const l of REALM_LANES) {
     const a = realmWorld(l.a)!, b = realmWorld(l.b)!;
     W.push(`<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${EMPIRES[l.emp].color}" stroke-opacity=".45" stroke-width="${(2 * s).toFixed(1)}" stroke-linecap="round"/>`);
@@ -118,6 +125,7 @@ export function map(S: GameState, ui: UI, E: Econ) {
   if (far) W.push(empName(HOME, s));
   const M = S.sys.find((x) => x.k === 'haven')!;
   W.push(`<circle cx="${M.x}" cy="${M.y}" r="260" fill="#ff5964" fill-opacity="${Math.min(0.12, 0.02 + S.pir.str / 150).toFixed(3)}" stroke="#ff5964" stroke-opacity=".35" stroke-width="${sw(1)}" stroke-dasharray="${sw(4)} ${sw(9)}"/>`);
+  for (const d of S.dark) W.push(darkLine(sys(S, d.a), sys(S, d.b), s));
   for (const l of S.lanes) {
     const a = sys(S, l.a), b = sys(S, l.b), u = E.use[Math.min(l.a, l.b) + '-' + Math.max(l.a, l.b)] || 0;
     W.push(`<line class="ln ln-${l.o}" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke-width="${sw(2 + Math.min(7, u / 35))}" opacity=".85"/>`);
@@ -172,9 +180,10 @@ export function hint(S: GameState, ui: UI) {
     const a = sys(S, ui.pick);
     if (ui.pickTo == null) return `<span>Lane from <b>${esc(a.name)}</b>: tap the other end on the map.</span><button data-a="cancelPick">Cancel</button>`;
     const b = world(S, ui.pickTo)!, c = laneCheck(S, ui.pick, ui.pickTo);
-    return `<span><b>${esc(a.name)} – ${esc(b.name)}</b>: ${c.ok ? `${c.cost} cr` : esc(c.why)}</span>${c.ok ? `<button data-a="build">Build for ${c.cost} cr</button>` : ''}<button data-a="cancelPick">Cancel</button>`;
+    const old = S.sys[ui.pickTo] && darkOf(S, ui.pick, ui.pickTo);
+    return `<span><b>${esc(a.name)} – ${esc(b.name)}</b>${old ? ' (an old lane, half price)' : ''}: ${c.ok ? `${c.cost} cr` : esc(c.why)}</span>${c.ok ? `<button data-a="build">${old ? 'Relight' : 'Build'} for ${c.cost} cr</button>` : ''}<button data-a="cancelPick">Cancel</button>`;
   }
-  return `<span>Lanes: <b class="k-state">state</b> · <b class="k-mer">Meridian</b> · <b class="k-ost">Ostrevan</b> · <b class="k-ind">independent</b>. Thicker means more traffic. Ring = goodwill. <b class="k-pir">Red zone</b> = pirate reach. Scroll to zoom out to the whole region, drag to move. Hover anything for details; <b>middle-click</b> a tooltip to lock it and explore further.</span>`;
+  return `<span>Lanes: <b class="k-state">state</b> · <b class="k-mer">Meridian</b> · <b class="k-ost">Ostrevan</b> · <b class="k-ind">independent</b>. Thicker means more traffic. <span class="tt" data-tip="t:dark">Dashed</span> = dark lane, half price to relight. Ring = goodwill. <b class="k-pir">Red zone</b> = pirate reach. Scroll to zoom out to the whole region, drag to move. Hover anything for details; <b>middle-click</b> a tooltip to lock it and explore further.</span>`;
 }
 
 export function glance(S: GameState, ui: UI) {
@@ -403,7 +412,11 @@ function system(S: GameState, ui: UI, E: Econ) {
   const fleetBtn = here ? '<button disabled>The fleet is here</button>'
     : heading ? `<button disabled>Fleet arriving in ${days(fleetEta(S, s.id))}</button>`
     : `<button data-a="fleet" data-id="${s.id}">Send the fleet (${days(fleetEta(S, s.id))})</button>`;
-  const laneBtn = s.k !== 'haven' ? `<button data-a="pick" data-id="${s.id}"${dis(!!holder(S, 'lanes'))}>Build a lane from here</button>` : '';
+  const relight = S.dark.filter((d) => d.a === s.id || d.b === s.id).map((d) => {
+    const o = d.a === s.id ? d.b : d.a, c = laneCheck(S, s.id, o);
+    return `<button data-a="relight" data-id="${s.id}" data-to="${o}"${dis(!c.ok)}${c.ok ? '' : ` title="${esc(c.why)}"`}>Relight the old lane to ${esc(sys(S, o).name)} (${c.cost} cr)</button>`;
+  }).join('');
+  const laneBtn = s.k !== 'haven' ? `<button data-a="pick" data-id="${s.id}"${dis(!!holder(S, 'lanes'))}>Build a lane from here</button>${relight}` : '';
   const cool = S.day < S.foughtUntil;
   if (s.k === 'cap') {
     const a = armsTerms(S);

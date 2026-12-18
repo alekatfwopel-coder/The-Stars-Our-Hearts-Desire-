@@ -232,7 +232,7 @@ The owner's original idea:
 - Who founded a colony shapes its compact: state colonies start loyal, company colonies start as company towns, free colonies start proud.
 - **Colonization costs an absurd amount.** Founding a colony costs several years of the whole budget, plus support while it finds its feet, so no empire can pay for one from its revenue. You must borrow (section 5.3), and the colony repays you over decades, if it stays loyal. This makes debt and credit part of every expansion decision.
 
-*Today: lanes built by actors, tolls, network upkeep, fleet travel on and off lanes. Colony ships, beacons and dark lanes: phase 3.*
+*Today: lanes built by actors, tolls, network upkeep, fleet travel on and off lanes, and dark lanes (#21): most of the Hegemony's old lanes are unlit, every empire starts with only a few lit, and relighting one costs half a new lane, however long. Colony ships, beacons and lane decay: phase 3.*
 
 ### 5.8 Military
 

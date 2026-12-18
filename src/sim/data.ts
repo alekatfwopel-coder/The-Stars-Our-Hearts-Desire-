@@ -1,5 +1,6 @@
 // Static content (names, texts) and the starting scenario.
 import type { CoId, GameState, IndKey, Mode, Obl, Owner, ProgKey, Sys, Trait } from './types';
+import { DARK_LANES } from './region';
 
 /** Days in a game year. One year is one budget cycle. */
 export const YEAR = 360;
@@ -234,10 +235,13 @@ export const COLONISTS = 2;
 export const FRONTIER = 0.15;
 export const FRONTIER_POP = 20;
 
+/** Systems in the simulation: your realm and the unsettled worlds around it. Other realms' worlds follow on (region.ts). */
+export const SYSTEMS = 10 + WILD.length;
+
 /** A new game. The seed decides everything random in it; the UI picks one, the sim never reads the clock. */
 export function newGame(seed: number): GameState {
   return {
-    v: 12, seed: seed | 0, cmds: [], rng: seed | 0, day: 0, frac: 0, years: 30,
+    v: 13, seed: seed | 0, cmds: [], rng: seed | 0, day: 0, frac: 0, years: 30,
     budget: 160, spent: 0, reserve: 0, debt: 0, loans: [], bonds: [], hist: [], defaulted: -1, adv: 0, auth: 30, tariff: 10, toll: 10,
     ind: { ships: 'state', lanes: 'state', arms: 'state', colonies: 'state' }, charters: {}, progs: {}, cooldown: {}, foughtUntil: 0, flags: {},
     sys: [
@@ -254,6 +258,7 @@ export function newGame(seed: number): GameState {
       ...WILD.map((w) => makeSystem({ ...w, k: 'wild' })),
     ],
     lanes: [{ a: 0, b: 1, o: 'state' }, { a: 0, b: 2, o: 'state' }],
+    dark: DARK_LANES.filter(([a, b]) => a < SYSTEMS && b < SYSTEMS).map(([a, b]) => ({ a, b })),
     fleet: { at: 0, path: [], x: 500, y: 330, ships: [1, 1, 1] },
     mercs: { str: 0, until: 0 },
     pir: { str: 3 },
