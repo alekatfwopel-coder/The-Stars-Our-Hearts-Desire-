@@ -37,7 +37,7 @@ describe('simulation', () => {
       expect(S.cmds.length).toBeGreaterThan(20);
       expect(core(replay(seed, S.cmds, S.day))).toEqual(core(S));
     }
-  });
+  }, 30_000); // Three full campaigns plus their replays can exceed Vitest's 5 s default.
 
   it('replays a game played in uneven steps, as the browser does', () => {
     const S = newGame(11);
