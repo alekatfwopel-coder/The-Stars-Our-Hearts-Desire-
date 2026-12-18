@@ -1,7 +1,7 @@
 // Invariants for the simulation. Run with `npm test`.
 import { describe, expect, it } from 'vitest';
 import {
-  advance, answer, authPress, changeCost, charterIndustry, CHARTER_YEARS, econ, LOCK_YEARS, migrate, newGame, rate, ratePress, RENEW_NOTICE, replay, run, SAVE_VERSION, setIndustry, sumP, YEAR, type GameState,
+  advance, answer, authPress, coPress, pressures, changeCost, charterIndustry, CHARTER_YEARS, econ, LOCK_YEARS, migrate, newGame, rate, ratePress, RENEW_NOTICE, replay, run, SAVE_VERSION, setIndustry, sumP, YEAR, type GameState,
 } from '../src/sim';
 import { BOTS, playGame } from '../scripts/bots';
 
@@ -55,12 +55,14 @@ describe('simulation', () => {
     const S = newGame(5);
     advance(S, YEAR + 40);
     const old = JSON.parse(JSON.stringify(S));
-    delete old.seed; delete old.cmds; old.v = 3; old.auth = 4; // what a save from before the command log looked like
+    delete old.seed; delete old.cmds; delete old.progs; for (const x of old.sys) delete x.base; old.v = 3; old.auth = 4; // what a save from before the command log looked like
     const M = migrate(old)!;
     expect(M.v).toBe(SAVE_VERSION);
     expect(M.seed).toBeNull();
     expect(M.cmds).toEqual([]);
     expect(M.auth).toBe(40); // authority went from out of 10 to out of 100
+    expect(M.progs).toEqual({});
+    expect(M.sys[1].base).toBe(newGame(0).sys[1].base); // starting output, for rising expectations
     expect(run(M, { type: 'grant', id: 1 })).toBeUndefined();
     advance(M, 2 * YEAR);
     expect(numbersAreFinite(M)).toEqual([]);
@@ -135,6 +137,22 @@ describe('simulation', () => {
     expect(S.auth).toBe(40);
     expect(kessa.ledger[0].t).toMatch(/closed the shipbuilding trade/); // Kessa never accepted monopolies
     expect(tarrow.ledger.length).toBe(0); // Tarrow did
+  });
+
+  it('colonies and companies expect more as they grow', () => {
+    const S = newGame(3), c = S.sys[1];
+    const label = (L: { t: string; v: number }[], w: string) => L.find((x) => x.t.startsWith(w));
+    expect(label(pressures(S, c), 'Rising expectations')).toBeUndefined();
+    c.prod *= 2;
+    const a = label(pressures(S, c), 'Rising expectations')!.v;
+    c.prod *= 2;
+    const b = label(pressures(S, c), 'Rising expectations')!.v;
+    expect(a).toBeLessThan(0);
+    expect(b).toBeLessThan(a);           // richer still: expects more
+    expect(b - a).toBeCloseTo(a, 5);     // but each doubling costs the same, not more
+    expect(label(coPress(S, 'mer'), 'Grown used')).toBeUndefined();
+    S.co.mer.cash += 2000;
+    expect(label(coPress(S, 'mer'), 'Grown used')!.v).toBeLessThan(0);
   });
 
   it('breakdowns add up to the numbers the player sees', () => {

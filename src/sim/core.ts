@@ -1,6 +1,6 @@
 // Shared helpers and the economic model. Everything here reads state; the
 // only writers are note/emit/led/coOp, which make small bookkeeping changes.
-import { ARMS, CO, COS, FLEET_SPEED, PROG, PROG_RAMP, YEAR } from './data';
+import { ARMS, CO, COS, EXPECT_CO, EXPECT_COL, FLEET_SPEED, PROG, PROG_RAMP, YEAR } from './data';
 import type { CoId, CoIncome, CostKey, Econ, EventType, GameState as G, IndKey, Mode, Obl, Owner, Pressure, ProgKey, RevKey, Sys, Tone } from './types';
 
 export const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -240,6 +240,8 @@ export function pressures(S: G, c: Sys, E?: Econ): Pressure[] {
     else if (anyImp) push('A garrison enforcing unwelcome rules', -1);
   }
   if (E) { const o = E.out[c.id] || 1; push('Prosperity from trade', Math.min(2, E.tv[c.id] / o / 5)); }
+  const g = growth(c);
+  if (g > 1) push(`Rising expectations (${g.toFixed(1)}× richer than at the start)`, -EXPECT_COL * Math.log(g));
   push('Colonial relief', 3 * progE(S, 'welfare'));
   if (c.min) push('The Office of Antari affairs', 3 * progE(S, 'antari'));
   return L;
@@ -259,8 +261,14 @@ export function coPress(S: G, co: CoId): Pressure[] {
   if (co === 'mer' && S.flags.council) push('Its seat on your council', 1);
   if (co === 'ost' && S.flags.precedence) push('Its ancient precedence is honoured', 1);
   if (co === 'ost') push('The Office of Antari affairs', progE(S, 'antari'));
+  const h = heavy(S, co);
+  if (h > 0) push(`Grown used to its weight (${Math.round(coPower(S, co))})`, -EXPECT_CO * h * I.care);
   return L;
 }
+/** How many times richer a system is than when the game began. */
+export const growth = (c: Sys) => (c.base > 0 ? (c.pop * c.prod) / c.base : 1);
+/** A heavy company expects more of you: opinion per year lost per 100 weight above 60. */
+export function heavy(S: G, co: CoId) { return Math.max(0, coPower(S, co) - 60) / 100; }
 export function sumP(L: Pressure[]) { return L.reduce((a, x) => a + x.v, 0); }
 
 /** Why the pirates grow, per year (before a blockade cuts it to 40%). */

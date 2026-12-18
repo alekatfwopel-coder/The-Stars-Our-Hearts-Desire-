@@ -29,6 +29,7 @@ export interface Sys {
   desc: string;
   pop: number;          // millions (cap, col)
   prod: number;         // output per million (cap, col)
+  base: number;         // output (pop × prod) when the game began; colonies expect more as they outgrow it
   raided: number;       // current output loss from a raid, 0..0.4, decays
   lastRaid: number;     // day of the last successful raid, -1 if never
   // colonies
@@ -95,7 +96,7 @@ export interface Over {
 }
 
 export interface GameState {
-  v: 6;
+  v: 7;
   seed: number | null;       // the seed the game started from; null for a game migrated from an older save, which can't be replayed
   rng: number;               // seeded RNG state (see rng.ts)
   day: number;               // whole days elapsed; a year is YEAR days
