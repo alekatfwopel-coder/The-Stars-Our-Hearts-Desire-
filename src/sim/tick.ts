@@ -18,6 +18,7 @@ import { openWorld } from './claims';
 import { bestRelight, laneYear, RELIGHT_COST } from './lanes';
 import { creditFrozen, land } from './actions';
 import { authPress, politicsYear } from './government';
+import { migrationYear } from './migration';
 import { pickIndex, rand } from './rng';
 import type { Econ, GameState as G, IndKey } from './types';
 
@@ -237,6 +238,7 @@ function yearEnd(S: G) {
   localProjects(S);
   S.auth = clamp(S.auth + sumP(authPress(S)), 0, AUTH_MAX);
   politicsYear(S);
+  migrationYear(S);
   for (const P of Object.values(S.progs)) P!.over *= 1 + PROG_CREEP; // bureaucratic creep
   settleSpending(S);
   for (const P of Object.values(S.progs)) delete P!.bonus; // last year's extra funding is spent

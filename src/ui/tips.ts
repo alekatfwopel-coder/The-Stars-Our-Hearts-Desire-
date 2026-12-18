@@ -9,6 +9,7 @@ import {
   avail, changeCost, coPress, consentPress, OVERFLOW, patrolReport, fleetStr, hullStr, imposed, lev, levyStr, mercStr, militia, negChance, negPress, pirPress,
   powerPress, pressures, rate, score, standing, ratePress, sumP, sys, FOUNDER, BOND_BLOCK, BOND_YEARS, COLONISTS, COLONY_COST, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, voyage, DEFAULT_YEARS, OST_LOAN, OST_MIN_OP, OST_YEARS, bondRate, creditPress, debtService, ostRate, totalDebt,
   upkeep, laneTolls, yearsLeft, LANE_UPKEEP, DECAY, HAUL_TRADE, RELIGHT_COST,
+  EMIG, EMIG_COST, LEAN_K, LEAVE_BELOW, LEAVE_MAX,
   RUNGS, INTEGRATE_COST, INTEGRATE_GW, INTEGRATE_CONSENT,
   BLOCS, GOV_TYPES, COUP_BELOW, COUP_CHANCE, REFORM_COST, REVOLT_BELOW, TERM, age, blocAuth, blocPress, deathChance, reignYears, type BlocId,
   RACES, VARIANTS, groupName, groupSize, mood, moodPress,
@@ -29,6 +30,11 @@ const TERMS: Record<string, [string, string]> = {
   assembly: ['Constitutional assembly', `${GOV_TYPES.assembly.desc} Every ${TERM} years an election gives the ministry to the bloc with the most support, give or take the campaign; a winner with strong support brings a mandate of up to 15 authority. A bloc whose support falls below ${COUP_BELOW} votes the ministry down once it has been in office two years: an early election, and 10 authority lost.`],
   reform: ['Constitutional reform', `Changing your kind of government by consent, for ${REFORM_COST} authority and not in wartime. A monarch can grant a constitution, which sets up an assembly; the Chancery loses 15 support, since it loses its hold on the state. An assembly can vote the crown its old powers back, but only with the old families behind it (support 60 or more). Blocs new to the government start at 50 support.`],
   revolution: ['Revolution', `When the blocs of your government average less than ${REVOLT_BELOW} support at a year's close, there is an even chance it falls: a monarchy is forced to accept an assembly, or an assembly is dissolved and a monarch crowned. Every bloc starts again at 50, and your authority falls to 20 at most.`],
+  emigration: ['Emigration', `A sector like the industries, run three ways. Each year, a people whose mood is below ${LEAVE_BELOW} starts to leave its world: up to ${Math.round(LEAVE_MAX * 100)}% of it a year, more the unhappier it is. Your policy decides where they may go, and whether newcomers come. Changing it costs ${EMIG_COST} authority. Moving people takes output from the world they leave and adds it where they settle.`],
+  migration: ['Migration', `Unhappy peoples move to your contented worlds (goodwill at least 10 higher than their own), to the frontier, or out of the realm, as the emigration policy allows. A people's mood also moves its world's goodwill: its own grievances or contentment (what it feels beyond the world's goodwill, apart from being a small minority) count ${LEAN_K} goodwill a year for every point, times its share of the people.`],
+  emig_closed: [EMIG.closed.name, EMIG.closed.desc],
+  emig_recruit: [EMIG.recruit.name, EMIG.recruit.desc],
+  emig_free: [EMIG.free.name, EMIG.free.desc],
   ladder: ['The ladder of autonomy', `How far each colony governs itself. From the most governed to the least: core province, chartered colony, autonomous colony, protectorate; and to one side, the puppet. Each rung sets part of the compact, says who appoints the governor and leans goodwill one way or the other. Colonies move on the ladder in four ways: they ask for home rule (a petition you can grant or refuse); in danger, a colony that governs itself may ask to be taken in; you can integrate a willing colony one rung closer (goodwill ${INTEGRATE_GW} and consent ${INTEGRATE_CONSENT} or more, ${INTEGRATE_COST} authority) or grant home rule unasked; and a colony retaken by force becomes a puppet.`],
   rung_core: [RUNGS.core.name, RUNGS.core.desc + ' Goodwill −1 a year.'],
   rung_chartered: [RUNGS.chartered.name, RUNGS.chartered.desc],
@@ -77,7 +83,7 @@ const TERMS: Record<string, [string, string]> = {
   program: ['Programs', `Institutions the state funds: relief, industrialisation, research, a naval academy and more. Establishing one costs authority; abolishing one costs three times as much, and whoever it served resents it. Each program has a bureaucracy whose cost grows by itself every year, whatever the program achieves, and a budget for its work. The work has diminishing returns: the first credits do the most. A new program takes two years to reach full strength.`],
   maw: ['The Maw', 'The pirates\' haven, at the cluster\'s edge. Blockade strength equals fleet strength divided by pirate strength, up to 100%. At full strength it cuts raids 85% and growth 60%. After 360 days it falls to one fifth. Each further unsupplied year costs a ship. Member ports restore four days of stores and repair four days of wear per day.'],
   decay: ['Lane upkeep and decay', `Every lane needs upkeep from its owner. Your lanes are paid for as network upkeep, from the budget, unless you stop maintaining one or the treasury cannot pay its suppliers at the year's close. A company pays ${LANE_UPKEEP} cr a year for each of its lanes, and lets a lane go when its tolls don't cover that. Independent haulers keep a lane up only while it carries at least ${HAUL_TRADE} trade a year. An unpaid lane loses ${DECAY} condition a year and goes dark at nothing, as the Hegemony's lanes did; a lane paid for again recovers. A dark lane between two lit gateways can be relit for ${RELIGHT_COST} cr by whoever may light gateways.`],
-  peoples: ['Peoples', 'Every world\'s population is made of groups: a race, sometimes with a way of life (a variant), and a share of the people. Each group has a mood: today it follows the world\'s goodwill, with a lean of its own (the Antar resent a head tax or a levy, the Voidborn high tolls). Moods are shown so you can see trouble coming; they do not yet change goodwill.'],
+  peoples: ['Peoples', 'Every world\'s population is made of groups: a race, sometimes with a way of life (a variant), and a share of the people. Each group has a mood: today it follows the world\'s goodwill, with a lean of its own (the Antar resent a head tax or a levy, the Voidborn high tolls). A people\'s own grievances or contentment move its world\'s goodwill, and an unhappy people migrates.'],
   loyalist: ['Loyalist', TRAIT.loyalist[1]],
   mercantile: ['Mercantile', TRAIT.mercantile[1]],
   autonomist: ['Autonomist', TRAIT.autonomist[1]],
@@ -89,7 +95,7 @@ const LINKS: [RegExp, string][] = [
   [/crown monopol(?:y|ies)/i, 'mono'], [/state monopol(?:y|ies)/i, 'monopoly'], [/open markets?/i, 'open'], [/trade duties/i, 'duty'],
   [/head tax/i, 'head'], [/military levy|levied crews|levies|levy/i, 'levy'], [/political weight/i, 'weight'], [/meridian(?: combine)?/i, 'meridian'],
   [/(?:house )?ostrevan/i, 'ostrevan'], [/the maw/i, 'maw'], [/peoples|population groups?/i, 'peoples'], [/antar(?:i)?/i, 'antari'], [/goodwill/i, 'goodwill'], [/compacts?/i, 'compact'],
-  [/authority/i, 'authority'], [/power blocs?|blocs?/i, 'blocs'], [/bureaucratic monarchy/i, 'monarchy'], [/constitutional assembly/i, 'assembly'], [/constitutional reform/i, 'reform'], [/revolutions?/i, 'revolution'], [/ladder of autonomy|home rule/i, 'ladder'], [/core provinces?/i, 'rung_core'], [/chartered colon(?:y|ies)/i, 'rung_chartered'], [/autonomous colon(?:y|ies)/i, 'rung_autonomous'], [/protectorates?/i, 'rung_protectorate'], [/puppets?/i, 'rung_puppet'], [/budget/i, 'budget'], [/reserve/i, 'reserve'], [/advances?/i, 'advance'], [/leverage/i, 'leverage'],
+  [/authority/i, 'authority'], [/power blocs?|blocs?/i, 'blocs'], [/bureaucratic monarchy/i, 'monarchy'], [/constitutional assembly/i, 'assembly'], [/constitutional reform/i, 'reform'], [/revolutions?/i, 'revolution'], [/ladder of autonomy|home rule/i, 'ladder'], [/emigration/i, 'emigration'], [/migrat(?:ion|e|es|ing)/i, 'migration'], [/core provinces?/i, 'rung_core'], [/chartered colon(?:y|ies)/i, 'rung_chartered'], [/autonomous colon(?:y|ies)/i, 'rung_autonomous'], [/protectorates?/i, 'rung_protectorate'], [/puppets?/i, 'rung_puppet'], [/budget/i, 'budget'], [/reserve/i, 'reserve'], [/advances?/i, 'advance'], [/leverage/i, 'leverage'],
   [/charters?/i, 'charter'], [/monopol(?:y|ies)/i, 'monopoly'], [/opinion/i, 'opinion'], [/tariffs?/i, 'tariff'], [/tolls?/i, 'toll'],
   [/upkeep|decay(?:s|ing)?|goes dark|gone dark/i, 'decay'], [/old trunk|dark lanes?|old lanes?/i, 'dark'], [/hyperlanes?|lanes?/i, 'lane'], [/gateways?/i, 'gate'], [/rebels?/i, 'rebels'], [/militias?/i, 'militia'], [/governors?/i, 'governor'], [/pirates?|raiders?/i, 'pirates'],
   [/the navy|the fleet|warships?/i, 'fleet'], [/remittances|remits/i, 'remits'], [/outposts?/i, 'outpost'], [/petitions?/i, 'petition'],
@@ -146,12 +152,13 @@ export function tip(S: GameState, E: Econ, key: string): Tip | null {
     case 'grp': {
       const [id, n] = (arg ?? '').split('-').map(Number), s = S.sys.find((x) => x.id === id), x = s?.groups[n];
       if (!s || !x) return null;
-      const about = `<p>${lk(RACES[x.race].desc)}</p>${x.vars.map((v) => `<p><b>${VARIANTS[v].name}.</b> ${lk(VARIANTS[v].desc)}</p>`).join('')}${more('peoples')}`;
+      const about = `<p>${lk(RACES[x.race].desc)}</p>${x.vars.map((v) => `<p><b>${VARIANTS[v].name}.</b> ${lk(VARIANTS[v].desc)}</p>`).join('')}${more('peoples', 'migration')}`;
       if (s.k === 'foreign') return { title: `${groupName(x)} on ${s.name}`, body: row('People', `about ${mil(groupSize(s, x))} million, ${Math.round(x.share * 100)}% of the world`) + about };
       const P = moodPress(S, s, x);
       return {
         title: `${groupName(x)} on ${s.name}: mood ${mood(S, s, x)}`,
         body: row('People', `${mil(groupSize(s, x))} million, ${Math.round(x.share * 100)}% of the world`) + rows(P, (v) => sg(v, r0)) + total('Mood', `${mood(S, s, x)}/100`)
+          + (mood(S, s, x) < LEAVE_BELOW ? `<p>${lk(`Below ${LEAVE_BELOW}, so some of them are leaving each year; where they go depends on your emigration policy.`)}</p>` : '')
           + about,
       };
     }

@@ -9,6 +9,7 @@ import type { Group } from './peoples';
 import type { EmpId } from './region';
 import type { Regime } from './government';
 import type { Rung } from './autonomy';
+import type { Emig } from './migration';
 
 export type Obl = 'duty' | 'head' | 'levy' | 'mono';
 export type IndKey = 'ships' | 'lanes' | 'arms' | 'colonies';
@@ -130,8 +131,10 @@ export interface Loan { id: number; left: number; rate: number; pay: number; day
 export interface Bond { id: number; amt: number; rate: number; due: number; day: number }
 
 export interface GameState {
-  v: 29;
+  v: 30;
   player: EmpId;
+  emig: Emig;                // emigration policy: who may leave, and where they go (migration.ts)
+  migr: { moved: number; left: number; came: number }; // millions who moved last year: between your worlds, out of the realm, in from abroad
   regime: Regime;            // your government: its type, its power blocs and its leader (government.ts)             // the empire the player governs; the others are run by the simulation
   voyages: Voyage[];         // ships in flight: colonists, materials and gateways
   overflow: Overflow;        // where unspent budget goes when the year closes
