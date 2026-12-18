@@ -47,13 +47,23 @@ function toast(m: string) {
   clearTimeout(toastTimer); toastTimer = window.setTimeout(() => t.classList.remove('on'), 2800);
 }
 
+/**
+ * Replace an element's contents only when they have changed. Replacing a button between the press and the
+ * release of a click swallows the click, so nothing that hasn't changed is rebuilt.
+ */
+const shown = new Map<string, string>();
+function put(id: string, html: string) {
+  if (shown.get(id) === html) return;
+  shown.set(id, html);
+  $(id).innerHTML = html;
+}
 function renderTop() {
   const E = econ(S);
-  $('clock').innerHTML = V.clock(S, ui);
-  $('stats').innerHTML = V.stats(S);
-  $('map').innerHTML = V.map(S, ui, E);
-  $('hint').innerHTML = V.hint(S, ui);
-  $('glance').innerHTML = V.glance(S, ui);
+  put('clock', V.clock(S, ui));
+  put('stats', V.stats(S));
+  put('map', V.map(S, ui, E));
+  put('hint', V.hint(S, ui));
+  put('glance', V.glance(S, ui));
   $('pausedchip').hidden = !ui.paused || !!S.over;
   const b = document.getElementById('books');
   if (b && ui.tab === 'pol') b.innerHTML = V.books(E);
@@ -61,8 +71,8 @@ function renderTop() {
 }
 function renderPanel(E = econ(S)) {
   ui.attn.pets = ui.attn.pets.filter((id) => S.pets.some((p) => p.id === id)); // answered ones stop glowing
-  $('tabs').innerHTML = V.tabs(S, ui);
-  $('panel').innerHTML = V.panel(S, ui, E);
+  put('tabs', V.tabs(S, ui));
+  put('panel', V.panel(S, ui, E));
   const md = $('modal');
   md.hidden = !(S.over && !ui.hideOver);
   if (!md.hidden) md.innerHTML = V.overModal(S);
@@ -91,7 +101,8 @@ function frame(now: number) {
     if (S.day - lastSave >= 30) { save(); lastSave = S.day; }
     if (S.over) { ui.paused = true; panelDirty = true; save(); }
   }
-  if (now - lastMap > 100) { lastMap = now; renderTop(); }
+  // While a button is held down, leave the page alone, or the click is lost (see put).
+  if (!pointerDown && now - lastMap > 100) { lastMap = now; renderTop(); }
   const typing = document.activeElement instanceof HTMLInputElement && document.activeElement.type === 'range';
   if (!pointerDown && !typing && (panelDirty || (!ui.paused && now - lastPanel > 700))) { lastPanel = now; renderPanel(); }
   requestAnimationFrame(frame);
@@ -210,6 +221,8 @@ function act(el: HTMLElement) {
 }
 document.addEventListener('pointerdown', () => { pointerDown = true; });
 document.addEventListener('pointerup', () => { pointerDown = false; });
+document.addEventListener('pointercancel', () => { pointerDown = false; });
+window.addEventListener('blur', () => { pointerDown = false; });
 document.addEventListener('click', (e) => {
   const t = (e.target as Element).closest<HTMLElement>('[data-a]');
   if (t && !(t as HTMLButtonElement).disabled) act(t);
