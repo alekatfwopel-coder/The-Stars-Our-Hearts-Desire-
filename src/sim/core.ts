@@ -283,7 +283,7 @@ export function pressures(S: G, c: Sys, E?: Econ): Pressure[] {
     if (ns + nc) push(`Monopolies never agreed to (${ns} state, ${nc} charter)`, -(ns + nc * 0.5) * m);
   }
   if (S.war) push('War weariness', -1);
-  if (S.regime.type === 'assembly') push('Its deputies sit in your assembly', 2);
+  if (S.regime.type === 'assembly') push('Its deputies sit in your assembly', 1);
   for (const p of peoplePress(S, c)) push(p.t, p.v);
   if (COMMS[S.comms].gw) push(COMMS[S.comms].why, COMMS[S.comms].gw);
   if (RUNGS[c.rung].gw) push(`${RUNGS[c.rung].why} (${RUNGS[c.rung].name.toLowerCase()})`, RUNGS[c.rung].gw);
