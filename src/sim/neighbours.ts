@@ -10,6 +10,9 @@ export interface Government {
   ships: number;
   relations: number;
   treaty: boolean;
+  /** A non-aggression pact with you, and whether its traders may use your lanes. */
+  nap: boolean;
+  lanes: boolean;
   missionReady: number;
   decision: string;
   /** What the government is pursuing for now, and the day it next reviews that choice. */
@@ -76,7 +79,7 @@ export function outlook(id: Rival): Outlook {
 export function neighbours(): Record<Rival, Government> {
   return Object.fromEntries(RIVALS.map(id => [id, {
     id, cash: 160, ships: id === 'marches' ? 7 : 3, relations: TEMPER[id].base,
-    treaty: false, missionReady: 0,
+    treaty: false, nap: false, lanes: false, missionReady: 0,
     decision: 'The first budget has yet to close.', policy: 'hoard', review: 0,
   }])) as Record<Rival, Government>;
 }
@@ -114,7 +117,19 @@ export const tariffOnYou = (S: G, g: Government) => foreignTariff(g) + (S.tariff
 export const tariffFactor = (t: number) => Math.max(0.6, Math.min(1.2, 1.2 - t / 50));
 /** What a trade treaty with a government earns you, and it, each year: less the higher its tariff on your goods. */
 export const tradeIncome = (S: G, g: Government) => Math.round(openness(g) * (6 + g.relations / 10) * tariffFactor(tariffOnYou(S, g)));
-export const customs = (S: G) => RIVALS.reduce((a, id) => a + (S.neighbours[id].treaty ? tradeIncome(S, S.neighbours[id]) : 0), 0);
+/** Tolls a government's traders pay on your lanes a year once you open them to it. They go to whoever runs your lanes. */
+export const transit = (g: Government) => (g.lanes ? Math.round(5 * openness(g)) : 0);
+export const customs = (S: G) => RIVALS.reduce((a, id) => a + (S.neighbours[id].treaty ? tradeIncome(S, S.neighbours[id]) : 0) + (S.ind.lanes === 'state' ? transit(S.neighbours[id]) : 0), 0);
+/** A non-aggression pact needs this much goodwill and NAP_COST authority. A government renounces it below NAP_BREAK, with a year's notice. */
+export const NAP_AT = 45;
+export const NAP_COST = 5;
+export const NAP_BREAK = 20;
+export const LANES_AT = 50;
+/** A government arms against you if relations are poor, unless you have a non-aggression pact. */
+export const distrustsYou = (g: Government) => g.relations < WARY_BELOW && !g.nap;
+export const napNotice = (S: G, id: Rival) => Math.max(0, (S.flags['napEnd_' + id] ?? 0) - S.day);
+export const canNap = (S: G, g: Government) => S.war?.enemy !== g.id && !g.nap && g.relations >= NAP_AT && S.auth >= NAP_COST;
+export const canOpenLanes = (g: Government) => g.treaty && !g.lanes && g.relations >= LANES_AT;
 export const dispatchCost = 60;
 export const pactCost = 10;
 export const pactThreshold = 55;

@@ -135,7 +135,7 @@ export interface Loan { id: number; left: number; rate: number; pay: number; day
 export interface Bond { id: number; amt: number; rate: number; due: number; day: number }
 
 export interface GameState {
-  v: 33;
+  v: 34;
   player: EmpId;
   comms: Comms;              // who runs the news relays (comms.ts)
   emig: Emig;                // emigration policy: who may leave, and where they go (migration.ts)
