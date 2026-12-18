@@ -2,7 +2,7 @@ import { avail, clamp, fleetStr, note, sys, totalDebt } from './core';
 import { sinceDefault } from './credit';
 import { YEAR } from './data';
 import {
-  ARM_SHIPS, canTrade, dispatchCost, openness, outlook, pactCost, POLICY, RIVALS, TEMPER, tariffEffect, tradeIncome, WARY_BELOW,
+  ARM_SHIPS, canTrade, foreignTariff, dispatchCost, openness, outlook, pactCost, POLICY, RIVALS, TEMPER, tariffEffect, tradeIncome, WARY_BELOW,
   type Government, type Policy, type Rival,
 } from './neighbours';
 import { EMPIRES, worldsOf } from './region';
@@ -10,7 +10,7 @@ import { rand } from './rng';
 import { groupsFor, worldGroups } from './peoples';
 import { isClaim } from './claims';
 import type { GameState as G, Pressure } from './types';
-import { rivalsOf, tie, tieTrade, tiesYear } from './ties';
+import { partners, rivalsOf, tie, tieTrade, tiesYear } from './ties';
 
 /** The seat of the Antar in your realm, which the Throne of Antar watches. */
 export const ANTARI_SEAT = 3;
@@ -92,7 +92,7 @@ export function diplomacy(S: G, id: Rival, order: DiplomaticOrder) {
     if (!canTrade(S, g)) return 'A trade treaty needs 55 relations and 10 authority.';
     S.auth -= pactCost;
     g.treaty = true;
-    note(S, `A treaty with ${name} opens trade worth ${tradeIncome(g)} cr a year to each partner.`, 'good');
+    note(S, `A treaty with ${name} opens trade worth ${tradeIncome(S, g)} cr a year to each partner.`, 'good');
   } else if (order === 'withdraw' && g.treaty) {
     g.treaty = false;
     g.relations = Math.max(0, g.relations - 20);
@@ -100,6 +100,9 @@ export function diplomacy(S: G, id: Rival, order: DiplomaticOrder) {
   }
   S.pets = S.pets.filter(p => p.type !== 'treaty' || p.p.realm !== id || !g.treaty);
 }
+
+/** What a government's tariff brings in a year: more the more partners it trades with. */
+export const dutiesOf = (S: G, g: Government) => Math.round(foreignTariff(g) * (1 + partners(S, g.id).length + (g.treaty ? 1 : 0)) / 4);
 
 // Foreign budgets use population and shipbuilding policy as a proxy for domestic trade.
 function invest(S: G, g: Government) {
@@ -109,7 +112,7 @@ function invest(S: G, g: Government) {
     if (s.pop) s.pop = Math.round(100 * s.pop * (s.pop < 10 ? 1.08 : 1.01)) / 100;
   }
   const tax = Math.round(2 * openness(g) * worlds.reduce((a, w) => a + S.sys[w.id].pop, 0));
-  const trade = (g.treaty ? tradeIncome(g) : 0) + tieTrade(S, g.id), net = tax + trade - 5 * g.ships;
+  const trade = (g.treaty ? tradeIncome(S, g) : 0) + tieTrade(S, g.id), duties = dutiesOf(S, g), net = tax + duties + trade - 5 * g.ships;
   g.cash = Math.max(0, g.cash + net);
   const target = worlds.filter(w => !S.sys[w.id].pop && S.sys[w.id].found < 0).sort((a,b) =>
     Math.hypot(a.x - capital.x, a.y - capital.y) - Math.hypot(b.x - capital.x, b.y - capital.y))[0];
@@ -130,7 +133,7 @@ function invest(S: G, g: Government) {
   } else {
     g.decision = `Saving for ${target.name}, the nearest empty claim: ${O.colony} cr${keep ? ` plus ${keep} cr it keeps back` : ''}.`;
   }
-  g.decision += ` Taxes ${tax} cr, trade ${trade} cr, net ${net} cr before investment.`;
+  g.decision += ` Taxes ${tax} cr, duties ${duties} cr from its ${foreignTariff(g)}% tariff, trade ${trade} cr, net ${net} cr before investment.`;
 }
 
 export function foreignYear(S: G) {

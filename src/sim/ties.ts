@@ -2,7 +2,7 @@
 // listed cause by cause, like their view of you. Pairs that like each other sign trade treaties; pairs that border
 // and distrust each other arm against each other.
 import { clamp, note } from './core';
-import { RIVALS, TEMPER, openness, WARY_BELOW, type Rival } from './neighbours';
+import { RIVALS, TEMPER, foreignTariff, openness, tariffFactor, WARY_BELOW, type Rival } from './neighbours';
 import { EMPIRES, REALM } from './region';
 import type { GameState as G, Pressure } from './types';
 
@@ -54,13 +54,20 @@ export function tiePress(S: G, a: Rival, b: Rival): Pressure[] {
     add('They share a border', -0.5);
     for (const [x, y] of [[A, b], [B, a]] as const) if (x.policy === 'arm') add(`${EMPIRES[x.id].short} is rearming next to ${EMPIRES[y].short}`, -1);
   }
+  for (const [x, y] of [[A, b], [B, a]] as const) {
+    const tar = foreignTariff(x), w = TEMPER[y].trade;
+    if (tar > 15) add(`${EMPIRES[x.id].short}'s ${tar}% tariff${w === 1 ? '' : w > 1 ? `, which ${EMPIRES[y].short} feels more` : `, which ${EMPIRES[y].short} feels less`}`, -0.5 * w);
+  }
   for (const x of [A, B]) if (x.policy === 'trade') add(`${EMPIRES[x.id].short}'s trade policy`, 1);
   if (t.pact) add('Their trade treaty', 1);
   return L;
 }
 
 /** Trade between two governments with a treaty: what each of them earns from it a year. */
-export const tieIncome = (S: G, a: Rival, b: Rival) => Math.round(((openness(S.neighbours[a]) + openness(S.neighbours[b])) / 2) * (2 + tie(S, a, b).rel / 20));
+export const tieIncome = (S: G, a: Rival, b: Rival) => {
+  const A = S.neighbours[a], B = S.neighbours[b];
+  return Math.round(((openness(A) + openness(B)) / 2) * (2 + tie(S, a, b).rel / 20) * tariffFactor((foreignTariff(A) + foreignTariff(B)) / 2));
+};
 /** What a government earns a year from its treaties with the other governments. */
 export const tieTrade = (S: G, a: Rival) => others(a).reduce((s, b) => s + (tie(S, a, b).pact ? tieIncome(S, a, b) : 0), 0);
 export const partners = (S: G, a: Rival) => others(a).filter((b) => tie(S, a, b).pact);

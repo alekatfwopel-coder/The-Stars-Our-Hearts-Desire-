@@ -1,6 +1,6 @@
 // Strategic layer for foreign governments. Static map data is never changed.
 import { EMPIRES, HOME, REALM, worldsOf, type EmpId, type RealmWorld } from './region';
-import type { GameState as G, Mode } from './types';
+import type { GameState as G, Mode, Pressure } from './types';
 
 export type Rival = Exclude<EmpId, 'hearth'>;
 export const RIVALS = (Object.keys(EMPIRES) as EmpId[]).filter((e): e is Rival => e !== HOME);
@@ -91,8 +91,30 @@ export const foreignWorld = (S: G, id: number) => {
 };
 export const foreignColonies = (S: G, id: EmpId) => worldsOf(id).filter((w) => S.sys[w.id]?.owner === id && S.sys[w.id].k === 'foreign').map(w => currentWorld(S, w)).filter(w => w.pop > 0);
 export const openness = (g: Government) => EMPIRES[g.id].ind.ships === 'open' ? 1.15 : EMPIRES[g.id].ind.ships === 'state' ? 0.75 : 0.95;
-export const tradeIncome = (g: Government) => Math.round(openness(g) * (6 + g.relations / 10));
-export const customs = (S: G) => RIVALS.reduce((a, id) => a + (S.neighbours[id].treaty ? tradeIncome(S.neighbours[id]) : 0), 0);
+
+/**
+ * A government's tariff on imports, part by part. It follows from how it runs its shipyards and from its policy,
+ * so it changes when its policy does. Against you it adds RETALIATE points while your own tariff is above 20%.
+ */
+const TARIFF_BASE: Record<Mode, [number, string]> = {
+  state: [16, 'Its state yards want protection'], charter: [12, 'Its chartered yards want some protection'], open: [6, 'Its open market wants cheap imports'],
+};
+export const RETALIATE = 5;
+export function tariffParts(g: Government): Pressure[] {
+  const [b, t] = TARIFF_BASE[EMPIRES[g.id].ind.ships], L: Pressure[] = [{ t, v: b }];
+  if (g.id === 'integrate') L.push({ t: 'It makes what it needs', v: 4 });
+  if (g.policy === 'trade') L.push({ t: 'Its trade policy', v: -4 });
+  else if (g.policy === 'hoard') L.push({ t: 'Its thrift policy taxes imports', v: 3 });
+  else if (g.policy === 'arm') L.push({ t: 'Duties help pay for its rearmament', v: 2 });
+  return L;
+}
+export const foreignTariff = (g: Government) => tariffParts(g).reduce((a, p) => a + p.v, 0);
+export const tariffOnYou = (S: G, g: Government) => foreignTariff(g) + (S.tariff > 20 ? RETALIATE : 0);
+/** How much of a trade treaty's value survives a tariff: 1.08 at 6%, 0.96 at 12%, 0.78 at 21%. */
+export const tariffFactor = (t: number) => Math.max(0.6, Math.min(1.2, 1.2 - t / 50));
+/** What a trade treaty with a government earns you, and it, each year: less the higher its tariff on your goods. */
+export const tradeIncome = (S: G, g: Government) => Math.round(openness(g) * (6 + g.relations / 10) * tariffFactor(tariffOnYou(S, g)));
+export const customs = (S: G) => RIVALS.reduce((a, id) => a + (S.neighbours[id].treaty ? tradeIncome(S, S.neighbours[id]) : 0), 0);
 export const dispatchCost = 60;
 export const pactCost = 10;
 export const pactThreshold = 55;

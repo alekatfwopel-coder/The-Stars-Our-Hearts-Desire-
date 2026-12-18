@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { borders, foreignYear, migrate, newGame, PAIRS, relPress, RIVALS, tie, tieBase, tiePress, tieTrade, tiesYear, TIE_BREAK, TIE_PACT } from '../src/sim';
+import { borders, dutiesOf, foreignTariff, RETALIATE, tariffOnYou, tariffParts, tradeIncome, foreignYear, migrate, newGame, PAIRS, relPress, RIVALS, tie, tieBase, tiePress, tieTrade, tiesYear, TIE_BREAK, TIE_PACT } from '../src/sim';
 
 it('starts every pair of governments at its usual standing, for reasons it can name', () => {
   const S = newGame(1);
@@ -59,4 +59,23 @@ it('gives an older save the usual standings between governments', () => {
   delete S.ties; S.v = 32;
   const M = migrate(S)!;
   expect(tie(M, 'houses', 'throne').rel).toBe(tieBase('houses', 'throne').v);
+});
+
+it('sets each government\'s tariff from its shipyards and its policy, and charges it in trade', () => {
+  const S = newGame(6), ports = S.neighbours.ports, integ = S.neighbours.integrate;
+  ports.policy = 'trade'; integ.policy = 'hoard';
+  expect(foreignTariff(ports)).toBe(2);
+  expect(foreignTariff(integ)).toBe(23);
+  expect(tariffParts(integ).map((p) => p.t).join()).toMatch(/state yards.*makes what it needs.*thrift/);
+  // A high tariff makes a treaty with it worth less, and rises against your own tariff above 20%.
+  ports.relations = integ.relations = 60;
+  expect(tradeIncome(S, ports)).toBeGreaterThan(tradeIncome(S, integ));
+  const before = tradeIncome(S, integ);
+  S.tariff = 25;
+  expect(tariffOnYou(S, integ)).toBe(23 + RETALIATE);
+  expect(tradeIncome(S, integ)).toBeLessThan(before);
+  // Its neighbours resent a tariff above 15%, Vantor (which lives by trade) more than most.
+  expect(tiePress(S, 'integrate', 'vantor').find((p) => p.t.includes('23% tariff'))!.v).toBeLessThan(-0.5);
+  // Its duties go into its budget.
+  expect(dutiesOf(S, integ)).toBeGreaterThan(dutiesOf(S, ports));
 });

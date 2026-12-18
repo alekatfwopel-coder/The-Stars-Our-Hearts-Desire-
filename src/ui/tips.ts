@@ -14,6 +14,7 @@ import {
   RUNGS, INTEGRATE_COST, INTEGRATE_GW, INTEGRATE_CONSENT,
   BLOCS, GOV_TYPES, COUP_BELOW, COUP_CHANCE, REFORM_COST, REVOLT_BELOW, TERM, age, blocAuth, blocPress, deathChance, reignYears, type BlocId,
   RACES, VARIANTS, groupName, groupSize, mood, moodPress,
+  RETALIATE, foreignTariff, tariffFactor, tariffOnYou, tariffParts,
   PAIRS, TIE_BREAK, TIE_PACT, borders, tie, tieBase, tieIncome, tiePress,
   EMPIRES, midName, foreignColonies, foreignWorld, outlook, relPress, POLICY, YEAR, GATE_COST, KIT_COST, KIT_SUPPORT_YEARS, OWNER_NAME,
   type CoId, type EmpId, type Econ, type GameState, type IndKey, type Pressure, type ProgKey, type Rival,
@@ -308,6 +309,17 @@ export function tip(S: GameState, E: Econ, key: string): Tip | null {
     }
     case 'sys': return sysTip(S, E, +arg!);
     case 'emp': return empTip(S, arg as EmpId);
+    case 'ftar': {
+      const g = S.neighbours[arg as Rival];
+      if (!g) return null;
+      const L = tariffParts(g), on = tariffOnYou(S, g);
+      return {
+        title: `${EMPIRES[g.id].short}'s tariff: ${foreignTariff(g)}%`,
+        body: L.map((p) => row(lk(p.t), `${p.v > 0 && p !== L[0] ? '+' : ''}${p.v}%`)).join('') + total('Its tariff', `${foreignTariff(g)}%`)
+          + (on > foreignTariff(g) ? row(`Raised against your ${S.tariff}% tariff`, `+${RETALIATE}%`, 'neg') + total('On your goods', `${on}%`) : '')
+          + `<p>${lk(`Its duties bring it a quarter of its tariff in cr a year for every trading partner, plus one. A tariff costs trade: at ${on}% on your goods, a treaty with it earns ${Math.round(tariffFactor(on) * 100)}% of what it would at 10%. Above 15% it annoys its neighbours, those that live by trade most. It changes with its policy, and it rises by ${RETALIATE} against you while your own tariff is above 20%.`)}</p>`,
+      };
+    }
     case 'tie': {
       const [a, b] = arg!.split('-') as [Rival, Rival];
       if (!PAIRS.some(([x, y]) => (x === a && y === b) || (x === b && y === a))) return null;
@@ -326,7 +338,7 @@ export function tip(S: GameState, E: Econ, key: string): Tip | null {
 }
 
 const REV: Record<string, [string, string]> = {
-  customs: ['Treaty receipts', 'Each trade partner pays 6 plus a tenth of relations per year, scaled by its shipbuilding efficiency and rounded. Relations below 40 end a pact.'],
+  customs: ['Treaty receipts', 'Each trade partner pays 6 plus a tenth of relations per year, scaled by its shipbuilding efficiency and by its tariff on your goods (a 10% tariff leaves it as it is, each point less adds 2%, each point more takes 2%). Relations below 40 end a pact.'],
   core: ['Core taxes at Hearth', 'Taxes from the capital itself. They are always yours, and grow with Hearth\'s output.'],
   duty: ['Trade duties', 'The tariff on trade through colonies and outposts. Colonies only pay part of it when duties are outside their compact, and none at free ports.'],
   head: ['Head tax', 'Collected where you impose it, from each colonist.'],

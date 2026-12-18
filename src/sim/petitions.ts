@@ -32,7 +32,7 @@ export const PETITIONS: Record<string, (S: G, p: PetitionParams) => PetitionView
       who: EMPIRES[id].name, k: 'col', title: 'An offer of reciprocal trade',
       text: `Relations have reached ${Math.round(g.relations)}. We propose shared customs receipts. Higher tariffs can drive us away. Select our worlds to manage relations.`,
       opts: [
-        { l: 'Ratify', ok: canTrade(S, g), h: `10 authority · ${tradeIncome(g)} cr a year each`, f: () => diplomacy(S, id, 'trade') },
+        { l: 'Ratify', ok: canTrade(S, g), h: `10 authority · ${tradeIncome(S, g)} cr a year each`, f: () => diplomacy(S, id, 'trade') },
         { l: 'Decline', h: 'No change', f: () => {} },
       ], d: 1,
     };
