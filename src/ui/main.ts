@@ -33,7 +33,9 @@ function saveGuide() { try { localStorage.setItem(GUIDE_KEY, JSON.stringify({ se
 let S = load();
 /** Every change to the game goes through a command, so it is recorded and the game can be replayed. */
 const cmd = (c: Command) => sim.run(S, c);
-const ui: V.UI = { tab: 'pet', sel: 0, pick: null, pickTo: null, bids: null, hideOver: false, ask: false, paused: true, speed: 1, auto: loadAuto(), ...loadGuide(), scrollTo: null };
+const ui: V.UI = { tab: 'pet', sel: 0, pick: null, pickTo: null, bids: null, hideOver: false, ask: false, paused: true, speed: 1, auto: loadAuto(), ...loadGuide(), scrollTo: null,
+  attn: { pets: [], sys: [], year: false, flash: null } };
+let nudged = false; // Resume was pressed once while a new petition was out of sight
 let panelDirty = true, pointerDown = false, lastPanel = 0, lastMap = 0, lastSave = S.day;
 
 let toastTimer = 0;
@@ -49,12 +51,14 @@ function renderTop() {
   $('stats').innerHTML = V.stats(S);
   $('map').innerHTML = V.map(S, ui, E);
   $('hint').innerHTML = V.hint(S, ui);
-  $('glance').innerHTML = V.glance(S);
+  $('glance').innerHTML = V.glance(S, ui);
+  $('pausedchip').hidden = !ui.paused || !!S.over;
   const b = document.getElementById('books');
   if (b && ui.tab === 'pol') b.innerHTML = V.books(E);
   return E;
 }
 function renderPanel(E = econ(S)) {
+  ui.attn.pets = ui.attn.pets.filter((id) => S.pets.some((p) => p.id === id)); // answered ones stop glowing
   $('tabs').innerHTML = V.tabs(S, ui);
   $('panel').innerHTML = V.panel(S, ui, E);
   const md = $('modal');
@@ -93,21 +97,57 @@ function frame(now: number) {
 function drainEvents() {
   for (const e of S.events) {
     if (e.type !== 'info' || ui.auto.info) toast(e.t);
-    if (ui.auto[e.type]) { ui.paused = true; if (e.type === 'petition') ui.tab = 'pet'; }
+    if (ui.auto[e.type]) {
+      ui.paused = true;
+      if (e.type === 'petition') { ui.tab = 'pet'; if (e.ref != null) ui.attn.pets.push(e.ref); }
+      else if (e.type === 'year') ui.attn.year = true;
+      else if (e.ref != null && e.type !== 'info') ui.attn.sys.push(e.ref);
+    }
     panelDirty = true;
   }
   S.events.length = 0;
 }
 
+/* ---------- pausing ---------- */
+/** Is this element at least partly visible, inside the side panel and the window? */
+function onScreen(el: Element | null) {
+  if (!el) return false;
+  const r = el.getBoundingClientRect(), p = $('panel').getBoundingClientRect();
+  return r.bottom > Math.max(0, p.top) && r.top < Math.min(innerHeight, p.bottom);
+}
+/**
+ * Resume, unless a petition that paused the game hasn't been seen yet: then show it, glowing, and stay paused.
+ * Pressing Resume again lets it wait on the desk.
+ */
+function resume(): string | undefined {
+  const unseen = ui.attn.pets.filter((id) => !(ui.tab === 'pet' && onScreen(document.getElementById('pet-' + id))));
+  if (unseen.length && !nudged) {
+    nudged = true;
+    ui.tab = 'pet'; ui.attn.flash = unseen[0]; ui.scrollTo = 'pet-' + unseen[0];
+    return unseen.length > 1 ? `${unseen.length} new requests are waiting on your desk. Answer them, or press Resume again to let them wait.`
+      : 'A new request is waiting on your desk. Answer it, or press Resume again to let it wait.';
+  }
+  ui.paused = false; nudged = false;
+  ui.attn = { pets: [], sys: [], year: false, flash: null };
+  return undefined;
+}
+function togglePause() {
+  if (!ui.paused) { ui.paused = true; return undefined; }
+  return resume();
+}
+// Keep the side panel below the sticky top bar.
+new ResizeObserver(() => document.documentElement.style.setProperty('--toph', document.querySelector('header')!.offsetHeight + 'px')).observe(document.querySelector('header')!);
+
 /* ---------- input ---------- */
 type Data = DOMStringMap;
 const A: Record<string, (d: Data) => string | undefined | void> = {
-  pause: () => { ui.paused = !ui.paused; },
-  speed: (d) => { ui.speed = +d.s!; ui.paused = false; },
+  pause: () => togglePause(),
+  speed: (d) => { ui.speed = +d.s!; return ui.paused ? resume() : undefined; },
   sel: (d) => {
     const i = +d.id!;
     if (ui.pick != null) { ui.pickTo = i === ui.pick ? null : i; return; }
     if (ui.sel !== i || ui.tab !== 'sys') ui.scrollTo = 'top';
+    ui.attn.sys = ui.attn.sys.filter((x) => x !== i);
     ui.sel = i; ui.tab = 'sys';
   },
   tab: (d) => { ui.tab = d.t as V.Tab; ui.scrollTo = d.f ?? 'top'; },
@@ -170,7 +210,7 @@ document.addEventListener('keydown', (e) => {
   const t = e.target as HTMLElement;
   if ((e.key === 'Enter' || e.key === ' ') && t.classList?.contains('sys')) { e.preventDefault(); act(t); return; }
   const inField = t instanceof HTMLInputElement || t instanceof HTMLButtonElement;
-  if (e.key === ' ' && !inField && !S.over) { e.preventDefault(); ui.paused = !ui.paused; renderAll(); }
+  if (e.key === ' ' && !inField && !S.over) { e.preventDefault(); const m = togglePause(); if (m) toast(m); panelDirty = true; renderAll(); }
   if (['1', '2', '3'].includes(e.key) && !(t instanceof HTMLInputElement)) { ui.speed = [1, 2, 4][+e.key - 1]; renderAll(); }
 });
 document.addEventListener('input', (e) => {

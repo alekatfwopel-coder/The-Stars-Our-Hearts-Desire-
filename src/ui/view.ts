@@ -9,12 +9,14 @@ import {
 import { nextHint } from './guide';
 
 export type Tab = 'pet' | 'pol' | 'sys' | 'log';
+export interface Attn { pets: number[]; sys: number[]; year: boolean; flash: number | null }
 export interface UI {
   tab: Tab; sel: number; pick: number | null; pickTo: number | null;
   bids: IndKey | null; // the industry whose charter bids are open in the policy panel
   hideOver: boolean; ask: boolean; paused: boolean; speed: number;
   auto: Record<EventType, boolean>;
   seen: string[]; hints: boolean; // first-game hints already dismissed, and whether to show them
+  attn: Attn; // what paused the game, glowing until you resume
   scrollTo: string | null; // a card in the panel to scroll to after the next render ('top' for the top)
 }
 
@@ -34,7 +36,7 @@ const rad = (s: Sys) => (s.k === 'cap' ? 21 : s.k === 'col' ? Math.min(19, 9 + s
 /* ---------- header ---------- */
 export function clock(S: GameState, ui: UI) {
   const d = dayOfYear(S);
-  return `<div class="date"><b>Year ${Math.min(yearOf(S), S.years)}</b> <small>Day ${d} of ${YEAR} · budget renews in ${YEAR - d} days</small><div class="yearbar"><i style="width:${(d / YEAR) * 100}%"></i></div></div>
+  return `<div class="date${ui.attn.year ? ' attn' : ''}"><b>Year ${Math.min(yearOf(S), S.years)}</b> <small>Day ${d} of ${YEAR} · budget renews in ${YEAR - d} days</small><div class="yearbar"><i style="width:${(d / YEAR) * 100}%"></i></div></div>
   <button class="play" data-a="pause"${dis(!!S.over)}>${ui.paused ? 'Resume' : 'Pause'}</button>
   <div class="speeds" role="group" aria-label="Speed">${[1, 2, 4].map((s) => `<button data-a="speed" data-s="${s}" aria-pressed="${ui.speed === s}">${s}×</button>`).join('')}</div>`;
 }
@@ -87,6 +89,7 @@ export function map(S: GameState, ui: UI, E: Econ) {
     if (s.raided > 0) g += `<circle r="${r + 12}" fill="none" stroke="#ff5964" stroke-width="2.5" stroke-dasharray="2 5" opacity="${Math.min(1, 0.3 + s.raided * 2).toFixed(2)}"/>`;
     if (ui.sel === s.id && ui.tab === 'sys') g += `<circle r="${r + 17}" fill="none" stroke="#f1e6cc" stroke-width="1.5" stroke-dasharray="6 5"/>`;
     if (ui.pick === s.id) g += `<circle r="${r + 17}" fill="none" stroke="#3cc3cb" stroke-width="2.5"/>`;
+    if (ui.attn.sys.includes(s.id)) g += `<circle class="attn-ring" r="${r + 24}"/>`;
     const sub = s.k === 'cap' ? 'Capital' : s.k === 'col' ? (s.sec ? 'Independent' : `Goodwill ${r0(s.gw)}`)
       : s.k === 'site' ? s.res + (s.dev === 'state' ? ' · state' : s.dev ? ' · ' + CO[s.dev].short : '') : `Pirates ${r1(S.pir.str)}`;
     W.push(`<g class="sys" data-a="sel" data-id="${s.id}" transform="translate(${s.x},${s.y})" tabindex="0" role="button" aria-label="${esc(s.name)}">${g}<circle class="hit" r="38"/><text class="lbl" y="${r + 28}" text-anchor="middle">${esc(s.name)}</text><text class="sub" y="${r + 49}" text-anchor="middle">${esc(sub)}</text></g>`);
@@ -107,8 +110,8 @@ export function hint(S: GameState, ui: UI) {
   return `<span>Lanes: <b class="k-state">state</b> · <b class="k-mer">Meridian</b> · <b class="k-ost">Ostrevan</b> · <b class="k-ind">independent</b>. Thicker means more traffic. Ring = goodwill. <b class="k-pir">Red zone</b> = pirate reach. Space pauses.</span>`;
 }
 
-export function glance(S: GameState) {
-  return cols(S).map((c) => `<button class="gl" data-a="sel" data-id="${c.id}"><span class="dim">${esc(c.name)} goodwill</span><b class="n">${c.sec ? 'Gone' : r0(c.gw)}</b><small class="${c.sec ? 'neg' : c.trend >= 0 ? 'pos' : 'neg'}">${c.sec ? 'Independent' : sg(c.trend) + ' a year'}</small></button>`).join('')
+export function glance(S: GameState, ui: UI) {
+  return cols(S).map((c) => `<button class="gl${ui.attn.sys.includes(c.id) ? ' attn' : ''}" data-a="sel" data-id="${c.id}"><span class="dim">${esc(c.name)} goodwill</span><b class="n">${c.sec ? 'Gone' : r0(c.gw)}</b><small class="${c.sec ? 'neg' : c.trend >= 0 ? 'pos' : 'neg'}">${c.sec ? 'Independent' : sg(c.trend) + ' a year'}</small></button>`).join('')
     + `<button class="gl" data-a="sel" data-id="9"><span class="dim">Pirate strength</span><b class="n">${r1(S.pir.str)}</b><small class="dim">${S.pir.str < 2 ? 'Too weak to raid' : 'Raiding'}</small></button>`
     + COS.map((co) => `<button class="gl" data-a="tab" data-t="pol" data-f="co-${co}"><span class="dim">${CO[co].short} opinion</span><b class="n">${r0(S.co[co].op)}</b><small class="dim">Weight ${r0(coPower(S, co))}</small></button>`).join('');
 }
@@ -116,11 +119,12 @@ export function glance(S: GameState) {
 /* ---------- panel ---------- */
 export function tabs(S: GameState, ui: UI) {
   const t: [Tab, string][] = [['pet', `Desk${S.pets.length ? ` (${S.pets.length})` : ''}`], ['pol', 'Policy'], ['sys', sys(S, ui.sel).name], ['log', 'Log & settings']];
-  return t.map(([k, l]) => `<button data-a="tab" data-t="${k}" aria-selected="${ui.tab === k}">${esc(l)}</button>`).join('');
+  const glow = (k: Tab) => (k === 'pet' && ui.tab !== 'pet' && ui.attn.pets.length ? ' class="attn"' : '');
+  return t.map(([k, l]) => `<button data-a="tab" data-t="${k}" aria-selected="${ui.tab === k}"${glow(k)}>${esc(l)}</button>`).join('');
 }
 
 export function panel(S: GameState, ui: UI, E: Econ) {
-  return guide(S, ui, E) + (ui.tab === 'pet' ? desk(S) : ui.tab === 'pol' ? policy(S, ui, E) : ui.tab === 'sys' ? system(S, ui, E) : logTab(S, ui));
+  return guide(S, ui, E) + (ui.tab === 'pet' ? desk(S, ui) : ui.tab === 'pol' ? policy(S, ui, E) : ui.tab === 'sys' ? system(S, ui, E) : logTab(S, ui));
 }
 
 /** The first-game hint whose moment has come, if any. */
@@ -132,11 +136,12 @@ function guide(S: GameState, ui: UI, E: Econ) {
     <div class="btns"><button data-a="hintok" data-h="${h.id}">Got it</button>${g ? `<button data-a="hintgo" data-h="${h.id}" data-t="${g.tab}"${g.sel != null ? ` data-id="${g.sel}"` : ''}${g.scroll ? ` data-f="${g.scroll}"` : ''}>${esc(g.label)}</button>` : ''}<button data-a="hintoff">Turn hints off</button></div></div>`;
 }
 
-function desk(S: GameState) {
+function desk(S: GameState, ui: UI) {
   let h = '';
   h += S.pets.length ? S.pets.map((P) => {
     const v = PETITIONS[P.type](S, P.p), left = P.due - S.day;
-    return `<div class="card"><div class="who ${v.k}"><span>${esc(v.who)}</span><span class="due${left < 30 ? ' soon' : ''}">${days(Math.max(0, left))} to answer</span></div><h3>${esc(v.title)}</h3><p>${esc(v.text)}</p>
+    const a = ui.attn.pets.includes(P.id) ? ` attn${ui.attn.flash === P.id ? ' flash' : ''}` : '';
+    return `<div class="card${a}" id="pet-${P.id}"><div class="who ${v.k}"><span>${esc(v.who)}</span><span class="due${left < 30 ? ' soon' : ''}">${days(Math.max(0, left))} to answer</span></div><h3>${esc(v.title)}</h3><p>${esc(v.text)}</p>
       <div class="opts">${v.opts.map((o, i) => `<button data-a="ans" data-id="${P.id}" data-i="${i}"${dis(o.ok === false)}>${esc(o.l)}<small>${esc(o.h)}</small></button>`).join('')}</div></div>`;
   }).join('') : '<p class="dim">No petitions on your desk.</p>';
   if (S.pets.length) h += '<p class="small">If a deadline passes, the cautious option is taken for you.</p>';
