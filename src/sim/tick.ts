@@ -8,6 +8,7 @@ import {
 } from './core';
 import { expirePetitions, addPetition, maybePetition } from './petitions';
 import { bondRate, creditDaily, rollOver } from './credit';
+import { garrisonAt } from './conquest';
 import { battleStep, borderThreat } from './war';
 import { foreignYear } from './diplomacy';
 import { overflow, settleSpending } from './overflow';
@@ -74,7 +75,7 @@ function colonyStep(S: G, E: Econ, dt: number) {
     c.gw = clamp(c.gw + d * dt, 0, 100);
     if (c.gw < 30) c.rebels += ((30 - c.gw) / 10) * rebF * (c.rung === 'puppet' ? 0.5 : 1) * (imposed(S, c, 'creed') ? CREED_REBELS : 1) * COMMS[S.comms].rebels * dt;
     else c.rebels = Math.max(0, c.rebels - 0.5 * dt);
-    const guard = fleetAt(S) === c.id ? fleetStr(S) : 0;
+    const guard = (fleetAt(S) === c.id ? fleetStr(S) : 0) + garrisonAt(c);
     if (c.gw <= 10 && c.rebels + militia(S, c) * 0.5 > guard + 3) {
       c.sec = true; c.owner = null;
       c.rebels = r1(c.rebels + militia(S, c));

@@ -27,4 +27,5 @@ export * from './ties';
 export * from './abroad';
 export * from './mint';
 export * from './antar';
+export * from './conquest';
 export { rand } from './rng';

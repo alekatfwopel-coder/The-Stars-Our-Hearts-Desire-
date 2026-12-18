@@ -10,7 +10,7 @@ import { claimProd } from './claims';
 import { startRegime } from './government';
 import { startTies } from './ties';
 
-export const SAVE_VERSION = 37;
+export const SAVE_VERSION = 38;
 
 type Raw = Record<string, unknown> & { v: number };
 
@@ -82,6 +82,11 @@ const MIGRATIONS: Record<number, (s: Raw) => void> = {
   // v35 adds the mint sector. Meridian has always been the realm's bank, and no one has printed money.
   // v36: forces with their own commanders. A war in progress has hired no company fleets and fought no battle yet on record.
   // v37: governments remember the wrongs they go to war over; wars record their cause and the loser's terms.
+  // v38: occupation and conquest. No world has been taken in war yet, and no war holds any.
+  37: (s) => {
+    for (const x of s.sys as Sys[]) Object.assign(x, { taken: -1, garrison: false });
+    if (s.war) (s.war as { held: number[] }).held = [];
+  },
   36: (s) => {
     for (const g of Object.values(s.neighbours as Record<string, Record<string, unknown>>)) g.grudges = [];
     if (s.war) Object.assign(s.war as object, { cause: ['Your tariffs'], demand: 'indemnity' });

@@ -11,6 +11,7 @@ import { groupsFor, worldGroups } from './peoples';
 import { isClaim } from './claims';
 import type { GameState as G, Pressure } from './types';
 import { companyVoice } from './abroad';
+import { conquered, HELD_GRUDGE } from './conquest';
 import { breed, honours } from './antar';
 import { AI_PRINT_MAX, BANK_LINE, BANK_RATE, BANKS_TAX, INFL_KEEP, INFL_PER_CR } from './mint';
 import { partners, rivalsOf, tie, tieTrade, tiesYear } from './ties';
@@ -54,6 +55,7 @@ export function relPress(S: G, g: Government): Pressure[] {
     add(f >= g.ships ? `Your navy (${r1(f)}) matches its ${g.ships} ships` : `Your navy (${r1(f)}) is weaker than its ${g.ships} ships`, f >= g.ships ? 1 : -1);
   }
   for (const p of companyVoice(S, g.id)) add(p.t, p.v);
+  for (const s of conquered(S)) if (s.claim === g.id) add(`You hold ${s.name}, taken from it in war`, -HELD_GRUDGE);
   // Your treaties with its friends and its rivals.
   for (const x of RIVALS) {
     if (x === g.id || !S.neighbours[x].treaty) continue;
@@ -140,7 +142,7 @@ export const dutiesOf = (S: G, g: Government) => Math.round(foreignTariff(g) * (
 
 // Foreign budgets use population and shipbuilding policy as a proxy for domestic trade.
 function invest(S: G, g: Government) {
-  const worlds = worldsOf(g.id).filter((w) => S.sys[w.id].owner === g.id && S.sys[w.id].k === 'foreign'), capital = worlds.find(w => w.cap)!, O = outlook(g.id);
+  const worlds = worldsOf(g.id).filter((w) => S.sys[w.id].owner === g.id && S.sys[w.id].k === 'foreign' && !S.war?.held.includes(w.id)), capital = worlds.find(w => w.cap)!, O = outlook(g.id);
   for (const w of worlds) {
     const s = S.sys[w.id];
     if (s.pop) s.pop = Math.round(100 * s.pop * (1 + (s.pop < 10 ? 0.08 : 0.01) * breed(s))) / 100;
