@@ -145,7 +145,7 @@ function makeSystem(p: Partial<Sys> & Pick<Sys, 'id' | 'name' | 'k' | 'x' | 'y'>
     gov: { name: '', trait: 'loyalist', known: true }, min: false, rebels: 0, sec: false, warned: false, free: false, ledger: [],
     res: '', dev: null,
     ...p,
-    base: (p.pop ?? 0) * (p.prod ?? 0),
+    base: p.prod ?? 0,
   };
 }
 
@@ -160,8 +160,8 @@ function colony(id: number, name: string, x: number, y: number, pop: number, pro
 
 const C = (duty: boolean, head: boolean, levy: boolean, mono: boolean) => ({ duty, head, levy, mono });
 
-/** Goodwill a year a colony loses per e-fold of growth in its output since the start (2.7× richer: −EXPECT_COL). */
-export const EXPECT_COL = 2.5;
+/** Goodwill a year a colony loses per e-fold of growth in its output per head since the start (2.7× richer: −EXPECT_COL). */
+export const EXPECT_COL = 5;
 /** Opinion a year a company loses per 100 weight above 60, times how much it cares. */
 export const EXPECT_CO = 0.5;
 

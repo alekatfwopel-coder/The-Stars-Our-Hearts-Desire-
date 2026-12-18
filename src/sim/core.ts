@@ -241,7 +241,7 @@ export function pressures(S: G, c: Sys, E?: Econ): Pressure[] {
   }
   if (E) { const o = E.out[c.id] || 1; push('Prosperity from trade', Math.min(2, E.tv[c.id] / o / 5)); }
   const g = growth(c);
-  if (g > 1) push(`Rising expectations (${g.toFixed(1)}× richer than at the start)`, -EXPECT_COL * Math.log(g));
+  if (g > 1) push(`Rising expectations (${g.toFixed(1)}× richer per head than at the start)`, -EXPECT_COL * Math.log(g));
   push('Colonial relief', 3 * progE(S, 'welfare'));
   if (c.min) push('The Office of Antari affairs', 3 * progE(S, 'antari'));
   return L;
@@ -265,8 +265,8 @@ export function coPress(S: G, co: CoId): Pressure[] {
   if (h > 0) push(`Grown used to its weight (${Math.round(coPower(S, co))})`, -EXPECT_CO * h * I.care);
   return L;
 }
-/** How many times richer a system is than when the game began. */
-export const growth = (c: Sys) => (c.base > 0 ? (c.pop * c.prod) / c.base : 1);
+/** How many times richer per head a system is than when the game began. Population growth doesn't count. */
+export const growth = (c: Sys) => (c.base > 0 ? c.prod / c.base : 1);
 /** A heavy company expects more of you: opinion per year lost per 100 weight above 60. */
 export function heavy(S: G, co: CoId) { return Math.max(0, coPower(S, co) - 60) / 100; }
 export function sumP(L: Pressure[]) { return L.reduce((a, x) => a + x.v, 0); }

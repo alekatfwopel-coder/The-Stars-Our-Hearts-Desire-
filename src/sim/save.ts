@@ -16,8 +16,8 @@ const MIGRATIONS: Record<number, (s: Raw) => void> = {
   4: (s) => { s.auth = (s.auth as number) * 10; },
   // v6 added programs.
   5: (s) => { s.progs = {}; },
-  // v7 remembers each system's starting output, for rising expectations. Every game starts on the same map.
-  6: (s) => { const start = newGame(0).sys; for (const x of s.sys as Sys[]) { const o = start.find((y) => y.id === x.id); x.base = o ? o.base : x.pop * x.prod; } },
+  // v7 remembers each system's starting output per head, for rising expectations. Every game starts on the same map.
+  6: (s) => { const start = newGame(0).sys; for (const x of s.sys as Sys[]) { const o = start.find((y) => y.id === x.id); x.base = o ? o.base : x.prod; } },
 };
 
 /** The oldest save version that can still be loaded. */

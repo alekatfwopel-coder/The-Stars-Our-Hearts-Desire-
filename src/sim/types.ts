@@ -29,7 +29,7 @@ export interface Sys {
   desc: string;
   pop: number;          // millions (cap, col)
   prod: number;         // output per million (cap, col)
-  base: number;         // output (pop × prod) when the game began; colonies expect more as they outgrow it
+  base: number;         // output per million (prod) when the game began; colonies expect more as they grow richer per head
   raided: number;       // current output loss from a raid, 0..0.4, decays
   lastRaid: number;     // day of the last successful raid, -1 if never
   // colonies

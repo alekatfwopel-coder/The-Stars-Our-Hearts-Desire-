@@ -62,7 +62,7 @@ describe('simulation', () => {
     expect(M.cmds).toEqual([]);
     expect(M.auth).toBe(40); // authority went from out of 10 to out of 100
     expect(M.progs).toEqual({});
-    expect(M.sys[1].base).toBe(newGame(0).sys[1].base); // starting output, for rising expectations
+    expect(M.sys[1].base).toBe(newGame(0).sys[1].base); // starting output per head, for rising expectations
     expect(run(M, { type: 'grant', id: 1 })).toBeUndefined();
     advance(M, 2 * YEAR);
     expect(numbersAreFinite(M)).toEqual([]);
