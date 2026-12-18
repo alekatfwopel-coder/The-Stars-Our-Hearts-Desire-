@@ -188,6 +188,15 @@ Several companies with their own cash, opinion of you, interests and political w
 
 A yearly budget; unspent money goes to a reserve that saves less efficiently as it grows; you can draw on next year's budget at a loss; debt is always owed to someone (a company, a bank, another empire) who gains leverage over you; default is a political crisis. Later: a mint, currency and inflation, if the mint sector is in play. *Today: all of this except other creditors and default.*
 
+**Debt and credit.** Big things, colonies above all, cost far more than a year's budget, so the player must borrow, and choosing whom to owe is a political decision, not a bookkeeping one. Each lender has its own price:
+- **Meridian's credit line.** Borrow and repay at any time, at a floating rate that rises the more you owe. Meridian gains leverage: it calls in debt when it is unhappy and takes charters in place of repayment. *Built.*
+- **House Ostrevan's long loans.** A fixed rate and a fixed yearly instalment over many years. Cheaper than Meridian, but Ostrevan lends only when it thinks well of you, and a missed instalment is never forgotten.
+- **Treasury bonds**, sold to your own people. A fixed rate set by your credit on the day you issue them, interest every year, and the whole sum due at maturity. No company gains leverage, but when the bonds come due you repay or roll them over at whatever your credit is then.
+
+**Credit** is one number, with its causes shown like any other: what you owe against your revenue, your reserve, your authority, and any past default. It sets the rate on every new loan and bond. **Default**, failing to pay what is due, costs authority, ruins your credit for years and angers whoever you failed.
+
+**Programs** are the other budget drain. They are institutions you fund: colonial relief, industrialisation, research, a naval academy, a frontier constabulary, a colonial civil service, a public information office, an office of Antari affairs, and more later. Establishing one costs authority; abolishing one costs much more, and whoever it served resents it. Each has a bureaucracy whose cost grows by itself every year, plus a budget for its work with diminishing returns. They pile up as small, permanent drains: a real bureaucratic creep. *Built (#12).*
+
 ### 5.4 Colonies, compacts and populations
 
 Each colony has a **compact**: what it accepts that it owes you. Demands inside it are cheap; outside it they cost goodwill and can start a rebellion. Compacts drift with gratitude and betrayal.
@@ -196,7 +205,9 @@ At full scale:
 - **More obligations.** Today: trade duties, head tax, military levy, crown monopolies. To add: ideological loyalty (an official creed or language), financial aid in emergencies, appeals to your courts, garrisons, and who appoints the governor (you or the colony).
 - **Population groups.** Each world holds groups defined by race and variants, each with a size, a mood and its own wants. A world's goodwill comes from its groups. Groups migrate between worlds and empires. A group that is a minority everywhere but the majority on one world defends that world's compact hardest.
 
-*Today: compacts with four obligations, goodwill with causes, a ledger, one minority homeworld. Groups and new obligations: phase 2 and phase 4.*
+**Rising expectations.** A colony judges you against what it has grown used to: as it grows richer than it was, it wants more every year. A company grows harder to please as it grows heavier. What kept them content early on is not enough later, so the late game is tenser than the early one. *Built (#13).*
+
+*Today: compacts with four obligations, goodwill with causes, a ledger, one minority homeworld, rising expectations. Groups and new obligations: phase 2 and phase 4.*
 
 ### 5.5 Governors and subject states
 
@@ -219,6 +230,7 @@ The owner's original idea:
 - Lanes need upkeep. Unpaid lanes decay and go dark, the way the Hegemony's did. Dark lanes from the Sundering can be relit.
 - Running a big network costs more per lane, which is why the state can't easily own everything.
 - Who founded a colony shapes its compact: state colonies start loyal, company colonies start as company towns, free colonies start proud.
+- **Colonization costs an absurd amount.** Founding a colony costs several years of the whole budget, plus support while it finds its feet, so no empire can pay for one from its revenue. You must borrow (section 5.3), and the colony repays you over decades, if it stays loyal. This makes debt and credit part of every expansion decision.
 
 *Today: lanes built by actors, tolls, network upkeep, fleet travel on and off lanes. Colony ships, beacons and dark lanes: phase 3.*
 
@@ -301,7 +313,9 @@ Each phase ends with a complete, balanced, playable game. Phases are in order, b
 - Legibility pass: every number traceable to its causes in one or two clicks. *Done (#5).*
 - **A second company**, so a charter is a choice between bidders. Charter terms (share, length) and renewals. *Done (#3).*
 - **Monopolies hard to change:** establishing one takes great political effort; abandoning one is easier but a large sacrifice (section 5.1). *Done (#4).*
-- Fix what the playtests find.
+- Fix what the playtests find. From the first playtests: nested tooltips (#10), authority out of 100 (#8), a visible pause button and a glowing reminder of what needs an answer (#9).
+- **Budget drains and a tenser late game:** programs (#12) and rising expectations (#13). Unspent money piled up and the game grew easier with time.
+- **Brought forward from phase 3 and 5:** a first version of colonization at an absurd cost, with Ostrevan loans, treasury bonds and credit to pay for it (section 5.3).
 
 **Done when:** the owner enjoys a full game and can say why things happened; the balance check passes with a new bot that plays the companies against each other.
 **Split:** one agent on the second company and charters, the other on guidance and the legibility pass. Different files, few conflicts.
@@ -384,4 +398,8 @@ What comes:
 | 2026-12-17 | The Oru renamed the Khlalomn, kept on probation | The owner worried they are too collective for a game about centralization; section 4.3 makes the case. |
 | 2026-12-17 | Some variants are shared across races | An Antari can be Integrated, for example. Ways of life cross racial lines. |
 | 2026-12-17 | Keep the Khlalomn | The owner accepted the case in section 4.3. Fallback if they play too collective: one choir per city. |
+| 2026-12-18 | Tooltips nest and lock with a middle click, in the style of Crusader Kings III | All information must be reachable without a manual. |
+| 2026-12-18 | Programs: institutions that cost authority to found, far more to abolish, and grow their own bureaucracy | The owner's idea: little budget drains that pile up, a real bureaucratic creep. |
+| 2026-12-18 | Colonization costs an absurd amount; debt and credit are built to pay for it | Forces the player into the system of debt and credit, so whom you owe becomes a political choice. |
+| 2026-12-18 | Rising expectations for colonies and companies | Playtests showed the game getting easier with time. |
 | 2026-12-17 | Monopolies are hard to change | Starting positions give the game its texture. Establishing a monopoly takes great political effort; abandoning one is easier but a large sacrifice. |
