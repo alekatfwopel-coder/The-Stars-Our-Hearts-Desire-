@@ -10,6 +10,7 @@ import { rand } from './rng';
 import { groupsFor, worldGroups } from './peoples';
 import { isClaim } from './claims';
 import type { GameState as G, Pressure } from './types';
+import { companyVoice } from './abroad';
 import { partners, rivalsOf, tie, tieTrade, tiesYear } from './ties';
 
 /** The seat of the Antar in your realm, which the Throne of Antar watches. */
@@ -48,6 +49,7 @@ export function relPress(S: G, g: Government): Pressure[] {
     const f = fleetStr(S);
     add(f >= g.ships ? `Your navy (${r1(f)}) matches its ${g.ships} ships` : `Your navy (${r1(f)}) is weaker than its ${g.ships} ships`, f >= g.ships ? 1 : -1);
   }
+  for (const p of companyVoice(S, g.id)) add(p.t, p.v);
   // Your treaties with its friends and its rivals.
   for (const x of RIVALS) {
     if (x === g.id || !S.neighbours[x].treaty) continue;

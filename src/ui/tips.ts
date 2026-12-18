@@ -14,6 +14,7 @@ import {
   RUNGS, INTEGRATE_COST, INTEGRATE_GW, INTEGRATE_CONSENT,
   BLOCS, GOV_TYPES, COUP_BELOW, COUP_CHANCE, REFORM_COST, REVOLT_BELOW, TERM, age, blocAuth, blocPress, deathChance, reignYears, type BlocId,
   RACES, VARIANTS, groupName, groupSize, mood, moodPress,
+  BRANCHES, HOME_OF, abroadPress, branchIncome,
   RETALIATE, foreignTariff, tariffFactor, tariffOnYou, tariffParts,
   PAIRS, TIE_BREAK, TIE_PACT, borders, tie, tieBase, tieIncome, tiePress,
   EMPIRES, midName, foreignColonies, foreignWorld, outlook, relPress, POLICY, YEAR, GATE_COST, KIT_COST, KIT_SUPPORT_YEARS, OWNER_NAME,
@@ -311,6 +312,17 @@ export function tip(S: GameState, E: Econ, key: string): Tip | null {
     }
     case 'sys': return sysTip(S, E, +arg!);
     case 'emp': return empTip(S, arg as EmpId);
+    case 'abroad': {
+      const co = arg as CoId, B = BRANCHES[co];
+      if (!B) return null;
+      const P = abroadPress(S, co);
+      return {
+        title: `${CO[co].name} abroad`,
+        body: `<p>${lk(B.why)}</p>` + B.where.map((id) => row(EMPIRES[id].short + (HOME_OF[co] === id ? ' (its home)' : ''), `${r1(branchIncome(S, co, id))} cr a year`)).join('')
+          + (P.length ? `<p><b>How your dealings abroad move its opinion of you</b></p>${rows(P)}` : '')
+          + `<p>${lk(`It earns 3 cr a year in each empire, 3 more where you have a trade treaty and 1 more where you open your lanes, less a high tariff and nothing while you are at war there. Each trade treaty there pleases it (+0.5 a year); a quarrel (relations below 25) annoys it (−1), and a war costs 3. What it thinks of you is heard abroad: a tenth of a point of relations a year for every 10 points of opinion above or below 50, twice that in its home.`)}</p>`,
+      };
+    }
     case 'ftar': {
       const g = S.neighbours[arg as Rival];
       if (!g) return null;

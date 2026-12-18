@@ -5,7 +5,7 @@ import {
   score, forces, declarationBlock, frontier, ambition, constituency, creditFrozen, chartersOf, coPower, coPress, cols, dayOfYear, budgetLeft, OVERFLOW, OVERFLOWS, fleetAt, fleetEta, fleetStr, grantLabel, grantVal, holder, hostile, hullStr, imposed, lev,
   levyStr, mercStr, militia, negChance, pirPress, pirateBase, patrolReport, pressures, rate, restoreOdds, sumP, sys, yearOf, PETITIONS,
   FOUNDER, COLONISTS, COLONY_COST, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, voyage, BOND_BLOCK, BOND_YEARS, OST_LOAN, OST_YEARS, bondCost, bondRate, bondRoom, creditPress, debtService, instalment, ostCost, ostRate, ostRefusal, totalDebt,
-  EMPIRES, HOME, REALM, midName, REALM_LANES, DARK_LANES, REGION_BOX, realmWorld, worldsOf, foreignColonies, foreignWorld, currentWorld, canTrade, tradeIncome, dispatchCost, outlook, relPress, POLICY, others, tie, borders, foreignTariff, tariffOnYou, canNap, canOpenLanes, transit, LANES_AT, NAP_AT, NAP_COST,
+  EMPIRES, HOME, REALM, midName, REALM_LANES, DARK_LANES, REGION_BOX, realmWorld, worldsOf, foreignColonies, foreignWorld, currentWorld, canTrade, tradeIncome, dispatchCost, outlook, relPress, POLICY, others, tie, borders, foreignTariff, tariffOnYou, BRANCHES, abroadIncome, tradesIn, canNap, canOpenLanes, transit, LANES_AT, NAP_AT, NAP_COST,
   COMMS, COMMS_LIST, COMMS_COST, COMMS_LOCK, commsBlock,
   OBLS, IMPOSABLE, EMIG, EMIGS, EMIG_COST, EMIG_LOCK, emigBlock,
   RUNGS, INTEGRATE_COST, appointsGov, art, integrateBlock, looser, mayImpose, tighter,
@@ -338,6 +338,7 @@ function company(S: GameState, co: CoId) {
     <div class="row"><span class="tt" data-tip="t:charter">Charters held</span><span>${held.length ? held.map((k) => `${IND[k]} (through year ${thru(S.charters[k]!.until)})`).join(', ') : 'None'}</span></div>
     <div class="row"><span>Lanes owned · toll</span><span>${S.lanes.filter((l) => l.o === co).length} · ${C.toll}%</span></div>
     <div class="row"><span>Works at outposts</span><span>${S.sys.filter((s) => s.dev === co).length}</span></div>
+    <div class="row"><span class="tt" data-tip="abroad:${co}">Trades abroad</span><span>${BRANCHES[co].where.map((id) => esc(EMPIRES[id].short)).join(', ')} · ${r1(abroadIncome(S, co))} cr a year</span></div>
     ${co === 'mer' && creditFrozen(S) ? `<p data-tip="t:leverage">Credit frozen for ${S.flags.squeezeUntil - S.day} days</p>` : ''}
     ${co === 'mer' ? `<div class="row"><span class="tt" data-tip="t:leverage">Leverage over you</span><span>${S.debt ? lev(S).toFixed(1) + '×' : 'None'}</span></div>` : ''}
     <div class="row"><span class="tt" data-tip="weight:${co}">Political weight</span><span>${r0(coPower(S, co))}${co === 'mer' && S.flags.council ? ' · sits on your council' : ''}${co === 'ost' && S.flags.precedence ? ' · precedence honoured' : ''}</span></div>
@@ -515,7 +516,7 @@ function realmPanel(S: GameState, r: RealmWorld) {
   return `<div class="card"><div class="who"><span style="color:${I.color}">${!r.pop ? `Unsettled world claimed by ${esc(midName(r.emp))}` : `${r.cap ? 'Capital' : 'World'} of ${esc(midName(r.emp))}`}</span></div><h2>${esc(r.name)}</h2>${r.desc ? `<p>${esc(r.desc)}</p>` : ''}
     ${r.pop ? row('Population', `about ${mil(r.pop)} million`) + peoples(S, sys(S, r.id)) : `<p>${lk(`No one lives here. ${I.name} claims it as part of the old Hegemony's territory, but has not settled it.`)}</p>`}</div>
     <div class="card"><h2 style="color:${I.color}" data-tip="emp:${r.emp}">${esc(I.name)}</h2><p>${lk(I.desc)}</p>
-    ${row('Government', esc(I.gov))}${row('Peoples', esc(I.peoples))}${row('Worlds settled', `${W.length}, about ${mil(pop)} million people`)}${row('Unsettled worlds it claims', `${claims}`)}
+    ${row('Government', esc(I.gov))}${row('Peoples', esc(I.peoples))}${COS.some((co) => tradesIn(co, g.id)) ? `<div class="row tt" data-tip="abroad:${COS.find((co) => tradesIn(co, g.id))}"><span>Your companies here</span><span>${COS.filter((co) => tradesIn(co, g.id)).map((co) => CO[co].short).join(', ')}</span></div>` : ''}${row('Worlds settled', `${W.length}, about ${mil(pop)} million people`)}${row('Unsettled worlds it claims', `${claims}`)}
     ${(['ships', 'lanes', 'arms'] as const).map((k) => row(IND[k], MODE_LABEL[I.ind[k]])).join('')}
     <div class="row tt" data-tip="ftar:${g.id}"><span>Tariff</span><span>${foreignTariff(g)}%${tariffOnYou(S, g) > foreignTariff(g) ? `, ${tariffOnYou(S, g)}% on your goods` : ''}</span></div>
     ${outlook(g.id).traits.map((t) => `<p class="small">${lk(t)}</p>`).join('')}${later}</div>`;

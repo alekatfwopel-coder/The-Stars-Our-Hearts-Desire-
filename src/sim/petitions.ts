@@ -4,6 +4,7 @@
 import { EMPIRES } from './region';
 import { canTrade, tradeIncome } from './neighbours';
 import { diplomacy } from './diplomacy';
+import { tradesIn } from './abroad';
 import { AID_REASON, BOND_YEARS, CHARTER_YEARS, CO, COS, IND, OBL, IMPOSABLE, PETITION_DAYS, YEAR } from './data';
 import { avail, coOp, coPower, emit, fleetAt, fleetEta, holder, lev, led, live, negChance, note, rateAt, rival, sys } from './core';
 import { award, bid, borrow, changeBlock, changeCost, charterIndustry, grantExemption, creditFrozen, networkPrice, moveFleet, renewFee, settleCharter } from './actions';
@@ -27,12 +28,13 @@ const days = (n: number) => (n === 1 ? '1 day' : `${n} days`);
 
 export const PETITIONS: Record<string, (S: G, p: PetitionParams) => PetitionView> = {
   treaty: (S, p) => {
-    const id = p.realm!, g = S.neighbours[id];
+    const id = p.realm!, g = S.neighbours[id], there = COS.filter((co) => tradesIn(co, id));
+    const urge = there.length ? ` ${there.map((co) => CO[co].short).join(' and ')}, which ${there.length > 1 ? 'trade' : 'trades'} with us, ${there.length > 1 ? 'urge' : 'urges'} you to sign.` : '';
     return {
       who: EMPIRES[id].name, k: 'col', title: 'An offer of reciprocal trade',
-      text: `Relations have reached ${Math.round(g.relations)}. We propose shared customs receipts. Higher tariffs can drive us away. Select our worlds to manage relations.`,
+      text: `Relations have reached ${Math.round(g.relations)}. We propose shared customs receipts. Higher tariffs can drive us away.${urge} Select our worlds to manage relations.`,
       opts: [
-        { l: 'Ratify', ok: canTrade(S, g), h: `10 authority · ${tradeIncome(S, g)} cr a year each`, f: () => diplomacy(S, id, 'trade') },
+        { l: 'Ratify', ok: canTrade(S, g), h: `10 authority · ${tradeIncome(S, g)} cr a year each${there.length ? ` · ${there.map((co) => CO[co].short).join(', ')} opinion +3` : ''}`, f: () => { const r = diplomacy(S, id, 'trade'); if (!r) for (const co of there) coOp(S, co, 3); return r; } },
         { l: 'Decline', h: 'No change', f: () => {} },
       ], d: 1,
     };
