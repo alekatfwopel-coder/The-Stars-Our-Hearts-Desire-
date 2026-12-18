@@ -9,7 +9,7 @@ import { HOME, REALM } from './region';
 import { claimProd } from './claims';
 import { startRegime } from './government';
 
-export const SAVE_VERSION = 29;
+export const SAVE_VERSION = 30;
 
 type Raw = Record<string, unknown> & { v: number };
 
@@ -74,6 +74,8 @@ const MIGRATIONS: Record<number, (s: Raw) => void> = {
   26: (s) => { s.regime = startRegime(); },
   // v28 adds a second kind of government, the constitutional assembly, with blocs of its own.
   // v29 puts every colony on the ladder of autonomy. Colonies that joined under home rule govern themselves.
+  // v30 lets peoples move: an emigration policy, and last year's migration.
+  29: (s) => { s.emig = 'closed'; s.migr = { moved: 0, left: 0, came: 0 }; },
   28: (s) => { for (const x of s.sys as Sys[]) x.rung = x.k === 'col' && x.by === 'ind' && !x.unaligned && !x.compact.duty ? 'autonomous' : 'chartered'; },
   27: (s) => { Object.assign((s.regime as { blocs: object }).blocs, { merchants: 50, colonials: 50 }); },
   20: (s) => { s.overflow = 'relief'; s.navyFund = 0; },

@@ -6,6 +6,7 @@ const KIT_SUPPORT_YEARS = 5;
 import { OBL, ARMS, CO, COMPANY_TOWN_CUT, TRADE_INDS, COLONY_OUTFIT, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, COS, EXPECT_CO, EXPECT_COL, FLEET_SPEED, PROG, PROG_RAMP, YEAR } from './data';
 import type { CoId, CoIncome, CostKey, Econ, EventType, GameState as G, IndKey, Lane, Mode, Obl, Owner, Pressure, ProgKey, RevKey, Sys, Tone } from './types';
 import { RUNGS } from './autonomy';
+import { peoplePress } from './migration';
 
 export const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 export const sys = (S: G, i: number): Sys => S.sys[i];
@@ -281,6 +282,7 @@ export function pressures(S: G, c: Sys, E?: Econ): Pressure[] {
   }
   if (S.war) push('War weariness', -1);
   if (S.regime.type === 'assembly') push('Its deputies sit in your assembly', 2);
+  for (const p of peoplePress(S, c)) push(p.t, p.v);
   if (RUNGS[c.rung].gw) push(`${RUNGS[c.rung].why} (${RUNGS[c.rung].name.toLowerCase()})`, RUNGS[c.rung].gw);
   if (c.gov.patron) push(`Governor allied with ${CO[c.gov.patron].short}`, (S.co[c.gov.patron].op - 50) / 50);
   if (c.by === 'mer' || c.by === 'ost') {

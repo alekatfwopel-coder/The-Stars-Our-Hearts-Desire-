@@ -77,7 +77,7 @@ export const groupSize = (s: Sys, x: Group) => s.pop * x.share;
 /**
  * Why a group feels as it does: the world's goodwill, then a lean by people. Antar resent head taxes and levies, and
  * they watch how the Throne of Antar sees you; a great house holding a charter honours them. Voidborn mind your tolls.
- * A people who are a minority on the world feel the centre less. Today mood is shown; it moves nothing.
+ * A people who are a minority on the world feel the centre less. A people's own lean pulls its world's goodwill, and an unhappy people leaves (migration.ts).
  */
 export function moodPress(S: G, s: Sys, x: Group): Pressure[] {
   const P: Pressure[] = [{ t: `Goodwill of ${s.name}`, v: s.gw }];
@@ -89,6 +89,7 @@ export function moodPress(S: G, s: Sys, x: Group): Pressure[] {
     if (Math.abs(t - 50) >= 5) P.push({ t: 'How the Throne of Antar sees you', v: Math.round((t - 50) / 5) });
   }
   if (x.vars.includes('voidborn') && S.toll > 12) P.push({ t: 'Your lane tolls', v: -Math.round((S.toll - 12) / 2) });
+  if ((x.vars.includes('voidborn') || x.vars.includes('unhoused')) && S.emig === 'free') P.push({ t: 'Free to come and go', v: 5 });
   if (x.vars.includes('adapted') && s.found >= 0) P.push({ t: 'Pride in the world they made', v: 3 });
   if (x.share < 0.2) P.push({ t: `A small minority on ${s.name}`, v: -3 });
   return P;

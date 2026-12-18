@@ -20,4 +20,5 @@ export * from './lanes';
 export * from './claims';
 export * from './government';
 export * from './autonomy';
+export * from './migration';
 export { rand } from './rng';

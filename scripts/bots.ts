@@ -44,6 +44,7 @@ export const BOTS: Record<string, Bot> = {
   /** Says yes to everything, buys some ships, props up the unhappiest colony, funds colonial relief. Ends up chartering. */
   charterer: (S) => {
     program(S, 'welfare');
+    if (S.emig !== 'recruit' && S.auth >= 30) run(S, { type: 'emigration', to: 'recruit' });
     answerAll(S, (t) => (t === 'loan' && S.debt > 100) || (t === 'lobby' && S.fleet.ships.length >= 8) ? 1 : 0);
     const low = lowest(S);
     if (low && low.gw < 45 && avail(S) >= 40) run(S, { type: 'grant', id: low.id });
@@ -75,6 +76,7 @@ export const BOTS: Record<string, Bot> = {
    */
   liberal: (S) => {
     opener(S, ['ships', 'arms', 'lanes', 'colonies']);
+    if (S.emig !== 'free' && Object.values(S.ind).every((m) => m === 'open')) run(S, { type: 'emigration', to: 'free' }); // and lets people move freely
     if (S.regime.type === 'monarchy' && Object.values(S.ind).every((m) => m === 'open') && S.auth >= 60) run(S, { type: 'reform' });
   },
 
@@ -91,6 +93,7 @@ export const BOTS: Record<string, Bot> = {
    */
   expander: (S) => {
     opener(S, ['ships', 'arms', 'lanes', 'colonies']);
+    if (S.emig !== 'recruit' && S.auth >= 30) run(S, { type: 'emigration', to: 'recruit' }); // companies ship the unhappy to the frontier
     if (S.overflow !== 'debt') run(S, { type: 'overflow', to: 'debt' });
     if (totalDebt(S) < S.lastRev) settle(S, 99, true);
     const free = S.sys.find((s) => s.unaligned && !s.sec); // and invites free settlements to join
