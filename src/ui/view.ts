@@ -5,7 +5,7 @@ import {
   score, chartersOf, coPower, coPress, cols, dayOfYear, eff, fleetAt, fleetEta, fleetStr, grantVal, holder, hostile, hullStr, imposed, laneCheck, lev,
   levyStr, mercStr, militia, negChance, pirPress, pressures, rate, restoreOdds, sumP, sys, yearOf, PETITIONS,
   FOUNDER, COLONISTS, COLONY_COST, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, voyage, BOND_BLOCK, BOND_YEARS, OST_LOAN, OST_YEARS, bondCost, bondRate, bondRoom, creditPress, debtService, instalment, ostCost, ostRate, ostRefusal, totalDebt,
-  EMPIRES, HOME, REALM, midName, REALM_LANES, DARK_LANES, darkOf, REGION_BOX, realmWorld, worldsOf,
+  EMPIRES, HOME, REALM, midName, REALM_LANES, DARK_LANES, darkOf, REGION_BOX, realmWorld, worldsOf, settledOf,
   type ProgKey, type CoId, type EmpId, type Econ, type EventType, type GameState, type IndKey, type Obl, type Pressure, type RealmWorld, type Sys,
 } from '../sim';
 import { nextHint } from './guide';
@@ -81,7 +81,7 @@ const FAR = 1.8;
 export const world = (S: GameState, id: number): Sys | RealmWorld | undefined => S.sys[id] ?? realmWorld(id);
 const darkLine = (a: { x: number; y: number }, b: { x: number; y: number }, s: number) =>
   `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#c9b98f" stroke-opacity=".6" stroke-width="${(2.2 * s).toFixed(1)}" stroke-dasharray="${(7 * s).toFixed(1)} ${(7 * s).toFixed(1)}"/>`;
-const realmRad = (r: RealmWorld) => (r.cap ? 13 : Math.min(11, 5 + r.pop / 2));
+const realmRad = (r: RealmWorld) => (r.cap ? 13 : r.pop ? Math.min(11, 5 + r.pop / 2) : 6);
 const empName = (e: EmpId, s: number) => { const [x, y] = EMPIRES[e].label; return `<text class="emp" x="${x}" y="${y}" text-anchor="middle" style="fill:${EMPIRES[e].color};font-size:${(20 * s).toFixed(0)}px">${esc(EMPIRES[e].name.toUpperCase())}</text>`; };
 
 /**
@@ -97,7 +97,7 @@ export function mapBg(S: GameState, ui: UI) {
     + '<ellipse cx="-700" cy="-300" rx="700" ry="420" fill="url(#neb)" opacity=".7"/><ellipse cx="1700" cy="1000" rx="650" ry="380" fill="url(#neb)" opacity=".6"/><ellipse cx="1600" cy="-500" rx="600" ry="300" fill="url(#neb2)" opacity=".6"/>');
   W.push(STARS.map((t) => `<circle cx="${t[0].toFixed(0)}" cy="${t[1].toFixed(0)}" r="${(t[2] * Math.sqrt(s)).toFixed(2)}" fill="#fff" opacity="${t[3].toFixed(2)}"/>`).join(''));
   const others = (Object.keys(EMPIRES) as EmpId[]).filter((e) => e !== HOME);
-  for (const e of others) W.push(`<g fill="${EMPIRES[e].color}" opacity=".1">${worldsOf(e).map((r) => `<circle cx="${r.x}" cy="${r.y}" r="175"/>`).join('')}</g>`);
+  for (const e of others) W.push(`<g fill="${EMPIRES[e].color}" opacity=".1">${settledOf(e).map((r) => `<circle cx="${r.x}" cy="${r.y}" r="175"/>`).join('')}</g>`);
   for (const [i, j] of DARK_LANES) {
     if (S.sys[i] && S.sys[j]) continue; // dark lanes in your realm are drawn live, in map()
     const a = world(S, i)!, b = world(S, j)!;
@@ -110,8 +110,9 @@ export function mapBg(S: GameState, ui: UI) {
   if (far) for (const e of others) W.push(empName(e, s));
   for (const r of REALM) {
     const rr = realmRad(r), c = r.emp ? EMPIRES[r.emp].color : '#9eabb3';
-    const g = `<circle r="${rr}" fill="${c}" fill-opacity="${r.emp ? 0.55 : 0.25}" stroke="${c}" stroke-width="1.5"/>${r.cap ? `<circle r="${rr + 5}" fill="none" stroke="${c}" stroke-width="2" stroke-opacity=".8"/>` : ''}`;
-    const sub = r.emp ? EMPIRES[r.emp].short : 'Free world';
+    const g = !r.pop ? `<circle r="${rr}" fill="#ffffff08" stroke="${c}" stroke-opacity=".6" stroke-width="1.5" stroke-dasharray="3 4"/>`
+      : `<circle r="${rr}" fill="${c}" fill-opacity="${r.emp ? 0.55 : 0.25}" stroke="${c}" stroke-width="1.5"/>${r.cap ? `<circle r="${rr + 5}" fill="none" stroke="${c}" stroke-width="2" stroke-opacity=".8"/>` : ''}`;
+    const sub = !r.pop ? `Unsettled · ${EMPIRES[r.emp!].short} claim` : r.emp ? EMPIRES[r.emp].short : 'Free world';
     W.push(`<g class="sys realm" data-a="sel" data-id="${r.id}" data-tip="sys:${r.id}" transform="translate(${r.x},${r.y}) scale(${s.toFixed(3)})" role="button" aria-label="${esc(r.name)}">${g}<circle class="hit" r="30"/><text class="lbl" y="${rr + 26}" text-anchor="middle">${esc(r.name)}</text>${far ? '' : `<text class="sub" y="${rr + 47}" text-anchor="middle">${esc(sub)}</text>`}</g>`);
   }
   return W.join('');
@@ -397,11 +398,11 @@ function realmPanel(r: RealmWorld) {
   const later = '<p class="small">Rival empires and free worlds don\'t act yet in this version of the game. They are on the map so you can see the region your realm shares. Dealings with them come later.</p>';
   if (!r.emp) return `<div class="card"><div class="who"><span>Free world</span></div><h2>${esc(r.name)}</h2><p>${esc(r.desc ?? '')}</p>
     ${row('Population', `about ${r.pop} million`)}${row('Belongs to', 'no empire')}${later}</div>`;
-  const I = EMPIRES[r.emp], W = worldsOf(r.emp), pop = W.reduce((a, x) => a + x.pop, 0);
-  return `<div class="card"><div class="who"><span style="color:${I.color}">${r.cap ? 'Capital' : 'World'} of ${esc(midName(r.emp))}</span></div><h2>${esc(r.name)}</h2>${r.desc ? `<p>${esc(r.desc)}</p>` : ''}
-    ${row('Population', `about ${r.pop} million`)}</div>
+  const I = EMPIRES[r.emp], W = settledOf(r.emp), pop = W.reduce((a, x) => a + x.pop, 0), claims = worldsOf(r.emp).length - W.length;
+  return `<div class="card"><div class="who"><span style="color:${I.color}">${!r.pop ? `Unsettled world claimed by ${esc(midName(r.emp))}` : `${r.cap ? 'Capital' : 'World'} of ${esc(midName(r.emp))}`}</span></div><h2>${esc(r.name)}</h2>${r.desc ? `<p>${esc(r.desc)}</p>` : ''}
+    ${r.pop ? row('Population', `about ${r.pop} million`) : `<p>${lk(`No one lives here. ${I.name} claims it as part of the old Hegemony's territory, but has not settled it.`)}</p>`}</div>
     <div class="card"><h2 style="color:${I.color}" data-tip="emp:${r.emp}">${esc(I.name)}</h2><p>${lk(I.desc)}</p>
-    ${row('Government', esc(I.gov))}${row('Peoples', esc(I.peoples))}${row('Worlds', `${W.length}, about ${pop} million people`)}
+    ${row('Government', esc(I.gov))}${row('Peoples', esc(I.peoples))}${row('Worlds settled', `${W.length}, about ${pop} million people`)}${row('Unsettled worlds it claims', `${claims}`)}
     ${(['ships', 'lanes', 'arms'] as const).map((k) => row(IND[k], MODE_LABEL[I.ind[k]])).join('')}${later}</div>`;
 }
 
