@@ -27,13 +27,16 @@ export const antariNetwork = (S: G, id: Rival) => Math.round(Math.min(NETWORK_MA
 
 export const beacons = (S: G) => S.flags.beacons ?? 0;
 /** Every dark lane relit is an Antari beacon burning again: the Antari realms notice, and every Antari in your realm remembers. */
-export function beaconLit(S: G) {
-  S.flags.beacons = beacons(S) + 1;
+export function beaconLit(S: G, count = 1) {
+  S.flags.beacons = beacons(S) + count;
+  const gains: string[] = [];
   for (const [id, v] of [['throne', BEACON_THRONE], ['houses', BEACON_HOUSES]] as const) {
-    const g = S.neighbours[id];
-    if (S.war?.enemy !== id) g.relations = Math.min(100, g.relations + v);
+    const g = S.neighbours[id], before = g.relations;
+    if (S.war?.enemy !== id) g.relations = Math.min(100, before + count * v);
+    if (g.relations > before) gains.push(`${EMPIRES[id].short} +${Number((g.relations - before).toFixed(1))}`);
   }
-  return `An old Antari beacon burns again: ${EMPIRES.throne.short} +${BEACON_THRONE}, ${EMPIRES.houses.short} +${BEACON_HOUSES}.`;
+  const what = count === 1 ? 'An old Antari beacon burns again' : `${count} old Antari beacons burn again`;
+  return what + (gains.length ? '. ' + gains.join(', ') : '') + '.';
 }
 
 /** The honours you have paid the Antar, each worth more to them than it costs. */

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { antariNetwork, antariShare, beaconLit, beacons, breed, foreignYear, groupsFor, moodPress, newGame, realmAntari, relPress, run, sys, tradeIncome, worldGroups, YEAR, advance } from '../src/sim';
+import { antariNetwork, antariShare, beaconLit, beacons, lightGate, breed, foreignYear, groupsFor, moodPress, newGame, realmAntari, relPress, run, sys, tradeIncome, worldGroups, YEAR, advance } from '../src/sim';
 
 it('lets Antari worlds grow at half the pace of human ones', () => {
   const S = newGame(1), velan = sys(S, 3), tarrow = sys(S, 1);
@@ -50,4 +50,30 @@ it('remembers every dark beacon relit', () => {
   S.budget += 500;
   if (!run(S, { type: 'relight', a: d.a, b: d.b })) expect(beacons(S)).toBe(1);
   advance(S, YEAR);
+});
+
+it('credits every dark stretch woken by a gateway, including its nearest link', () => {
+  const S = newGame(11);
+  run(S, { type: 'gateway', id: 4 }); // Dunmore links to Hearth along the Old Trunk.
+  expect(beacons(S)).toBe(0);
+  advance(S, S.voyages[0].arrive);
+  expect(beacons(S)).toBe(1);
+  expect(S.log[0].t).toContain('Antari beacon');
+
+  const T = newGame(11);
+  lightGate(T, 15, 'mer'); // Ember has no lit neighbour on the trunk yet.
+  expect(beacons(T)).toBe(0);
+  lightGate(T, 4, 'mer'); // Hearth to Dunmore and Dunmore to Ember.
+  expect(beacons(T)).toBe(2);
+  expect(T.neighbours.throne.relations).toBe(newGame(11).neighbours.throne.relations + 6);
+});
+
+it('reports only the relations actually gained from restoration', () => {
+  const S = newGame(11);
+  S.neighbours.throne.relations = 99;
+  S.neighbours.houses.relations = 100;
+  const message = beaconLit(S);
+  expect(message).toContain('+1');
+  expect(message).not.toContain('+2');
+  expect(S.neighbours.throne.relations).toBe(100);
 });

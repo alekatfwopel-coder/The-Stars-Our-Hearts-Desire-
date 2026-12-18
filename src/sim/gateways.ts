@@ -4,6 +4,7 @@
 import { CO, COLONY_COST, COLONY_OUTFIT, FLEET_SPEED, YEAR } from './data';
 import { addLane, dist, fleetRoute, holder, laneOf, note, sys } from './core';
 import type { CoId, Econ, GameState as G, Owner, Sys } from './types';
+import { beaconLit } from './antar';
 import { isClaim } from './claims';
 
 /** A gateway, ready to light. */
@@ -56,8 +57,9 @@ export function lightGate(S: G, id: number, o: Owner) {
   s.gate = true;
   if (near && !laneOf(S, id, near.id)) addLane(S, { a: near.id, b: id, o });
   for (const w of woke) if (!laneOf(S, id, w.id)) addLane(S, { a: w.id, b: id, o });
+  const credit = woke.length ? ' ' + beaconLit(S, woke.length) : '';
   const also = woke.filter((w) => w !== near).map((w) => w.name);
-  note(S, `${OWNER_NAME[o]} gateway at ${s.name} is lit${near ? `, linked to ${near.name}` : ''}.${also.length ? ` It woke the Old Trunk to ${also.join(' and ')}.` : ''}`, o === 'state' ? 'good' : 'info');
+  note(S, `${OWNER_NAME[o]} gateway at ${s.name} is lit${near ? `, linked to ${near.name}` : ''}.${also.length ? ` It woke the Old Trunk to ${also.join(' and ')}.` : ''}${credit}`, o === 'state' ? 'good' : 'info');
 }
 
 /** Send a ship. Colonists on board mark the world as being settled, as before. */
