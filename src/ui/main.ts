@@ -1,5 +1,8 @@
 // Entry point: game loop, input handling and saving. Rendering lives in view.ts.
 import './style.css';
+import './hearth.css';
+import { seals } from './insignia';
+document.getElementById('crest')!.innerHTML = seals[0];
 import * as sim from '../sim';
 import { DAYS_PER_SECOND, REGION_BOX, econ, migrate, newGame, type CoId, type Rival, type DiplomaticOrder, type Command, type EventType, type GameState, type IndKey, type Mode, type Obl, type ProgKey } from '../sim';
 import * as V from './view';
@@ -59,6 +62,7 @@ function put(id: string, html: string) {
 }
 function renderTop() {
   const E = econ(S);
+  put('layers', V.layers(ui));
   put('clock', V.clock(S, ui));
   put('stats', V.stats(S));
   put('map-bg', V.mapBg(S, ui));
@@ -72,6 +76,7 @@ function renderTop() {
 }
 function renderPanel(E = econ(S)) {
   ui.attn.pets = ui.attn.pets.filter((id) => S.pets.some((p) => p.id === id)); // answered ones stop glowing
+  $('panel').dataset.tab = ui.tab;
   put('tabs', V.tabs(S, ui));
   put('panel', V.panel(S, ui, E));
   const md = $('modal');
@@ -83,7 +88,9 @@ function renderPanel(E = econ(S)) {
 /** Bring a card into view: inside the side panel when it scrolls on its own (wide screens), else the page. */
 function scrollPanel(id: string) {
   const el = document.getElementById(id), pn = $('panel');
-  if (id === 'top') { pn.scrollTop = 0; return; }
+  if (id === 'top') { pn.scrollTop = 0;
+    if (matchMedia('(max-width:980px)').matches) $('tabs').scrollIntoView({ block: 'start' });
+    return; }
   if (!el) return;
   if (pn.scrollHeight > pn.clientHeight + 1) pn.scrollTo({ top: pn.scrollTop + el.getBoundingClientRect().top - pn.getBoundingClientRect().top - 8, behavior: 'smooth' });
   else el.scrollIntoView({ block: 'start', behavior: 'smooth' });
@@ -226,6 +233,9 @@ const A: Record<string, (d: Data) => string | undefined | void> = {
     else if (d.z === 'out') zoomCentre(1.5);
     else { ui.view = d.z === 'home' ? { ...V.HOME_VIEW } : { x: REGION_BOX.x, y: REGION_BOX.y, w: REGION_BOX.w }; setView(); }
   },
+  atlas: () => { window.scrollTo({ top: 0 }); },
+  layer: (d) => { ui.layer = d.layer as V.UI['layer']; },
+  voice: (d) => { ui.voice = d.voice as V.UI['voice']; },
   tab: (d) => { ui.tab = d.t as V.Tab; ui.scrollTo = d.f ?? 'top'; },
   hintok: (d) => { ui.seen.push(d.h!); saveGuide(); },
   hintgo: (d) => {
@@ -233,7 +243,7 @@ const A: Record<string, (d: Data) => string | undefined | void> = {
     ui.tab = d.t as V.Tab; ui.scrollTo = d.f ?? 'top';
     if (d.id) { ui.sel = +d.id; reveal(ui.sel); }
   },
-  hintoff: () => { ui.hints = false; saveGuide(); return 'Hints are off. You can turn them back on under Log & settings.'; },
+  hintoff: () => { ui.hints = false; saveGuide(); return 'Hints are off. You can turn them back on under Journal.'; },
   hintsagain: () => { ui.seen = []; ui.hints = true; saveGuide(); return 'Hints will appear again as they become relevant.'; },
   ind: (d) => {
     const k = d.k as IndKey;
@@ -245,7 +255,7 @@ const A: Record<string, (d: Data) => string | undefined | void> = {
   nobids: () => { ui.bids = null; },
   ans: (d) => { cmd({ type: 'answer', id: +d.id!, i: +d.i! }); },
   fleet: (d) => cmd({ type: 'fleet', to: +d.id! }),
-  pick: (d) => { ui.pick = +d.id!; ui.pickTo = null; return 'Now tap the other end on the map.'; },
+  pick: (d) => { ui.pick = +d.id!; ui.pickTo = null; if (matchMedia('(max-width:980px)').matches) $('map').scrollIntoView(); return 'Now tap the other end on the map.'; },
   cancelPick: () => { ui.pick = ui.pickTo = null; },
   relight: (d) => cmd({ type: 'lane', a: +d.id!, b: +d.to! }),
   build: () => { const m = cmd({ type: 'lane', a: ui.pick!, b: ui.pickTo! }); if (!m) { ui.sel = ui.pickTo!; ui.pick = ui.pickTo = null; } return m; },

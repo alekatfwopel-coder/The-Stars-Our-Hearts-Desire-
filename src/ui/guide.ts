@@ -19,14 +19,14 @@ const RULES: Rule[] = [
     text: "Colonies, two companies and private haulers run the Hearth cluster's economy for their own reasons. You set the rules, answer their requests and keep the colonies from breaking away. The game is paused: press Space or Resume when you're ready.",
   }),
   (S) => (S.pets.length ? {
-    id: 'desk', title: 'Requests wait on your desk',
+    id: 'desk', title: 'Requests wait in the Council',
     text: 'Each option shows what it will do. Answer before the deadline, or the cautious option is taken for you. Think twice before granting a charter: an industry stays as it is for years once you change it.',
-    go: { label: 'Show the desk', tab: 'pet' },
+    go: { label: 'Open the Council', tab: 'pet' },
   } : null),
   (S) => (S.day >= 20 ? {
     id: 'policy', title: 'Who runs what',
-    text: "The policy panel shows who runs shipbuilding, hyperlanes and arms, what each choice earns and costs you, and what each company thinks of you. You start with state monopolies everywhere. Changing that takes authority and can't be undone quickly.",
-    go: { label: 'Open policy', tab: 'pol' },
+    text: "The Chancery shows who runs shipbuilding, hyperlanes and arms, what each choice earns and costs you, and what each company thinks of you. You start with state monopolies everywhere. Changing that takes authority and can't be undone quickly.",
+    go: { label: 'Open the Chancery', tab: 'pol' },
   } : null),
   (S) => {
     const c = cols(S).find((x) => !x.sec && x.gw < 30);
@@ -55,7 +55,7 @@ const RULES: Rule[] = [
   (S) => (S.pets.some((p) => p.type === 'renew') ? {
     id: 'renew', title: 'A charter is running out',
     text: "This is the cheapest moment to change who runs an industry: renewing, handing it to the other company or opening the market costs no authority now.",
-    go: { label: 'Show the desk', tab: 'pet' },
+    go: { label: 'Open the Council', tab: 'pet' },
   } : null),
   (S) => (S.day % YEAR >= YEAR - 60 && avail(S) >= 40 ? {
     id: 'year', title: 'The year ends with money unspent',
