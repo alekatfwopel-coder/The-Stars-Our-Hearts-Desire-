@@ -358,7 +358,7 @@ export function tip(S: GameState, E: Econ, key: string): Tip | null {
 }
 
 const REV: Record<string, [string, string]> = {
-  customs: ['Treaty receipts', 'Each trade partner pays 6 plus a tenth of relations per year, scaled by its shipbuilding efficiency and by its tariff on your goods (a 10% tariff leaves it as it is, each point less adds 2%, each point more takes 2%). Relations below 40 end a pact. With state lanes, the tolls paid by foreign traders you let onto your lanes count here too.'],
+  customs: ['Treaty receipts', 'Each trade partner pays 6 plus a tenth of relations per year, scaled by its shipbuilding efficiency and by its tariff on your goods (a 10% tariff leaves it as it is, each point less adds 2%, each point more takes 2%). Relations below 40 end a pact. With state lanes, the tolls paid by foreign traders you let onto your lanes count here too. Antari traders add up to 5 cr a year to a treaty with an Antari realm, by how many Antar you have.'],
   core: ['Core taxes at Hearth', 'Taxes from the capital itself. They are always yours, and grow with Hearth\'s output.'],
   duty: ['Trade duties', 'The tariff on trade through colonies and outposts. Colonies only pay part of it when duties are outside their compact, and none at free ports.'],
   head: ['Head tax', 'Collected where you impose it, from each colonist.'],

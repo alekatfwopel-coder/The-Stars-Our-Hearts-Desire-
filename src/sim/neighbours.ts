@@ -2,6 +2,7 @@
 import { EMPIRES, HOME, REALM, worldsOf, type EmpId, type RealmWorld } from './region';
 import type { GameState as G, Mode, Pressure } from './types';
 import { MINT_TRAIT } from './mint';
+import { antariNetwork } from './antar';
 
 export type Rival = Exclude<EmpId, 'hearth'>;
 export const RIVALS = (Object.keys(EMPIRES) as EmpId[]).filter((e): e is Rival => e !== HOME);
@@ -120,7 +121,7 @@ export const tariffOnYou = (S: G, g: Government) => foreignTariff(g) + (S.tariff
 /** How much of a trade treaty's value survives a tariff: 1.08 at 6%, 0.96 at 12%, 0.78 at 21%. */
 export const tariffFactor = (t: number) => Math.max(0.6, Math.min(1.2, 1.2 - t / 50));
 /** What a trade treaty with a government earns you, and it, each year: less the higher its tariff on your goods. */
-export const tradeIncome = (S: G, g: Government) => Math.round(openness(g) * (6 + g.relations / 10) * tariffFactor(tariffOnYou(S, g)));
+export const tradeIncome = (S: G, g: Government) => Math.round(openness(g) * (6 + g.relations / 10) * tariffFactor(tariffOnYou(S, g))) + antariNetwork(S, g.id);
 /** Tolls a government's traders pay on your lanes a year once you open them to it. They go to whoever runs your lanes. */
 export const transit = (g: Government) => (g.lanes ? Math.round(5 * openness(g)) : 0);
 export const customs = (S: G) => RIVALS.reduce((a, id) => a + (S.neighbours[id].treaty ? tradeIncome(S, S.neighbours[id]) : 0) + (S.ind.lanes === 'state' ? transit(S.neighbours[id]) : 0), 0);
