@@ -2,7 +2,7 @@
 // month of game time. They are deliberately simple: the point is to catch a
 // single strategy becoming dominant, not to play well. Like the player, they act only through commands (run).
 import { integrateBlock,
-  avail, bid, openWorld, totalDebt, gateBlock, GATE_COST, BOND_BLOCK, bondRoom, chartersOf, COLONY_COST, OST_LOAN, ostRefusal, PROG, voyage, newGame, advance, rival, run, score, YEAR, type CoId, type GameState, type IndKey, type Petition,
+  avail, bid, openWorld, totalDebt, gateBlock, GATE_COST, BOND_BLOCK, bondRoom, chartersOf, COLONY_COST, OST_LOAN, ostRefusal, PROG, voyage, newGame, advance, rival, run, score, YEAR, type CoId, type GameState, type IndKey, type Petition, type Rung,
 } from '../src/sim';
 
 export type Bot = (S: GameState) => void;
@@ -139,10 +139,19 @@ export const BOTS: Record<string, Bot> = {
 
 export function playGame(bot: Bot, seed: number) {
   const S = newGame(seed);
+  // Moves on the ladder of autonomy, seen month by month: toward home rule (down) and toward the core (up).
+  const rung: Record<number, Rung> = {}, ladder = { down: 0, up: 0 };
   while (!S.over) {
     bot(S);
     advance(S, 30);
     S.events.length = 0;
+    for (const c of S.sys) if (c.k === 'col' && !c.sec && !c.unaligned) {
+      const was = rung[c.id];
+      if (was && was !== c.rung) ladder[RANK[c.rung] > RANK[was] ? 'down' : 'up']++;
+      rung[c.id] = c.rung;
+    }
   }
-  return { result: S.over!.t, ...score(S), years: Math.round(S.day / YEAR), worlds: S.sys.filter((s) => s.owner === S.player).length, colonies: S.ind.colonies };
+  return { result: S.over!.t, ...score(S), years: Math.round(S.day / YEAR), worlds: S.sys.filter((s) => s.owner === S.player).length, colonies: S.ind.colonies, gov: S.regime.type, ladder };
 }
+/** Rungs from the most governed to the least; a puppet counts as most governed. */
+const RANK: Record<Rung, number> = { puppet: 0, core: 0, chartered: 1, autonomous: 2, protectorate: 3 };
