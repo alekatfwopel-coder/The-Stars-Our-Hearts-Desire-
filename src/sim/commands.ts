@@ -7,12 +7,15 @@ import {
   repay, requestLoan, restore, setIndustry, setRate, takeAdvance, toggleImposition, type Msg,
 } from './actions';
 import { borrowOst, issueBonds, redeem } from './credit';
+import { diplomacy, type DiplomaticOrder } from './diplomacy';
+import type { Rival } from './neighbours';
 import { newGame } from './data';
 import { answer, seekAccession } from './petitions';
 import { advance } from './tick';
 import type { CoId, GameState as G, IndKey, Mode, Obl, ProgKey } from './types';
 
 const HANDLERS = {
+  diplomacy: (S: G, a: { id: Rival; order: DiplomaticOrder }) => diplomacy(S, a.id, a.order),
   industry: (S: G, a: { k: IndKey; mode: Mode }) => setIndustry(S, a.k, a.mode),
   charter: (S: G, a: { k: IndKey; co: CoId }) => charterIndustry(S, a.k, a.co),
   answer: (S: G, a: { id: number; i: number }) => { answer(S, a.id, a.i); return undefined; },

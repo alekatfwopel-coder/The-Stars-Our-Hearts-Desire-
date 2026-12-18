@@ -8,6 +8,8 @@ import {
 } from './core';
 import { expirePetitions, addPetition, maybePetition } from './petitions';
 import { bondRate, creditDaily, rollOver } from './credit';
+import { foreignYear } from './diplomacy';
+import { RIVALS, pactThreshold } from './neighbours';
 import { localProjects } from './governors';
 import { creditFrozen, land } from './actions';
 import { pickIndex, rand } from './rng';
@@ -207,6 +209,15 @@ function monthly(S: G, E: Econ) {
 }
 
 function yearEnd(S: G) {
+  foreignYear(S);
+  if (S.day % (4 * YEAR) === 0) {
+    const partner = RIVALS.map(id => S.neighbours[id]).filter(g => !g.treaty && g.relations >= pactThreshold && !S.flags['asked_' + g.id])
+      .sort((a, b) => b.relations - a.relations)[0];
+    if (partner) {
+      S.flags['asked_' + partner.id] = 1;
+      addPetition(S, 'treaty', { realm: partner.id });
+    }
+  }
   localProjects(S);
   S.auth = clamp(S.auth + sumP(authPress(S)), 0, AUTH_MAX);
   for (const P of Object.values(S.progs)) P!.over *= 1 + PROG_CREEP; // bureaucratic creep

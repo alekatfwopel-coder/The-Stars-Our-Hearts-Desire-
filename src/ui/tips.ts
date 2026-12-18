@@ -8,7 +8,7 @@ import {
   AUTH_COST, AUTH_MAX, CHARTER_YEARS, PROG, PROG_CREEP, abolishCost, fundingAt, progE, progFunding, progMaturity, CO, IND, IND_INFO, LOCK_YEARS, MODE_LABEL, OBL, PETITION_DAYS, TRAIT, armsTerms, authPress,
   avail, changeCost, coPress, consentPress, eff, patrolReport, fleetStr, hullStr, imposed, lev, levyStr, mercStr, militia, negChance, negPress, pirPress,
   powerPress, pressures, rate, score, standing, ratePress, sumP, sys, FOUNDER, BOND_BLOCK, BOND_YEARS, COLONISTS, COLONY_COST, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, voyage, DEFAULT_YEARS, OST_LOAN, OST_MIN_OP, OST_YEARS, bondRate, creditPress, debtService, ostRate, totalDebt,
-  EMPIRES, midName, settledOf, realmWorld,
+  EMPIRES, midName, foreignColonies, foreignWorld,
   type CoId, type EmpId, type Econ, type GameState, type IndKey, type Pressure, type ProgKey,
 } from '../sim';
 import { esc } from './view';
@@ -222,12 +222,13 @@ export function tip(S: GameState, E: Econ, key: string): Tip | null {
       };
     }
     case 'sys': return sysTip(S, E, +arg!);
-    case 'emp': return empTip(arg as EmpId);
+    case 'emp': return empTip(S, arg as EmpId);
   }
   return null;
 }
 
 const REV: Record<string, [string, string]> = {
+  customs: ['Treaty receipts', 'Each trade partner pays 6 plus a tenth of relations per year, scaled by its shipbuilding efficiency and rounded. Relations below 40 end a pact.'],
   core: ['Core taxes at Hearth', 'Taxes from the capital itself. They are always yours, and grow with Hearth\'s output.'],
   duty: ['Trade duties', 'The tariff on trade through colonies and outposts. Colonies only pay part of it when duties are outside their compact, and none at free ports.'],
   head: ['Head tax', 'Collected where you impose it, from each colonist.'],
@@ -239,6 +240,7 @@ const REV: Record<string, [string, string]> = {
   outposts: ['State outposts', 'Each state outpost pays you 12 cr a year.'],
 };
 const COST: Record<string, [string, string]> = {
+  infrastructure: ['Frontier and port upkeep', 'Each colony beyond the first three adds to shared infrastructure costs (twice the extra count to the power 1.5). Ports also cost 1.5% of trade above 800 per year.'],
   supply: ['Blockade supply', 'Keeping a ship at the Maw costs 3 cr extra a year. Return to a member port to replenish stores.'],
   fleet: ['Fleet upkeep', 'Each warship costs 5 cr a year.'],
   lanes: ['Lane administration', 'Running state lanes. Each lane you run costs more than the last.'],
@@ -253,20 +255,20 @@ const COST: Record<string, [string, string]> = {
 };
 
 /** Another empire, as far as you know it. */
-function empTip(e: EmpId): Tip | null {
+function empTip(S: GameState, e: EmpId): Tip | null {
   const I = EMPIRES[e];
   if (!I) return null;
-  const W = settledOf(e);
+  const W = foreignColonies(S, e);
   return {
     title: I.name,
-    body: row('Government', esc(I.gov)) + row('Peoples', esc(I.peoples)) + (W.length ? row('Worlds settled', `${W.length}, about ${W.reduce((a, r) => a + r.pop, 0)} million people`) : '')
+    body: (e === 'hearth' ? '' : '<p>Send an embassy once every two years. Tariffs up to 12% add one relation a year, up to 20% cost one, higher rates cost three. Trade adds one and ends below 40 relations.</p>') + row('Government', esc(I.gov)) + row('Peoples', esc(I.peoples)) + (W.length ? row('Worlds settled', `${W.length}, about ${W.reduce((a, r) => a + r.pop, 0)} million people`) : '')
       + (['ships', 'lanes', 'arms'] as const).map((k) => row(IND[k], MODE_LABEL[I.ind[k]])).join('') + `<p>${lk(I.desc)}</p>`,
   };
 }
 
 function sysTip(S: GameState, E: Econ, id: number): Tip | null {
   if (!S.sys[id]) {
-    const r = realmWorld(id);
+    const r = foreignWorld(S, id);
     if (!r) return null;
     if (!r.emp) return { title: `${r.name}, a free world`, body: row('Population', `about ${r.pop} million`) + `<p>${lk(r.desc ?? '')}</p>` };
     const I = EMPIRES[r.emp];

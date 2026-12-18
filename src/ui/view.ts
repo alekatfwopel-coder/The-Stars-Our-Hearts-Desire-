@@ -5,7 +5,7 @@ import {
   score, ambition, constituency, creditFrozen, chartersOf, coPower, coPress, cols, dayOfYear, eff, fleetAt, fleetEta, fleetStr, grantLabel, grantVal, holder, hostile, hullStr, imposed, laneCheck, lev,
   levyStr, mercStr, militia, negChance, pirPress, pirateBase, patrolReport, pressures, rate, restoreOdds, sumP, sys, yearOf, PETITIONS,
   FOUNDER, COLONISTS, COLONY_COST, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, voyage, BOND_BLOCK, BOND_YEARS, OST_LOAN, OST_YEARS, bondCost, bondRate, bondRoom, creditPress, debtService, instalment, ostCost, ostRate, ostRefusal, totalDebt,
-  EMPIRES, HOME, REALM, midName, REALM_LANES, DARK_LANES, darkOf, REGION_BOX, realmWorld, worldsOf, settledOf,
+  EMPIRES, HOME, REALM, midName, REALM_LANES, DARK_LANES, darkOf, REGION_BOX, realmWorld, worldsOf, foreignColonies, foreignWorld, currentWorld, canTrade, tradeIncome, tariffEffect, dispatchCost,
   type ProgKey, type CoId, type EmpId, type Econ, type EventType, type GameState, type IndKey, type Obl, type Pressure, type RealmWorld, type Sys,
 } from '../sim';
 import { nextHint } from './guide';
@@ -78,7 +78,7 @@ export const glyphScale = (ui: UI) => (ui.view.w / 1000) ** 0.7;
 /** Zoomed out this far, labels under names give way to the names of empires. */
 const FAR = 1.8;
 /** Any world on the map: one of yours (or unsettled), or a world of another realm. */
-export const world = (S: GameState, id: number): Sys | RealmWorld | undefined => S.sys[id] ?? realmWorld(id);
+export const world = (S: GameState, id: number): Sys | RealmWorld | undefined => S.sys[id] ?? foreignWorld(S, id);
 const darkLine = (a: { x: number; y: number }, b: { x: number; y: number }, s: number) =>
   `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#c9b98f" stroke-opacity=".6" stroke-width="${(2.2 * s).toFixed(1)}" stroke-dasharray="${(7 * s).toFixed(1)} ${(7 * s).toFixed(1)}"/>`;
 const realmRad = (r: RealmWorld) => (r.cap ? 13 : r.pop ? Math.min(11, 5 + r.pop / 2) : 6);
@@ -97,7 +97,7 @@ export function mapBg(S: GameState, ui: UI) {
     + '<ellipse cx="-700" cy="-300" rx="700" ry="420" fill="url(#neb)" opacity=".7"/><ellipse cx="1700" cy="1000" rx="650" ry="380" fill="url(#neb)" opacity=".6"/><ellipse cx="1600" cy="-500" rx="600" ry="300" fill="url(#neb2)" opacity=".6"/>');
   W.push(STARS.map((t) => `<circle cx="${t[0].toFixed(0)}" cy="${t[1].toFixed(0)}" r="${(t[2] * Math.sqrt(s)).toFixed(2)}" fill="#fff" opacity="${t[3].toFixed(2)}"/>`).join(''));
   const others = (Object.keys(EMPIRES) as EmpId[]).filter((e) => e !== HOME);
-  for (const e of others) W.push(`<g fill="${EMPIRES[e].color}" opacity=".1">${settledOf(e).map((r) => `<circle cx="${r.x}" cy="${r.y}" r="175"/>`).join('')}</g>`);
+  for (const e of others) W.push(`<g fill="${EMPIRES[e].color}" opacity=".1">${foreignColonies(S, e).map((r) => `<circle cx="${r.x}" cy="${r.y}" r="175"/>`).join('')}</g>`);
   for (const [i, j] of DARK_LANES) {
     if (S.sys[i] && S.sys[j]) continue; // dark lanes in your realm are drawn live, in map()
     const a = world(S, i)!, b = world(S, j)!;
@@ -108,7 +108,8 @@ export function mapBg(S: GameState, ui: UI) {
     W.push(`<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${EMPIRES[l.emp].color}" stroke-opacity=".45" stroke-width="${(2 * s).toFixed(1)}" stroke-linecap="round"/>`);
   }
   if (far) for (const e of others) W.push(empName(e, s));
-  for (const r of REALM) {
+  for (const initial of REALM) {
+    const r = currentWorld(S, initial);
     const rr = realmRad(r), c = r.emp ? EMPIRES[r.emp].color : '#9eabb3';
     const g = !r.pop ? `<circle r="${rr}" fill="#ffffff08" stroke="${c}" stroke-opacity=".6" stroke-width="1.5" stroke-dasharray="3 4"/>`
       : `<circle r="${rr}" fill="${c}" fill-opacity="${r.emp ? 0.55 : 0.25}" stroke="${c}" stroke-width="1.5"/>${r.cap ? `<circle r="${rr + 5}" fill="none" stroke="${c}" stroke-width="2" stroke-opacity=".8"/>` : ''}`;
@@ -227,8 +228,8 @@ function desk(S: GameState, ui: UI) {
   return h;
 }
 
-const RL: Record<string, string> = { core: 'Core taxes at Hearth', duty: 'Trade duties', head: 'Head tax', mono: 'Shipyard monopoly fees', arms: 'State arms sales', tolls: 'State lane tolls', fees_mer: 'Charter fees from Meridian', fees_ost: 'Charter fees from House Ostrevan', outposts: 'State outposts' };
-const CL: Record<string, string> = { fleet: 'Fleet upkeep', supply: 'Blockade supply', lanes: 'Lane administration', yards: 'Running state shipyards', arsenal: 'Running state arsenals', interest: 'Interest to Meridian', advance: 'Repaying advances (at year end)', programs: 'Programs', ostrevan: 'Ostrevan loans', bonds: 'Bond interest', settlers: 'Colony support' };
+const RL: Record<string, string> = { customs: 'Treaty receipts', core: 'Core taxes at Hearth', duty: 'Trade duties', head: 'Head tax', mono: 'Shipyard monopoly fees', arms: 'State arms sales', tolls: 'State lane tolls', fees_mer: 'Charter fees from Meridian', fees_ost: 'Charter fees from House Ostrevan', outposts: 'State outposts' };
+const CL: Record<string, string> = { infrastructure: 'Frontier and port upkeep', fleet: 'Fleet upkeep', supply: 'Blockade supply', lanes: 'Lane administration', yards: 'Running state shipyards', arsenal: 'Running state arsenals', interest: 'Interest to Meridian', advance: 'Repaying advances (at year end)', programs: 'Programs', ostrevan: 'Ostrevan loans', bonds: 'Bond interest', settlers: 'Colony support' };
 export function books(E: Econ) {
   const rv = Object.entries(E.rev).filter((x) => x[1] >= 0.5), cs = Object.entries(E.cost).filter((x) => x[1] >= 0.5);
   const mx = Math.max(1, ...rv.map((x) => x[1]), ...cs.map((x) => x[1]));
@@ -393,13 +394,19 @@ function remits(c: Sys, E: Econ) {
   return L.length ? `<div class="sub-rows">${rowsF(L, (v) => `${v < 0 ? '−' : ''}${r0(Math.abs(v))} cr`)}</div>` : '';
 }
 
-/** A world of another realm, or a free world. Rival empires don't act yet, so this only describes them. */
-function realmPanel(r: RealmWorld) {
+/** A world of another realm, or a free world. Its annual budget, strategy and diplomatic options. */
+function realmPanel(S: GameState, r: RealmWorld) {
   const row = (a: string, b: string) => `<div class="row"><span>${a}</span><span>${b}</span></div>`;
-  const later = '<p class="small">Rival empires and free worlds don\'t act yet in this version of the game. They are on the map so you can see the region your realm shares. Dealings with them come later.</p>';
-  if (!r.emp) return `<div class="card"><div class="who"><span>Free world</span></div><h2>${esc(r.name)}</h2><p>${esc(r.desc ?? '')}</p>
-    ${row('Population', `about ${r.pop} million`)}${row('Belongs to', 'no empire')}${later}</div>`;
-  const I = EMPIRES[r.emp], W = settledOf(r.emp), pop = W.reduce((a, x) => a + x.pop, 0), claims = worldsOf(r.emp).length - W.length;
+
+  if (!r.emp || r.emp === 'hearth') return `<div class="card"><div class="who"><span>Free world</span></div><h2>${esc(r.name)}</h2><p>${esc(r.desc ?? '')}</p>
+    ${row('Population', `about ${r.pop} million`)}${row('Belongs to', 'no empire')}</div>`;
+  const g = S.neighbours[r.emp];
+  const later = `<h3 data-tip="emp:${g.id}">Relations ${g.relations}/100 · ${sg(tariffEffect(S))} a year from tariffs${g.treaty ? ' · +1 for trade' : ''}</h3>
+    <p>${g.ships} ships · ${r0(g.cash)} cr held. ${esc(g.decision)}</p>
+    <div class="btns"><button data-a="diplomacy" data-e="${g.id}" data-order="mission"${dis(S.day < g.missionReady || avail(S) < dispatchCost)}>Embassy (60 cr, +15 relations)</button>
+    ${g.treaty ? `<button data-a="diplomacy" data-e="${g.id}" data-order="withdraw">Leave treaty (−20 relations, lose ${tradeIncome(g)} cr a year)</button>`
+      : `<button data-a="diplomacy" data-e="${g.id}" data-order="trade"${dis(!canTrade(S,g))}>Trade (55 relations, 10 authority, +${tradeIncome(g)} cr a year)</button>`}</div>`;
+  const I = EMPIRES[r.emp], W = foreignColonies(S, r.emp), pop = W.reduce((a, x) => a + x.pop, 0), claims = worldsOf(r.emp).length - W.length;
   return `<div class="card"><div class="who"><span style="color:${I.color}">${!r.pop ? `Unsettled world claimed by ${esc(midName(r.emp))}` : `${r.cap ? 'Capital' : 'World'} of ${esc(midName(r.emp))}`}</span></div><h2>${esc(r.name)}</h2>${r.desc ? `<p>${esc(r.desc)}</p>` : ''}
     ${r.pop ? row('Population', `about ${r.pop} million`) : `<p>${lk(`No one lives here. ${I.name} claims it as part of the old Hegemony's territory, but has not settled it.`)}</p>`}</div>
     <div class="card"><h2 style="color:${I.color}" data-tip="emp:${r.emp}">${esc(I.name)}</h2><p>${lk(I.desc)}</p>
@@ -408,8 +415,8 @@ function realmPanel(r: RealmWorld) {
 }
 
 function system(S: GameState, ui: UI, E: Econ) {
-  const rw = S.sys[ui.sel] ? undefined : realmWorld(ui.sel);
-  if (rw) return realmPanel(rw);
+  const rw = S.sys[ui.sel] ? undefined : foreignWorld(S, ui.sel);
+  if (rw) return realmPanel(S, rw);
   const s = sys(S, ui.sel), F = S.fleet, here = fleetAt(S) === s.id, heading = F.path.length && F.path[F.path.length - 1] === s.id;
   const fleetBtn = here ? '<button disabled>The fleet is here</button>'
     : heading ? `<button disabled>Fleet arriving in ${days(fleetEta(S, s.id))}</button>`
