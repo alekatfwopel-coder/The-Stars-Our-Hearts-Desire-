@@ -6,6 +6,7 @@ import {
   abolish, assault, audit, establish, fundProgram, buildLane, charterIndustry, commission, develop, drawReserve, grant, hireMercs, moveFleet, negotiate, recall,
   repay, requestLoan, restore, setIndustry, setRate, takeAdvance, toggleImposition, type Msg,
 } from './actions';
+import { borrowOst, issueBonds, redeem } from './credit';
 import { newGame } from './data';
 import { answer } from './petitions';
 import { advance } from './tick';
@@ -32,6 +33,9 @@ const HANDLERS = {
   takeAdvance: (S: G) => takeAdvance(S),
   loan: (S: G) => requestLoan(S),
   repay: (S: G) => repay(S),
+  ostLoan: (S: G) => borrowOst(S),
+  bonds: (S: G) => issueBonds(S),
+  redeem: (S: G, a: { b: number }) => redeem(S, a.b),
   establish: (S: G, a: { p: ProgKey }) => establish(S, a.p),
   fund: (S: G, a: { p: ProgKey; v: number }) => fundProgram(S, a.p, a.v),
   abolish: (S: G, a: { p: ProgKey }) => abolish(S, a.p),

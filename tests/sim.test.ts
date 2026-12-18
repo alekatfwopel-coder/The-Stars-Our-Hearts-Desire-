@@ -1,7 +1,7 @@
 // Invariants for the simulation. Run with `npm test`.
 import { describe, expect, it } from 'vitest';
 import {
-  advance, answer, authPress, coPress, pressures, changeCost, charterIndustry, CHARTER_YEARS, econ, LOCK_YEARS, migrate, newGame, rate, ratePress, RENEW_NOTICE, replay, run, SAVE_VERSION, setIndustry, sumP, YEAR, type GameState,
+  advance, answer, authPress, BOND_YEARS, coPress, creditPress, OST_LOAN, OST_YEARS, ostRefusal, pressures, changeCost, charterIndustry, CHARTER_YEARS, econ, LOCK_YEARS, migrate, newGame, rate, ratePress, RENEW_NOTICE, replay, run, SAVE_VERSION, setIndustry, sumP, YEAR, type GameState,
 } from '../src/sim';
 import { BOTS, playGame } from '../scripts/bots';
 
@@ -153,6 +153,40 @@ describe('simulation', () => {
     expect(label(coPress(S, 'mer'), 'Grown used')).toBeUndefined();
     S.co.mer.cash += 2000;
     expect(label(coPress(S, 'mer'), 'Grown used')!.v).toBeLessThan(0);
+  });
+
+  it('Ostrevan loans pay themselves off; bonds fall due and can be rolled over or defaulted on', () => {
+    // Advance while keeping the colonies content, so the game doesn't end first.
+    const step = (S: GameState, d: number) => { for (let i = 0; i < d; i += 30) { for (const c of S.sys) if (c.k === 'col') c.gw = Math.max(c.gw, 60); advance(S, Math.min(30, d - i)); } };
+    const S = newGame(4);
+    S.co.ost.op = 60; S.co.ost.cash = 500;
+    expect(run(S, { type: 'ostLoan' })).toBeUndefined();
+    const L = S.loans[0], cash = S.co.ost.cash;
+    expect(S.budget).toBe(160 + OST_LOAN);
+    expect(econ(S).cost.ostrevan).toBeCloseTo(L.pay, 5);
+    step(S, (OST_YEARS - 1) * YEAR);
+    expect(S.loans[0].left).toBeGreaterThan(0);
+    step(S, YEAR + 5);
+    expect(S.loans).toEqual([]); // paid off on time, and Ostrevan was paid more than it lent
+    expect(S.co.ost.cash - cash).toBeGreaterThan(OST_LOAN);
+
+    const B = newGame(4);
+    expect(run(B, { type: 'bonds' })).toBeUndefined();
+    const b = B.bonds[0];
+    expect(econ(B).cost.bonds).toBeCloseTo(b.amt * b.rate, 5);
+    step(B, b.due - B.day - 60);
+    const P = B.pets.find((p) => p.type === 'bonds')!;
+    expect(P).toBeDefined();
+    const before = { ...b };
+    step(B, 120); // unanswered: rolled over at the going rate
+    expect(B.bonds[0].due).toBe(before.due + BOND_YEARS * YEAR);
+    step(B, BOND_YEARS * YEAR - 120);
+    const Q = B.pets.find((p) => p.type === 'bonds')!, auth = B.auth;
+    answer(B, Q.id, 2); // refuse to pay
+    expect(B.bonds).toEqual([]);
+    expect(B.auth).toBe(Math.max(0, auth - 30));
+    expect(sumP(creditPress(B))).toBeGreaterThan(0.1);
+    expect(ostRefusal(B)).toMatch(/defaulted/);
   });
 
   it('breakdowns add up to the numbers the player sees', () => {

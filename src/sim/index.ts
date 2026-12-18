@@ -3,6 +3,7 @@ export * from './types';
 export * from './data';
 export * from './core';
 export * from './actions';
+export * from './credit';
 export * from './petitions';
 export * from './tick';
 export * from './commands';

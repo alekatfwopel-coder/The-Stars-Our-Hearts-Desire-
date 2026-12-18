@@ -1,9 +1,10 @@
 // Rendering: pure functions from (game state, UI state) to HTML/SVG strings.
 // No game rules live here; anything the player can learn comes from src/sim.
 import {
-  AUTH_COST, AUTH_MAX, CHARTER_YEARS, PROG, PROGS, PROG_ABOLISH, PROG_CREEP, PROG_FUND_MAX, PROG_RAMP, abolishCost, progE, progMaturity, CO, COS, authPress, ratePress, IND, IND_INFO, LOCK_YEARS, MODE_LABEL, changeCost, OBL, OBL_DESC, TRAIT, YEAR, armsTerms, assaultOdds, avail, bid, charterPay,
+  AUTH_COST, AUTH_MAX, CHARTER_YEARS, PROG, PROGS, PROG_ABOLISH, PROG_CREEP, PROG_FUND_MAX, PROG_RAMP, abolishCost, progE, progMaturity, CO, COS, authPress, IND, IND_INFO, LOCK_YEARS, MODE_LABEL, changeCost, OBL, OBL_DESC, TRAIT, YEAR, armsTerms, assaultOdds, avail, bid, charterPay,
   chartersOf, coPower, coPress, cols, dayOfYear, eff, fleetAt, fleetEta, fleetStr, grantVal, holder, hostile, hullStr, imposed, laneCheck, lev,
   levyStr, mercStr, militia, negChance, pirPress, pressures, rate, restoreOdds, sumP, sys, yearOf, PETITIONS,
+  BOND_BLOCK, BOND_YEARS, OST_LOAN, OST_YEARS, bondCost, bondRate, bondRoom, creditPress, debtService, instalment, ostCost, ostRate, ostRefusal, totalDebt,
   type CoId, type Econ, type EventType, type GameState, type IndKey, type Obl, type Pressure, type Sys,
 } from '../sim';
 import { nextHint } from './guide';
@@ -45,7 +46,7 @@ export function clock(S: GameState, ui: UI) {
 export function stats(S: GameState) {
   const st = (f: string, tip: string, l: string, v: string | number, sm: string) => `<button class="st" data-a="tab" data-t="pol" data-f="${f}" data-tip="${tip}"><span>${l}</span><b class="n">${v}</b><small>${sm}</small></button>`;
   return st('books', 'budget', 'Budget left', avail(S), `of ${S.budget} cr`) + st('treasury', 'reserve', 'Reserve', r0(S.reserve), `saves at ${pct(eff(S))}%`)
-    + st('treasury', 'debt', 'Owed to Meridian', r0(S.debt), S.debt ? pct(rate(S)) + '% a year' : 'none') + st('auth', 'auth', 'Authority', S.auth, `of ${AUTH_MAX}`);
+    + st('treasury', 'debt', 'Debt', r0(totalDebt(S)), totalDebt(S) ? `${r0(debtService(S))} cr a year` : 'none') + st('auth', 'auth', 'Authority', S.auth, `of ${AUTH_MAX}`);
 }
 
 /* ---------- map ---------- */
@@ -257,14 +258,35 @@ function policy(S: GameState, ui: UI, E: Econ) {
   <div class="card" id="auth">${authority(S)}</div>
   <div class="card" id="programs">${programs(S)}</div>
   <div class="card" id="books">${books(E)}</div>
-  <div class="card" id="treasury"><h3>Treasury</h3>
-    <div class="row"><span class="tt" data-tip="reserve">Reserve</span><span>${r0(S.reserve)} cr · new savings keep ${pct(eff(S))}%</span></div>
-    <div class="row"><span class="tt" data-tip="debt">Owed to Meridian</span><span>${r0(S.debt)} cr${S.debt ? ` · ${pct(rate(S))}% a year` : ''}</span></div>
-    ${S.debt ? `<div class="sub-rows">${rowsF(ratePress(S), (v) => `${r1(v * 100)}%`)}</div>` : ''}
-    <div class="row"><span class="tt" data-tip="t:advance">Advanced this year</span><span>${S.adv} cr · repay ${r0(S.adv * 1.3)}</span></div>
-    <div class="btns"><button data-a="draw"${dis(S.reserve < 1)}>Draw 50 from reserve</button><button data-a="adv"${dis(S.adv >= 120)}>Advance 60 from next year</button><button data-a="loan">Borrow 100 from Meridian</button><button data-a="repay"${dis(S.debt < 1 || avail(S) < 1)}>Repay 50</button></div>
-    <p class="small">An advance costs 78 out of next year's budget. A Meridian loan costs interest every year and gives Meridian leverage over you.</p></div>
+  <div class="card" id="treasury">${treasury(S)}</div>
   ${COS.map((co) => `<div id="co-${co}">${company(S, co)}</div>`).join('')}`;
+}
+
+function treasury(S: GameState) {
+  const owedOst = S.loans.reduce((a, L) => a + L.left, 0), owedB = S.bonds.reduce((a, b) => a + b.amt, 0), why = ostRefusal(S);
+  const r = ostRate(S), room = bondRoom(S), yrs = (d: number) => (d < YEAR ? `${Math.max(0, d)} days` : `${Math.round(d / YEAR)} year${d >= 1.5 * YEAR ? 's' : ''}`);
+  const bonds = S.bonds.map((b) => `<div class="row"><span>${r0(b.amt)} cr at ${r1(b.rate * 100)}%, due in ${yrs(b.due - S.day)}</span><button class="mini" data-a="redeem" data-b="${b.id}"${dis(avail(S) < b.amt)}>Repay</button></div>`).join('');
+  return `<h3>Treasury</h3>
+    <div class="row"><span class="tt" data-tip="reserve">Reserve</span><span>${r0(S.reserve)} cr · new savings keep ${pct(eff(S))}%</span></div>
+    <div class="row"><span class="tt" data-tip="t:advance">Advanced this year</span><span>${S.adv} cr · repay ${r0(S.adv * 1.3)}</span></div>
+    <div class="btns"><button data-a="draw"${dis(S.reserve < 1)}>Draw 50 from reserve</button><button data-a="adv"${dis(S.adv >= 120)}>Advance 60 from next year</button></div>
+    <h4>Debt</h4>
+    <div class="row"><span class="tt" data-tip="debt">Everything you owe</span><span>${r0(totalDebt(S))} cr · ${r0(debtService(S))} cr a year</span></div>
+    <div class="row"><span class="tt" data-tip="credit">Your credit: new bonds would pay</span><span>${r1(bondRate(S) * 100)}% a year</span></div>
+    <div class="sub-rows">${rowsF(creditPress(S), (v) => `${v >= 0 ? '+' : '−'}${r1(Math.abs(v) * 100)}%`)}</div>
+    <h4 class="tt" data-tip="t:meridian">Meridian's credit line</h4>
+    <div class="row"><span class="tt" data-tip="mer-debt">Owed to Meridian</span><span>${r0(S.debt)} cr${S.debt ? ` · ${pct(rate(S))}% a year` : ''}</span></div>
+    <div class="btns"><button data-a="loan">Borrow 100</button><button data-a="repay"${dis(S.debt < 1 || avail(S) < 1)}>Repay 50</button></div>
+    <p class="small">Borrow or repay whenever you like. The rate rises the more you owe Meridian, and the debt gives it leverage over you.</p>
+    <h4 class="tt" data-tip="t:ostloan">House Ostrevan's loans</h4>
+    <div class="row"><span>Owed to House Ostrevan</span><span>${r0(owedOst)} cr${S.loans.length ? ` · ${r0(ostCost(S))} cr a year` : ''}</span></div>
+    <div class="btns"><button data-a="ostLoan"${dis(!!why)}>Borrow ${OST_LOAN} at ${r1(r * 100)}%: ${r0(instalment(OST_LOAN, r, OST_YEARS))} cr a year for ${OST_YEARS} years</button></div>
+    ${why ? `<p class="small">${esc(why)}</p>` : ''}
+    <h4 class="tt" data-tip="t:bonds">Treasury bonds</h4>
+    <div class="row"><span>Sold to your people</span><span>${r0(owedB)} cr${S.bonds.length ? ` · interest ${r0(bondCost(S))} cr a year` : ''}</span></div>
+    ${bonds}
+    <div class="btns"><button data-a="bonds"${dis(room < BOND_BLOCK)}>Sell ${BOND_BLOCK} cr of ${BOND_YEARS}-year bonds at ${r1(bondRate(S) * 100)}%</button></div>
+    <p class="small">Your people will buy ${room} cr more this year. Bonds pay interest every year and the whole sum when they fall due; then you repay or roll them over at whatever your credit is by then.</p>`;
 }
 
 const RP: Record<string, string> = { duty: 'Trade duties', mono: 'Shipyard monopoly fees', arms: 'State arms sales', head: 'Head tax' };
@@ -354,6 +376,6 @@ export function overModal(S: GameState) {
   return `<div class="card" role="dialog" aria-modal="true" aria-labelledby="ovt"><div class="who"><span>Year ${Math.min(yearOf(S), S.years)}</span></div><h2 id="ovt">${esc(o.t)}</h2><p>${esc(o.x)}</p>
     <div class="big" style="margin:10px 0"><b>${s.score}</b><span class="dim">score</span></div>
     <div class="row"><span>Cluster output</span><span>${s.gdp}</span></div><div class="row"><span>Colonies still held</span><span>${s.held} of 4</span></div>
-    <div class="row"><span>Average goodwill</span><span>${s.avg}</span></div><div class="row"><span>Owed to Meridian</span><span>${s.debt} cr</span></div>
+    <div class="row"><span>Average goodwill</span><span>${s.avg}</span></div><div class="row"><span>Debt</span><span>${s.debt} cr</span></div>
     <div class="btns"><button class="play" data-a="reset">Play again</button><button data-a="view">Look at the map</button></div></div>`;
 }

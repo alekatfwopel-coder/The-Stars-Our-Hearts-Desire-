@@ -130,3 +130,6 @@ b.tt,h3.tt{text-decoration-color:#f1e6cc55}
 .ttip-bar{position:absolute;left:0;bottom:0;height:2px;background:var(--st);animation:tipbar 1s linear forwards}
 .prog{padding:10px 0;border-bottom:1px solid var(--line)}.prog .h,.bid .h{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
 details summary{cursor:pointer;color:var(--st);padding:8px 0;font-weight:600}
+.card h4{margin:16px 0 4px;font-size:15px;font-weight:600;color:var(--ink)}
+.card h4.tt{display:inline-block}
+.row .mini{padding:2px 10px;font-size:13px;min-height:0}

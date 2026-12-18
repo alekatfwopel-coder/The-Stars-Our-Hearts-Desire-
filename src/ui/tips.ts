@@ -1,13 +1,13 @@
 // Tooltip content. Every tooltip is named by a key on the element it explains (data-tip="..."):
 //   t:<term>   a glossary entry, e.g. t:goodwill
 //   gw:<id>, op:<co>, weight:<co>, sys:<id>, ind:<k>, neg:<id>, gov:<id>, rev:<k>, cost:<k>,
-//   prog:<k>, auth, budget, reserve, debt, pir, fleet   live breakdowns from the simulation
+//   prog:<k>, auth, budget, reserve, debt, mer-debt, credit, pir, fleet   live breakdowns from the simulation
 // Terms inside a tooltip are themselves tooltips, so the player can follow an explanation as deep as they like.
 // Pure functions of the state, like view.ts; the behaviour (hover, lock, nesting) lives in tooltip.ts.
 import {
   AUTH_COST, AUTH_MAX, CHARTER_YEARS, PROG, PROG_CREEP, abolishCost, progE, progFunding, progMaturity, CO, IND, IND_INFO, LOCK_YEARS, MODE_LABEL, OBL, PETITION_DAYS, TRAIT, armsTerms, authPress,
   avail, changeCost, coPress, eff, fleetAt, fleetStr, hullStr, imposed, lev, levyStr, mercStr, militia, negChance, negPress, pirPress,
-  powerPress, pressures, rate, ratePress, sumP, sys,
+  powerPress, pressures, rate, ratePress, sumP, sys, BOND_BLOCK, BOND_YEARS, DEFAULT_YEARS, OST_LOAN, OST_MIN_OP, OST_YEARS, bondRate, creditPress, debtService, ostRate, totalDebt,
   type CoId, type Econ, type GameState, type IndKey, type Pressure, type ProgKey,
 } from '../sim';
 import { esc } from './view';
@@ -20,7 +20,12 @@ const TERMS: Record<string, [string, string]> = {
   budget: ['Budget', 'What you can spend this year. Each new year\'s budget is what your revenue actually brought in, minus running costs: fleet upkeep, lane administration, state shipyards and arsenals, interest, and repaying advances. Money left unspent at the end of the year goes to the reserve. If costs exceed revenue, the gap is drawn from the reserve, and then borrowed from Meridian.'],
   reserve: ['Reserve', 'Savings carried from year to year. Unspent budget goes into it, but the fuller it is, the less of new savings it keeps: everything when empty, half at 300 cr, a third at 600 cr. You can draw 50 cr at a time into this year\'s budget.'],
   advance: ['Advance', 'Money taken early from next year\'s budget, 60 cr at a time and up to 120 a year. It costs 30% extra: an advance of 60 takes 78 out of next year.'],
-  debt: ['Debt to Meridian', 'Money borrowed from Meridian, 100 cr at a time. Each year you pay interest on it: a base of 6%, more the more you owe against your revenue, and a penalty if you have refused to repay when asked. Debt gives Meridian leverage over you. If it grows past 300 cr and four times your revenue, Meridian takes over the treasury and the game ends.'],
+  debt: ['Debt', 'Everything the state owes. You can borrow from three lenders, each with its own price: Meridian\'s credit line (flexible, but it buys Meridian leverage over you), House Ostrevan\'s long loans (fixed instalments, only while Ostrevan thinks well of you) and treasury bonds sold to your own people (cheap while your credit is good, but the whole sum falls due at once). Every 4 cr of debt at the end of the game costs a point of score.'],
+  credit: ['Credit', `How lenders see you, as the rate new treasury bonds would pay: a base of 4%, more the more you owe against your revenue, less if you keep a reserve or have plenty of authority, and much more for ${DEFAULT_YEARS} years after a default. House Ostrevan charges a point more, less if it likes you. Meridian prices its credit line on its own.`],
+  ostloan: ['House Ostrevan\'s loans', `House Ostrevan lends ${OST_LOAN} cr at a time at a fixed rate, repaid in equal yearly instalments over ${OST_YEARS} years: no lump to refinance, and nothing to repay early. It lends only while its opinion of you is ${OST_MIN_OP} or more, and never after a default. What you pay it makes it richer, and so heavier.`],
+  bonds: ['Treasury bonds', `Debt sold to your own people in blocks of ${BOND_BLOCK} cr: about a year\'s revenue of new bonds each year at most. Each pays a fixed rate, set by your credit on the day you sell it, and the whole sum falls due ${BOND_YEARS} years later. Then you repay it from the budget, roll it over into new bonds at whatever your credit is by then, or refuse to pay, which is a default. No company gains leverage from bonds.`],
+  default: ['Default', `Refusing to pay a debt when it falls due. The debt is gone, but authority falls by 30, every colony loses goodwill, the companies think less of you, House Ostrevan stops lending, and your credit is ruined for ${DEFAULT_YEARS} years.`],
+  meridebt: ['Debt to Meridian', 'Money borrowed from Meridian, 100 cr at a time. Each year you pay interest on it: a base of 6%, more the more you owe against your revenue, and a penalty if you have refused to repay when asked. Debt gives Meridian leverage over you. If it grows past 300 cr and four times your revenue, Meridian takes over the treasury and the game ends.'],
   leverage: ['Leverage', 'What you owe Meridian, measured against a year of your revenue. With leverage above 1.4 and a cool opinion of you, Meridian may call in its loans; above 1.2, if it holds the lane charter, it raises its tolls.'],
   charter: ['Charter', `An exclusive right to run an industry for ${CHARTER_YEARS} years, sold to a company. It pays a fee up front and a share of what it earns from the industry every year. To colonies a charter is still a monopoly, but they resent it half as much as a state monopoly. When a charter runs out you can renew it, give it to the other company or open the market, without spending authority. Ending one early costs authority and angers the holder.`],
   monopoly: ['State monopoly', 'Only the state runs the industry. You keep its income and pay its running costs. Colonies whose compact doesn\'t include crown monopolies resent every monopoly, and the companies resent being shut out. Monopolies are hard to change: turning an open market into a monopoly costs 40 to 60 authority, and giving one up costs 20.'],
@@ -63,7 +68,7 @@ const LINKS: [RegExp, string][] = [
   [/charters?/i, 'charter'], [/monopol(?:y|ies)/i, 'monopoly'], [/opinion/i, 'opinion'], [/tariffs?/i, 'tariff'], [/tolls?/i, 'toll'],
   [/hyperlanes?|lanes?/i, 'lane'], [/rebels?/i, 'rebels'], [/militias?/i, 'militia'], [/governors?/i, 'governor'], [/pirates?|raiders?/i, 'pirates'],
   [/the navy|the fleet|warships?/i, 'fleet'], [/remittances|remits/i, 'remits'], [/outposts?/i, 'outpost'], [/petitions?/i, 'petition'],
-  [/interest|debts?/i, 'debt'], [/programs?/i, 'program'], [/rising expectations|grown used to its weight/i, 'expect'], [/bureaucracy/i, 'program'], [/loyalist/i, 'loyalist'], [/mercantile/i, 'mercantile'], [/autonomist/i, 'autonomist'], [/corrupt/i, 'corrupt'],
+  [/treasury bonds?|bonds?/i, 'bonds'], [/credit/i, 'credit'], [/default(?:ed|s)?/i, 'default'], [/interest|debts?/i, 'debt'], [/programs?/i, 'program'], [/rising expectations|grown used to its weight/i, 'expect'], [/bureaucracy/i, 'program'], [/loyalist/i, 'loyalist'], [/mercantile/i, 'mercantile'], [/autonomist/i, 'autonomist'], [/corrupt/i, 'corrupt'],
 ];
 const LINK_RE = new RegExp(`\\b(?:${LINKS.map(([r]) => `(${r.source})`).join('|')})\\b`, 'gi');
 
@@ -85,6 +90,8 @@ const r0 = Math.round, r1 = (v: number) => Math.round(v * 10) / 10, pct = (v: nu
 const sg = (v: number, f: (v: number) => number | string = r1) => (v < 0 ? '−' : '+') + f(Math.abs(v));
 const row = (l: string, v: string, c = '') => `<div class="tr"><span>${l}</span><span class="${c}">${v}</span></div>`;
 const rows = (L: Pressure[], f: (v: number) => string = (v) => sg(v) + ' a year') => L.map((x) => row(lk(x.t), f(x.v), x.v >= 0 ? 'pos' : 'neg')).join('');
+/** Rows where a positive number is bad for you, like an interest rate. */
+const rowsBad = (L: Pressure[], f: (v: number) => string) => L.map((x) => row(lk(x.t), f(x.v), x.v > 0 ? 'neg' : 'pos')).join('');
 const total = (l: string, v: string) => `<div class="tr tot"><span>${l}</span><span>${v}</span></div>`;
 const more = (...keys: string[]) => `<p class="tmore">See also: ${keys.map((k) => `<span class="tt" data-tip="t:${k}">${TERMS[k][0]}</span>`).join(' · ')}</p>`;
 
@@ -131,11 +138,25 @@ export function tip(S: GameState, E: Econ, key: string): Tip | null {
     case 'reserve':
       return { title: `Reserve: ${r0(S.reserve)} cr`, body: row('New savings it keeps', `${pct(eff(S))}%`) + `<p>${lk(TERMS.reserve[1], 'reserve')}</p>` };
     case 'debt': {
-      if (!S.debt) return { title: 'No debt', body: `<p>${lk(TERMS.debt[1], 'debt')}</p>` };
+      const ost = S.loans.reduce((a, L) => a + L.left, 0), b = S.bonds.reduce((a, x) => a + x.amt, 0);
+      return {
+        title: `Debt: ${r0(totalDebt(S))} cr`,
+        body: row(lk('Owed to Meridian'), `${r0(S.debt)} cr`) + row(lk('Owed to House Ostrevan'), `${r0(ost)} cr`) + row(lk('Treasury bonds'), `${r0(b)} cr`)
+          + total('What it costs a year', `${r0(debtService(S))} cr`) + `<p>${lk(TERMS.debt[1], 'debt')}</p>`,
+      };
+    }
+    case 'credit':
+      return {
+        title: `Credit: new bonds would pay ${r1(bondRate(S) * 100)}%`,
+        body: rowsBad(creditPress(S), (v) => `${v >= 0 ? '+' : '−'}${r1(Math.abs(v) * 100)}%`) + row(lk('House Ostrevan would charge'), `${r1(ostRate(S) * 100)}%`)
+          + `<p>${lk(TERMS.credit[1], 'credit')}</p>`,
+      };
+    case 'mer-debt': {
+      if (!S.debt) return { title: 'Nothing owed to Meridian', body: `<p>${lk(TERMS.meridebt[1], 'debt')}</p>` };
       return {
         title: `Owed to Meridian: ${r0(S.debt)} cr`,
-        body: rows(ratePress(S), (v) => `${r1(v * 100)}%`) + total('Interest rate', `${pct(rate(S))}% a year`)
-          + row('Interest this year', `${r0(E.cost.interest)} cr`, 'neg') + row(lk('Leverage'), `${lev(S).toFixed(1)}×`) + `<p>${lk(TERMS.debt[1], 'debt')}</p>`,
+        body: rowsBad(ratePress(S), (v) => `${r1(v * 100)}%`) + total('Interest rate', `${pct(rate(S))}% a year`)
+          + row('Interest this year', `${r0(E.cost.interest)} cr`, 'neg') + row(lk('Leverage'), `${lev(S).toFixed(1)}×`) + `<p>${lk(TERMS.meridebt[1], 'debt')}</p>`,
       };
     }
     case 'pir': {
@@ -208,6 +229,8 @@ const COST: Record<string, [string, string]> = {
   arsenal: ['Running state arsenals', 'The cost of making arms yourself under state arsenals.'],
   interest: ['Interest to Meridian', 'What your debt costs each year, at the current interest rate.'],
   advance: ['Repaying advances', 'Advances cost 30% extra, taken out of next year\'s budget.'],
+  ostrevan: ['Instalments to House Ostrevan', 'Each Ostrevan loan costs the same every year until it is paid off: interest plus part of the sum.'],
+  bonds: ['Interest on treasury bonds', 'Each bond pays its fixed rate every year until it falls due.'],
   programs: ['Programs', 'What your programs cost: each one\'s bureaucracy, which grows every year, plus the funding you give its work.'],
 };
 

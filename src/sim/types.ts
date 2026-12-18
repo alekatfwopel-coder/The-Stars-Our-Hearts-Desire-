@@ -59,7 +59,7 @@ export interface Fleet {
   ships: number[];   // quality of each warship
 }
 
-export interface PetitionParams { c?: number; o?: Obl; k?: IndKey; co?: CoId }
+export interface PetitionParams { c?: number; o?: Obl; k?: IndKey; co?: CoId; b?: number }
 export interface Petition { id: number; type: string; p: PetitionParams; due: number }
 
 export interface LogEntry { day: number; t: string; k: Tone }
@@ -95,8 +95,13 @@ export interface Over {
   st: { score: number; gdp: number; avg: number; debt: number; held: number };
 }
 
+/** A loan from House Ostrevan: a fixed rate and a fixed yearly instalment until it is paid off. */
+export interface Loan { id: number; left: number; rate: number; pay: number; day: number }
+/** Treasury bonds: interest every year at a fixed rate, the whole sum due on `due`. `day`: when first sold. */
+export interface Bond { id: number; amt: number; rate: number; due: number; day: number }
+
 export interface GameState {
-  v: 7;
+  v: 8;
   seed: number | null;       // the seed the game started from; null for a game migrated from an older save, which can't be replayed
   rng: number;               // seeded RNG state (see rng.ts)
   day: number;               // whole days elapsed; a year is YEAR days
@@ -105,7 +110,10 @@ export interface GameState {
   budget: number;            // spendable this year
   spent: number;
   reserve: number;
-  debt: number;
+  debt: number;              // owed to Meridian (its credit line)
+  loans: Loan[];             // owed to House Ostrevan
+  bonds: Bond[];             // treasury bonds held by your own people
+  defaulted: number;         // day you last refused to repay a debt, -1 if never
   adv: number;               // advance taken against next year's budget
   auth: number;              // authority, 0..AUTH_MAX (100)
   tariff: number;            // percent
@@ -152,5 +160,5 @@ export interface Econ {
 }
 export type CoIncome = Record<'base' | 'ships' | 'arms' | 'tolls' | 'works', number>;
 export type RevKey = 'core' | 'duty' | 'head' | 'mono' | 'arms' | 'tolls' | 'fees_mer' | 'fees_ost' | 'outposts';
-export type CostKey = 'fleet' | 'lanes' | 'yards' | 'arsenal' | 'interest' | 'advance' | 'programs';
+export type CostKey = 'fleet' | 'lanes' | 'yards' | 'arsenal' | 'interest' | 'advance' | 'programs' | 'ostrevan' | 'bonds';
 export interface Pressure { t: string; v: number }

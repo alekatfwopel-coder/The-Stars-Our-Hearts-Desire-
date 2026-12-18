@@ -1,9 +1,10 @@
 // Petitions: requests from colonies and Meridian that wait on the player's desk.
 // A petition is stored as {type, params}; its text and options are rebuilt from
 // the current state each time, so they always show live numbers.
-import { AID_REASON, CHARTER_YEARS, CO, COS, IND, OBL, PETITION_DAYS, YEAR } from './data';
+import { AID_REASON, BOND_YEARS, CHARTER_YEARS, CO, COS, IND, OBL, PETITION_DAYS, YEAR } from './data';
 import { avail, coOp, coPower, emit, fleetAt, fleetEta, holder, lev, led, live, negChance, note, rateAt, rival, sys } from './core';
 import { award, bid, borrow, changeBlock, changeCost, charterIndustry, moveFleet, renewFee, settleCharter } from './actions';
+import { bondRate, defaultOn, redeem, rollOver } from './credit';
 import { rand, pickIndex } from './rng';
 import type { CoId, GameState as G, IndKey, Obl, PetitionParams } from './types';
 
@@ -58,6 +59,20 @@ export const PETITIONS: Record<string, (S: G, p: PetitionParams) => PetitionView
       opts: [
         { l: 'Recognise it', h: `Ostrevan opinion +15, then +1 a year · ${v.name} goodwill +5 · ${t.name} −4`, f: () => { S.flags.precedence = 1; coOp(S, 'ost', 15); led(S, v, 'The centre honoured House Ostrevan', 5); if (!t.sec) led(S, t, 'The centre bowed to an old house', -4); } },
         { l: 'Refuse', h: `Ostrevan opinion −10 · ${v.name} goodwill −3`, f: () => { coOp(S, 'ost', -10); led(S, v, 'The centre refused House Ostrevan its precedence', -3); } },
+      ], d: 1,
+    };
+  },
+  bonds: (S, p) => {
+    const b = S.bonds.find((x) => x.id === p.b);
+    if (!b) return { who: 'Your treasury', k: 'col', title: 'Treasury bonds', text: 'These bonds have already been settled.', opts: [{ l: 'Close', h: 'No change', f: () => {} }], d: 0 };
+    const amt = Math.round(b.amt), nr = bondRate(S), left = b.due - S.day;
+    return {
+      who: 'Your treasury', k: 'col', title: `${amt} cr of bonds fall due`,
+      text: `Bonds you sold at ${pct(b.rate)}% fall due ${left > 0 ? `in ${days(left)}` : 'now'}. You can repay them from this year's budget, or roll them over: sell new bonds to pay the old, at today's rate of ${pct(nr)}%. Refusing to pay is a default: the debt is gone, but so are your credit and much of your authority.`,
+      opts: [
+        { l: `Repay ${amt} cr`, h: `−${amt} cr from the budget`, ok: avail(S) >= b.amt, f: () => { redeem(S, b.id); } },
+        { l: `Roll over at ${pct(nr)}%`, h: `${BOND_YEARS} more years · interest ${Math.round(b.amt * nr)} cr a year (was ${Math.round(b.amt * b.rate)})`, f: () => rollOver(S, b.id) },
+        { l: 'Refuse to pay', h: 'Authority −30 · every colony −5 · Meridian −10 · Ostrevan −15 · dear credit for years', f: () => defaultOn(S, b.id) },
       ], d: 1,
     };
   },
@@ -199,7 +214,7 @@ export const PETITIONS: Record<string, (S: G, p: PetitionParams) => PetitionView
 };
 
 export function addPetition(S: G, type: string, p: PetitionParams = {}) {
-  if (S.pets.some((x) => x.type === type && x.p.k === p.k && x.p.c === p.c && x.p.co === p.co)) return;
+  if (S.pets.some((x) => x.type === type && x.p.k === p.k && x.p.c === p.c && x.p.co === p.co && x.p.b === p.b)) return;
   const id = S.pid++;
   S.pets.push({ id, type, p, due: S.day + PETITION_DAYS });
   const v = PETITIONS[type](S, p);
