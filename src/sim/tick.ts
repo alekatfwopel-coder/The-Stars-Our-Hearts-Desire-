@@ -3,7 +3,7 @@
 // and petitions act monthly; the budget rolls over yearly.
 import { CO, CO_COLONY_CASH, FOUNDING, CO_COLONY_COST, COS, FLEET_SPEED, SETTLER_CHANCE, FRONTIER, FRONTIER_POP, PETITION_DAYS, PROG_CREEP, RENEW_NOTICE, YEAR, AUTH_MAX } from './data';
 import {
-  armsFactor, authPress, bestLane, addLane, clamp, coOp, coPress, cols, dist, econ, emit, fleetAt, fleetStr, holder, innov, laneOf, led, lev,
+  armsFactor, authPress, bestLane, addLane, clamp, coOp, coPress, consentPress, cols, dist, econ, emit, fleetAt, fleetStr, holder, innov, laneOf, led, lev,
   militia, note, pirPress, pressures, progE, score, sumP, sys, voyage, yearOf,
 } from './core';
 import { expirePetitions, addPetition, maybePetition } from './petitions';
@@ -52,6 +52,7 @@ function colonyStep(S: G, E: Econ, dt: number) {
     c.pop *= 1 + (0.01 + (c.sec ? 0 : (c.gw - 50) / 3000) + (c.found >= 0 ? FRONTIER * FOUNDING[c.by ?? 'state'].grow * Math.max(0, 1 - c.pop / FRONTIER_POP) : 0)) * dt; // young colonies grow fast
     c.prod += (Math.min(0.015, (E.tv[c.id] / o) * 0.0015) * innov(S) + 0.012 * progE(S, 'industry')) * dt;
     if (c.sec) continue;
+    c.consent = clamp(c.consent + sumP(consentPress(S, c)) * dt, 0, 100);
     const d = sumP(pressures(S, c, E));
     c.trend = d;
     c.gw = clamp(c.gw + d * dt, 0, 100);

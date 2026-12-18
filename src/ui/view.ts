@@ -2,7 +2,7 @@
 // No game rules live here; anything the player can learn comes from src/sim.
 import {
   AUTH_COST, AUTH_MAX, CHARTER_YEARS, PROG, PROGS, PROG_ABOLISH, PROG_CREEP, PROG_FUND_MAX, PROG_RAMP, PROG_OVER, abolishCost, fundingAt, progE, progMaturity, CO, COS, authPress, IND, IND_INFO, LOCK_YEARS, MODE_LABEL, changeCost, OBL, OBL_DESC, TRAIT, YEAR, armsTerms, assaultOdds, avail, bid, charterPay,
-  score, chartersOf, coPower, coPress, cols, dayOfYear, eff, fleetAt, fleetEta, fleetStr, grantVal, holder, hostile, hullStr, imposed, laneCheck, lev,
+  score, chartersOf, coPower, coPress, cols, dayOfYear, eff, fleetAt, fleetEta, fleetStr, grantLabel, grantVal, holder, hostile, hullStr, imposed, laneCheck, lev,
   levyStr, mercStr, militia, negChance, pirPress, pressures, rate, restoreOdds, sumP, sys, yearOf, PETITIONS,
   FOUNDER, COLONISTS, COLONY_COST, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, voyage, BOND_BLOCK, BOND_YEARS, OST_LOAN, OST_YEARS, bondCost, bondRate, bondRoom, creditPress, debtService, instalment, ostCost, ostRate, ostRefusal, totalDebt,
   EMPIRES, HOME, REALM, midName, REALM_LANES, DARK_LANES, darkOf, REGION_BOX, realmWorld, worldsOf, settledOf,
@@ -477,10 +477,10 @@ function system(S: GameState, ui: UI, E: Econ) {
     ${remits(c, E)}
     ${militia(S, c) ? `<div class="row"><span class="tt" data-tip="t:militia">Colonial militia</span><span>${r1(militia(S, c))}</span></div>` : ''}
     ${c.rebels > 0.05 || c.sec ? `<div class="row"><span class="tt" data-tip="t:rebels">Rebels</span><span class="neg">${r1(c.rebels)}</span></div>` : ''}
-    <div class="btns">${!c.sec ? `<button data-a="grant" data-id="${c.id}"${dis(avail(S) < 40)}>Send a grant (40 cr, goodwill +${grantVal(S, c)})</button>` : ''}${fleetBtn}${laneBtn}${c.sec && here ? `<button data-a="restore" data-id="${c.id}"${dis(cool)}>${cool ? 'Regrouping' : `Restore by force (${pct(restoreOdds(S, c.id))}% odds)`}</button>` : ''}</div></div>
+    <div class="btns">${!c.sec ? `<button data-a="grant" data-id="${c.id}" data-tip="t:relief"${dis(avail(S) < 40 || !grantVal(S, c))}>${grantLabel(S, c)}</button>` : ''}${fleetBtn}${laneBtn}${c.sec && here ? `<button data-a="restore" data-id="${c.id}"${dis(cool)}>${cool ? 'Regrouping' : `Restore by force (${pct(restoreOdds(S, c.id))}% odds)`}</button>` : ''}</div></div>
   ${c.sec ? '' : `<div class="card"><h3 class="tt" data-tip="t:goodwill">Goodwill</h3><div class="big" data-tip="gw:${c.id}"><b>${r0(c.gw)}</b><span class="${d >= 0 ? 'pos' : 'neg'}">${sg(d)} a year</span></div><div class="bar" style="margin:8px 0"><i style="width:${c.gw}%;background:${c.gw >= 55 ? 'var(--good)' : c.gw >= 30 ? 'var(--st)' : 'var(--pir)'}"></i></div>${rows(P)}
     <p class="small">Below 30, rebels start to arm. At 10 or less, with rebels stronger than the fleet there, the colony breaks away.</p></div>`}
-  <div class="card"><h3 class="tt" data-tip="t:compact">The compact</h3><p class="small" style="margin-top:0">What ${esc(c.name)} accepts that it owes you. Negotiating costs ${AUTH_COST.negotiate} <span class="tt" data-tip="t:authority">authority</span>; <span class="tt" data-tip="neg:${c.id}">success chance now ${pct(negChance(S, c))}%</span>.</p>${obl}</div>
+  <div class="card"><h3 class="tt" data-tip="t:compact">The compact</h3><p class="small" style="margin-top:0"><span class="tt" data-tip="neg:${c.id}">Assembly consent ${r0(c.consent)}/100</span>. Negotiating costs ${AUTH_COST.negotiate} <span class="tt" data-tip="t:authority">authority</span>; <span class="tt" data-tip="neg:${c.id}">success chance now ${pct(negChance(S, c))}%</span>.</p>${obl}</div>
   <div class="card"><h3>Governor ${esc(c.gov.name)}</h3><p><b class="tt" data-tip="gov:${c.id}">${T[0]}.</b> ${lk(T[1])}</p>
     ${c.gov.known && c.gov.trait === 'corrupt' ? `<div class="row"><span>Skimming</span><span class="neg">${r0(E.sk[c.id] || 0)} cr a year</span></div>` : ''}
     <div class="btns"><button data-a="audit" data-id="${c.id}"${dis(c.gov.known || avail(S) < 25 || S.auth < AUTH_COST.audit || c.sec)}>${c.gov.known ? 'Audited' : `Audit (25 cr, ${AUTH_COST.audit} authority)`}</button><button data-a="recall" data-id="${c.id}"${dis(S.auth < AUTH_COST.recall || c.sec)}>Recall (${AUTH_COST.recall} authority)</button></div></div>

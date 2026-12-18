@@ -1,6 +1,6 @@
 // Shared helpers and the economic model. Everything here reads state; the
 // only writers are note/emit/led/coOp, which make small bookkeeping changes.
-import { ARMS, CO, COMPANY_TOWN_CUT, TRADE_INDS, COLONY_OUTFIT, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, COS, EXPECT_CO, EXPECT_COL, FLEET_SPEED, PROG, PROG_RAMP, YEAR } from './data';
+import { OBL, ARMS, CO, COMPANY_TOWN_CUT, TRADE_INDS, COLONY_OUTFIT, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, COS, EXPECT_CO, EXPECT_COL, FLEET_SPEED, PROG, PROG_RAMP, YEAR } from './data';
 import type { CoId, CoIncome, CostKey, Econ, EventType, GameState as G, IndKey, Lane, Mode, Obl, Owner, Pressure, ProgKey, RevKey, Sys, Tone } from './types';
 
 export const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -112,12 +112,26 @@ export function powerPress(S: G, co: CoId): Pressure[] {
 export const coPower = (S: G, co: CoId) => sumP(powerPress(S, co));
 const GRANT_TEXT = 'Received a grant from the centre';
 export const grantText = GRANT_TEXT;
-/** Repeated grants within 90 days have less effect. */
-export const grantVal = (S: G, c: Sys) => Math.round(10 * 0.55 ** c.ledger.filter((e) => e.day > S.day - 90 && e.t === GRANT_TEXT).length);
-/** The chance a colony agrees to add an obligation to its compact, broken down (before the 5%–90% limits). */
-export function negPress(S: G, c: Sys): Pressure[] {
-  const net = c.ledger.filter((e) => e.day > S.day - 3 * YEAR).reduce((a, e) => a + Math.sign(e.v), 0);
-  return [{ t: `Goodwill ${Math.round(c.gw)} (none below 30)`, v: (c.gw - 30) / 50 }, { t: 'Good and bad memories of the last three years', v: net * 0.04 }];
+// Emergency relief cannot buy an assembly vote or lift contentment above neutral.
+export const grantVal = (S: G, c: Sys) => S.day < c.grantReady ? 0 : clamp(Math.floor(50 - c.gw), 0, 10);
+export function grantLabel(S: G, c: Sys) {
+  if (S.day < c.grantReady) return `Relief available in ${c.grantReady - S.day} days`;
+  const v = grantVal(S, c);
+  return v ? `Send relief (40 cr, goodwill +${v})` : 'No emergency relief needed';
+}
+
+/** Consent grows as government respects the compact. A garrison cannot compel a vote. */
+export function consentPress(S: G, c: Sys): Pressure[] {
+  const outside = (['head', 'levy', 'duty', 'mono'] as Obl[]).filter(o => imposed(S, c, o) && !c.compact[o]);
+  const target = c.by === 'ind' ? 45 : c.min ? 55 : 70;
+  return [
+    { t: `Local tradition (toward ${target})`, v: (target - c.consent) / 10 },
+    ...outside.map(o => ({ t: `${OBL[o]} outside the compact`, v: c.min ? -3 : -2 })),
+  ];
+}
+export function negPress(_S: G, c: Sys): Pressure[] {
+  return [{ t: `Assembly consent ${Math.round(c.consent)}`, v: c.consent / 100 },
+    { t: 'Autonomist opposition', v: c.gov.trait === 'autonomist' ? -0.1 : 0 }];
 }
 export const negChance = (S: G, c: Sys) => clamp(sumP(negPress(S, c)), 0.05, 0.9);
 

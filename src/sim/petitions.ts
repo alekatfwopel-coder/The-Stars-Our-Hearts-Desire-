@@ -110,7 +110,7 @@ export const PETITIONS: Record<string, (S: G, p: PetitionParams) => PetitionView
     const c = sys(S, p.c!), o = p.o!, n = lc(o);
     return {
       who: c.name, k: 'col', title: `${c.name} offers more`,
-      text: `Grateful for past help, ${c.name}'s assembly offers to write the ${n} into its compact.`,
+      text: `With broad support for closer ties, ${c.name}'s assembly offers to write the ${n} into its compact.`,
       opts: [
         { l: 'Accept', h: `The ${n} becomes legitimate there`, f: () => { c.compact[o] = true; led(S, c, `Wrote the ${n} into the compact`, 1); } },
         { l: 'Decline graciously', h: 'Goodwill +2', f: () => led(S, c, 'The centre chose not to ask more of us', 2) },
@@ -258,7 +258,7 @@ export function maybePetition(S: G) {
   for (const c of live(S)) {
     if (c.gw < 62) C.push(['aid', { c: c.id }, 0.9]);
     for (const o of ['head', 'levy'] as const) if (c.imp[o] && !c.compact[o]) C.push(['exempt', { c: c.id, o }, 1.2]);
-    if (c.gw >= 70) { const o = (['duty', 'levy', 'head', 'mono'] as Obl[]).find((o) => !c.compact[o]); if (o) C.push(['offer', { c: c.id, o }, 1.6]); }
+    if (c.gw >= 70 && c.consent >= 60) { const o = (['duty', 'levy', 'head', 'mono'] as Obl[]).find((o) => !c.compact[o]); if (o) C.push(['offer', { c: c.id, o }, 1.6]); }
     if (c.gw < 30) { const o = (['mono', 'levy', 'head', 'duty'] as Obl[]).find((o) => c.compact[o]); if (o) C.push(['repudiate', { c: c.id, o }, 2]); }
     if (c.lastRaid >= 0 && S.day - c.lastRaid < 60) C.push(['patrol', { c: c.id }, 3]);
   }

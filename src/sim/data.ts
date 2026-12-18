@@ -165,7 +165,7 @@ const noCompact = (): Record<Obl, boolean> => ({ duty: false, head: false, levy:
 function makeSystem(p: Partial<Sys> & Pick<Sys, 'id' | 'name' | 'k' | 'x' | 'y'>): Sys {
   return {
     desc: '', pop: 0, prod: 0, raided: 0, lastRaid: -1,
-    gw: 50, trend: 0, compact: noCompact(), imp: { head: false, levy: false },
+    gw: 50, consent: 50, grantReady: 0, trend: 0, compact: noCompact(), imp: { head: false, levy: false },
     gov: { name: '', trait: 'loyalist', known: true }, min: false, rebels: 0, sec: false, warned: false, free: false, ledger: [],
     res: '', dev: null,
     ...p,
@@ -178,7 +178,7 @@ function makeSystem(p: Partial<Sys> & Pick<Sys, 'id' | 'name' | 'k' | 'x' | 'y'>
 function colony(id: number, name: string, x: number, y: number, pop: number, prod: number, gw: number,
   compact: Record<Obl, boolean>, govName: string, trait: Trait, min: boolean, desc: string): Sys {
   return makeSystem({
-    id, name, k: 'col', x, y, pop, prod, gw, compact: { ...compact },
+    id, name, k: 'col', x, y, pop, prod, gw, consent: min ? 38 : gw, compact: { ...compact },
     imp: { head: compact.head, levy: compact.levy },
     gov: { name: govName, trait, known: trait !== 'corrupt' }, min, desc,
   });
@@ -210,11 +210,11 @@ export const COLONY_COST = 800;
 /** How a new colony starts, by who founded it. */
 // pop: colonists who land (millions). grow: how much of the frontier growth rate (FRONTIER) it gets: the state backs its
 // colonies for years; companies less; free settlers are on their own.
-export const FOUNDING: Record<Owner, { gw: number; compact: Record<Obl, boolean>; trait: Trait; min: boolean; led: string; pop: number; grow: number }> = {
-  state: { gw: 70, compact: { duty: true, head: false, levy: true, mono: true }, trait: 'loyalist', min: false, led: 'Founded by the centre', pop: 2, grow: 1 },
-  mer: { gw: 55, compact: { duty: true, head: false, levy: false, mono: true }, trait: 'mercantile', min: false, led: 'Founded as a Meridian company town', pop: 1.5, grow: 0.7 },
-  ost: { gw: 62, compact: { duty: true, head: false, levy: false, mono: true }, trait: 'loyalist', min: true, led: 'Settled by Antari families of House Ostrevan', pop: 1.5, grow: 0.7 },
-  ind: { gw: 50, compact: { duty: true, head: false, levy: false, mono: false }, trait: 'autonomist', min: false, led: 'Founded by free settlers, who owe the centre nothing', pop: 0.8, grow: 0.4 },
+export const FOUNDING: Record<Owner, { consent: number; gw: number; compact: Record<Obl, boolean>; trait: Trait; min: boolean; led: string; pop: number; grow: number }> = {
+  state: { consent: 70, gw: 70, compact: { duty: true, head: false, levy: true, mono: true }, trait: 'loyalist', min: false, led: 'Founded by the centre', pop: 2, grow: 1 },
+  mer: { consent: 42, gw: 55, compact: { duty: true, head: false, levy: false, mono: true }, trait: 'mercantile', min: false, led: 'Founded as a Meridian company town', pop: 1.5, grow: 0.7 },
+  ost: { consent: 45, gw: 62, compact: { duty: true, head: false, levy: false, mono: true }, trait: 'loyalist', min: true, led: 'Settled by Antari families of House Ostrevan', pop: 1.5, grow: 0.7 },
+  ind: { consent: 25, gw: 50, compact: { duty: true, head: false, levy: false, mono: false }, trait: 'autonomist', min: false, led: 'Founded by free settlers, who owe the centre nothing', pop: 0.8, grow: 0.4 },
 };
 /** Who founded a colony, in words. */
 export const FOUNDER: Record<Owner, string> = { state: 'the state', mer: 'the Meridian Combine', ost: 'House Ostrevan', ind: 'free settlers' };
@@ -241,7 +241,7 @@ export const SYSTEMS = 10 + WILD.length;
 /** A new game. The seed decides everything random in it; the UI picks one, the sim never reads the clock. */
 export function newGame(seed: number): GameState {
   return {
-    v: 13, seed: seed | 0, cmds: [], rng: seed | 0, day: 0, frac: 0, years: 30,
+    v: 14, seed: seed | 0, cmds: [], rng: seed | 0, day: 0, frac: 0, years: 30,
     budget: 160, spent: 0, reserve: 0, debt: 0, loans: [], bonds: [], hist: [], defaulted: -1, adv: 0, auth: 30, tariff: 10, toll: 10,
     ind: { ships: 'state', lanes: 'state', arms: 'state', colonies: 'state' }, charters: {}, progs: {}, cooldown: {}, foughtUntil: 0, flags: {},
     sys: [
