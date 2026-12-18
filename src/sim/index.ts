@@ -21,4 +21,5 @@ export * from './claims';
 export * from './government';
 export * from './autonomy';
 export * from './migration';
+export * from './obligations';
 export { rand } from './rng';

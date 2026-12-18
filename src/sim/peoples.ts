@@ -84,6 +84,7 @@ export function moodPress(S: G, s: Sys, x: Group): Pressure[] {
   if (x.race === 'antar') {
     if (s.imp.head) P.push({ t: 'A head tax, which the Antar never accept', v: -8 });
     if (s.imp.levy) P.push({ t: 'A military levy, which the Antar never accept', v: -8 });
+    if (s.imp.creed) P.push({ t: 'A human creed taught to their children', v: -6 });
     if (Object.values(S.charters).some((c) => c?.co === 'ost')) P.push({ t: 'House Ostrevan holds one of your charters', v: 4 });
     const t = S.neighbours.throne.relations;
     if (Math.abs(t - 50) >= 5) P.push({ t: 'How the Throne of Antar sees you', v: Math.round((t - 50) / 5) });

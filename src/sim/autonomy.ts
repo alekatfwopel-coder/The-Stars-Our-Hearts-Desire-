@@ -4,6 +4,7 @@
 // Colonies move on the ladder through petitions (asking for home rule, or for shelter in a crisis), your own moves
 // (integrating a willing colony, granting home rule) and force (a colony retaken by force becomes a puppet).
 import { led, live, note, sys } from './core';
+import { IMPOSABLE } from './data';
 import type { GameState as G, Obl, Sys } from './types';
 
 export type Rung = 'core' | 'chartered' | 'autonomous' | 'protectorate' | 'puppet';
@@ -20,7 +21,7 @@ export const RUNGS: Record<Rung, { name: string; gw: number; why: string; desc: 
   },
   autonomous: {
     name: 'Autonomous colony', gw: 2, why: 'Governs itself',
-    desc: 'It runs its own affairs and chooses its own governor, so you can neither audit nor recall them. It owes no head tax or levy and cannot be made to pay them; trade duties and monopolies still apply as its compact says.',
+    desc: 'It runs its own affairs and chooses its own governor, so you can neither audit nor recall them. It owes no head tax, levy or official creed and cannot be made to take them; trade duties, monopolies and your courts still apply as its compact says.',
     own: true,
   },
   protectorate: {
@@ -36,21 +37,21 @@ export const RUNGS: Record<Rung, { name: string; gw: number; why: string; desc: 
 
 /** The compact a colony keeps on reaching a rung: true and false are set; anything else stays as negotiated. */
 const TEMPLATE: Record<Rung, Partial<Record<Obl, boolean>>> = {
-  core: { duty: true, head: true, levy: true, mono: true },
-  chartered: {},
-  autonomous: { head: false, levy: false },
-  protectorate: { duty: false, head: false, levy: false, mono: false },
-  puppet: { duty: true, mono: true },
+  core: { duty: true, head: true, levy: true, mono: true, creed: true, aid: true, courts: true, appoint: true },
+  chartered: { appoint: true },
+  autonomous: { head: false, levy: false, creed: false, appoint: false },
+  protectorate: { duty: false, head: false, levy: false, mono: false, creed: false, aid: false, courts: false, appoint: false },
+  puppet: { duty: true, mono: true, appoint: true },
 };
 
 /** Whether you may impose an obligation on a colony at all, on its rung. */
 export function mayImpose(c: Sys, o: Obl): boolean {
   if (c.rung === 'protectorate') return false;
-  if (c.rung === 'autonomous') return o === 'duty' || o === 'mono';
+  if (c.rung === 'autonomous') return o === 'duty' || o === 'mono' || o === 'courts' || o === 'aid';
   return true;
 }
-/** Whether you appoint (and can audit and recall) the colony's governor. */
-export const appointsGov = (c: Sys) => !RUNGS[c.rung].own;
+/** Whether you appoint (and can audit and recall) the colony's governor: an obligation of its compact. */
+export const appointsGov = (c: Sys) => c.compact.appoint;
 
 /** One rung toward home rule, or toward the core. Puppets leave by becoming autonomous, or chartered by agreement. */
 export const looser = (r: Rung): Rung | null => (r === 'puppet' ? 'autonomous' : RUNG_ORDER[RUNG_ORDER.indexOf(r) + 1] ?? null);
@@ -60,8 +61,7 @@ export const tighter = (r: Rung): Rung | null => (r === 'puppet' ? 'chartered' :
 export function setRung(S: G, c: Sys, r: Rung) {
   c.rung = r;
   for (const [o, v] of Object.entries(TEMPLATE[r]) as [Obl, boolean][]) c.compact[o] = v;
-  if (!mayImpose(c, 'head')) c.imp.head = false;
-  if (!mayImpose(c, 'levy')) c.imp.levy = false;
+  for (const o of IMPOSABLE) if (!mayImpose(c, o)) c.imp[o] = false;
   S.pets = S.pets.filter((p) => !(p.p.c === c.id && ['exempt', 'offer', 'repudiate'].includes(p.type)));
 }
 

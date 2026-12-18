@@ -63,6 +63,8 @@ export const BOTS: Record<string, Bot> = {
     if (avail(S) >= 70 && S.fleet.ships.length < 9) run(S, { type: 'commission' });
     const willing = S.sys.find((c) => c.k === 'col' && !c.sec && !c.unaligned && !integrateBlock(S, c)); // brings willing colonies closer in
     if (willing && S.auth >= 50) run(S, { type: 'integrate', id: willing.id });
+    const brink = S.sys.find((c) => c.k === 'col' && !c.sec && !c.unaligned && c.gw < 20 && c.rung === 'chartered'); // rather home rule than secession
+    if (brink) run(S, { type: 'loosen', id: brink.id });
     const F = S.fleet;
     if (!F.path.length) {
       if (F.at === 9) { if (S.pir.str >= 2) run(S, { type: 'assault' }); else run(S, { type: 'fleet', to: 0 }); }

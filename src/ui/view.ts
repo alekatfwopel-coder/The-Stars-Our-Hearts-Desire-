@@ -6,13 +6,13 @@ import {
   levyStr, mercStr, militia, negChance, pirPress, pirateBase, patrolReport, pressures, rate, restoreOdds, sumP, sys, yearOf, PETITIONS,
   FOUNDER, COLONISTS, COLONY_COST, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, voyage, BOND_BLOCK, BOND_YEARS, OST_LOAN, OST_YEARS, bondCost, bondRate, bondRoom, creditPress, debtService, instalment, ostCost, ostRate, ostRefusal, totalDebt,
   EMPIRES, HOME, REALM, midName, REALM_LANES, DARK_LANES, REGION_BOX, realmWorld, worldsOf, foreignColonies, foreignWorld, currentWorld, canTrade, tradeIncome, dispatchCost, outlook, relPress, POLICY,
-  EMIG, EMIGS, EMIG_COST, EMIG_LOCK, emigBlock,
+  OBLS, IMPOSABLE, EMIG, EMIGS, EMIG_COST, EMIG_LOCK, emigBlock,
   RUNGS, INTEGRATE_COST, appointsGov, art, integrateBlock, looser, mayImpose, tighter,
   BLOCS, GOV_TYPES, REFORM_COST, age, blocPress, reformBlock, reignYears,
   claimBlock, claimProd, isClaim, nearestHeld, CLAIM_ANGER, REACH,
   groupName, groupSize, mood, local, upkeep, laneKey, laneTolls, relightBlock, yearsLeft, RELIGHT_COST, DARK_LANES as TRUNK_LANES,
   cargoCost, gateBlock, gateBound, nearestGate, trunkWakes, shipPos, GATE_COST, GATE_OUTFIT, KIT_COST, KIT_POP, KIT_SUPPORT_YEARS, OWNER_NAME, fleetRoute,
-  type ProgKey, type CoId, type EmpId, type Econ, type EventType, type GameState, type IndKey, type Obl, type Pressure, type RealmWorld, type Sys,
+  type ProgKey, type CoId, type EmpId, type Econ, type EventType, type GameState, type Imposable, type IndKey, type Obl, type Pressure, type RealmWorld, type Sys,
 } from '../sim';
 import { nextHint } from './guide';
 import { seals, engraving } from './insignia';
@@ -605,15 +605,15 @@ function systemBody(S: GameState, ui: UI, E: Econ) {
   if (s.unaligned) return `<div class="card"><h2>${esc(s.name)}</h2><p data-tip="t:colony">Free settlement · ${r1(s.pop)}m people. It trades with you but pays no taxes and adds no standing. The assembly must agree to join.</p>
     <div class="btns"><button data-a="accession" data-id="${s.id}">Request terms</button>${fleetBtn}${laneBtn}</div></div>`;
   const c = s, P = pressures(S, c, E), d = sumP(P), T = c.gov.known || c.gov.trait !== 'corrupt' ? TRAIT[c.gov.trait] : TRAIT.hidden;
-  const obl = (['duty', 'head', 'levy', 'mono'] as Obl[]).map((o) => {
+  const obl = OBLS.map((o) => {
     const inC = c.compact[o], imp = imposed(S, c, o), neg = `<button data-a="neg" data-id="${c.id}" data-o="${o}"${dis(S.auth < AUTH_COST.negotiate)}>Negotiate</button>`;
     let ctl = '';
     if (!c.sec && !mayImpose(c, o)) ctl = `<span class="dim small">Not on its rung</span>`;
     else if (!c.sec) {
-      if (o === 'head' || o === 'levy') ctl = `<button data-a="imp" data-id="${c.id}" data-o="${o}">${c.imp[o] ? 'Lift' : 'Impose'}</button>${inC ? '' : ' ' + neg}`;
+      if ((IMPOSABLE as Obl[]).includes(o)) ctl = `<button data-a="imp" data-id="${c.id}" data-o="${o}">${c.imp[o as Imposable] ? 'Lift' : 'Impose'}</button>${inC ? '' : ' ' + neg}`;
       else if (!inC) ctl = neg;
     }
-    return `<div class="obl"><div><b class="tt" data-tip="t:${o}">${OBL[o]}</b> <span class="chip${inC ? ' ok' : ''}">${inC ? 'In compact' : 'Not in compact'}</span><div class="s">${imp ? (inC ? 'Imposed, accepted' : 'Imposed, resented') : 'Not imposed'}${o === 'duty' && c.free ? ' · free port' : ''}. ${OBL_DESC[o]}</div></div><div>${ctl}</div></div>`;
+    return `<div class="obl"><div><b class="tt" data-tip="t:${o}">${OBL[o]}</b> <span class="chip${inC ? ' ok' : ''}">${inC ? 'In compact' : 'Not in compact'}</span><div class="s">${o === 'aid' || o === 'appoint' ? (inC ? 'Agreed' : 'Not agreed') : imp ? (inC ? 'Imposed, accepted' : 'Imposed, resented') : 'Not imposed'}${o === 'duty' && c.free ? ' · free port' : ''}. ${OBL_DESC[o]}</div></div><div>${ctl}</div></div>`;
   }).join('');
   return `<div class="card"><div class="who"><span>${c.sec ? 'Independent since rebellion' : c.min ? 'Colony · Antari' : 'Colony'}${c.by && c.by !== 'state' ? ` · founded by ${FOUNDER[c.by]}` : ''}</span></div><h2>${esc(c.name)}</h2><p>${lk(c.desc)}</p>
     <div class="row"><span>Population · output</span><span>${r1(c.pop)}m · ${r0(E.out[c.id])}</span></div>${peoples(S, c)}

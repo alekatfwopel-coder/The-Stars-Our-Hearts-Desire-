@@ -6,6 +6,7 @@
 // consent; a revolution does it without.
 import { clamp, live, note, progE, sumP, totalDebt } from './core';
 import { AUTH_MAX, YEAR } from './data';
+import { CREED_AUTH, CREED_AUTH_MAX, creedCount } from './obligations';
 import { rand, pickIndex } from './rng';
 import type { GameState as G, IndKey, Mode, Pressure } from './types';
 
@@ -96,6 +97,8 @@ export function authPress(S: G): Pressure[] {
     const fav = R.leader.lean === b, v = blocAuth(R.blocs[b]) * (fav ? 1.5 : 1), s = Math.round(R.blocs[b]);
     if (Math.abs(v) >= 0.5) L.push({ t: `${BLOCS[b].name} ${v >= 0 ? 'support' : 'oppose'}${BLOCS[b].many ? '' : 's'} you (support ${s})${fav ? (R.type === 'assembly' ? ', and the ministry is its own' : `, and the ${GOV_TYPES[R.type].leader.toLowerCase()} listens to it`) : ''}`, v: Math.round(v) });
   }
+  const cr = creedCount(S);
+  if (cr) L.push({ t: `The official creed taught in ${cr} colon${cr > 1 ? 'ies' : 'y'}`, v: Math.min(CREED_AUTH_MAX, cr * CREED_AUTH) });
   if (S.day < S.flags.observerUntil) L.push({ t: 'Meridian council observer', v: -5 });
   const pr = Math.round(10 * progE(S, 'propaganda'));
   if (pr) L.push({ t: 'The Public information office', v: pr });

@@ -11,7 +11,9 @@ import type { Regime } from './government';
 import type { Rung } from './autonomy';
 import type { Emig } from './migration';
 
-export type Obl = 'duty' | 'head' | 'levy' | 'mono';
+export type Obl = 'duty' | 'head' | 'levy' | 'mono' | 'creed' | 'aid' | 'courts' | 'appoint';
+/** Obligations you impose colony by colony (the rest follow your realm-wide policy, or the compact alone). */
+export type Imposable = 'head' | 'levy' | 'creed' | 'courts';
 export type IndKey = 'ships' | 'lanes' | 'arms' | 'colonies';
 export type Mode = 'state' | 'charter' | 'open';
 /** The companies. Meridian is a human combine; Ostrevan is an old Antari house. */
@@ -62,7 +64,7 @@ export interface Sys {
   grantReady: number;  // first day another relief grant is allowed
   trend: number;        // goodwill change per year at the last tick
   compact: Record<Obl, boolean>;  // what the colony accepts that it owes you
-  imp: { head: boolean; levy: boolean }; // per-colony obligations you impose
+  imp: Record<Imposable, boolean>; // per-colony obligations you impose
   gov: Governor;
   min: boolean;         // minority homeworld: resents impositions 1.5x
   rebels: number;
@@ -131,7 +133,7 @@ export interface Loan { id: number; left: number; rate: number; pay: number; day
 export interface Bond { id: number; amt: number; rate: number; due: number; day: number }
 
 export interface GameState {
-  v: 30;
+  v: 31;
   player: EmpId;
   emig: Emig;                // emigration policy: who may leave, and where they go (migration.ts)
   migr: { moved: number; left: number; came: number }; // millions who moved last year: between your worlds, out of the realm, in from abroad

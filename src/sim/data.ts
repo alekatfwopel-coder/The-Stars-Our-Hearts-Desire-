@@ -1,5 +1,5 @@
 // Static content (names, texts) and the starting scenario.
-import type { CoId, GameState, IndKey, Mode, Obl, Owner, ProgKey, Sys, Trait } from './types';
+import type { CoId, GameState, Imposable, IndKey, Mode, Obl, Owner, ProgKey, Sys, Trait } from './types';
 import { neighbours } from './neighbours';
 import { DARK_LANES, HOME, REALM } from './region';
 import { START_GROUPS, groupsFor, worldGroups } from './peoples';
@@ -13,13 +13,24 @@ export const DAYS_PER_SECOND = 6;
 /** How long a petition waits for an answer before the default is taken. */
 export const PETITION_DAYS = 120;
 
-export const OBL: Record<Obl, string> = { duty: 'Trade duties', head: 'Head tax', levy: 'Military levy', mono: 'Crown monopolies' };
+export const OBL: Record<Obl, string> = { duty: 'Trade duties', head: 'Head tax', levy: 'Military levy', mono: 'Crown monopolies', creed: 'The official creed', aid: 'Emergency aid', courts: 'Appeals to your courts', appoint: 'Your governor' };
 export const OBL_DESC: Record<Obl, string> = {
   duty: 'Set by the tariff on trade.',
   head: 'A tax on each colonist. Set per colony.',
   levy: 'Crews for your navy. Set per colony.',
   mono: 'In force while any industry is a state monopoly or a charter.',
+  creed: 'Your creed and tongue taught in its schools: rebels arm at three-quarters pace, and you gain 1 authority a year (5 at most). Set per colony.',
+  aid: 'In a year your costs outrun your revenue, it sends emergency aid before you have to borrow. Only by agreement.',
+  courts: 'Its people may appeal to your courts, which expose a skimming governor. Set per colony.',
+  appoint: 'You appoint its governor, and may audit or recall them. Only by agreement.',
 };
+/** Every obligation, in the order the compact lists them. */
+export const OBLS: Obl[] = ['duty', 'head', 'levy', 'mono', 'creed', 'courts', 'aid', 'appoint'];
+/** Obligations you set colony by colony. */
+export const IMPOSABLE: Imposable[] = ['head', 'levy', 'creed', 'courts'];
+/** Goodwill a year an imposed obligation costs while it is outside the compact (before a minority's 1.5×). */
+export const OUTSIDE: Record<Imposable, number> = { head: 3, levy: 3, creed: 2, courts: 1 };
+const noImp = (): Record<Imposable, boolean> => ({ head: false, levy: false, creed: false, courts: false });
 export const IND: Record<IndKey, string> = { ships: 'Shipbuilding', lanes: 'Hyperlanes', arms: 'Arms', colonies: 'Colonization' };
 /** The industries that touch trade. Colonies resent these as monopolies; colonization is not one of them. */
 export const TRADE_INDS: IndKey[] = ['ships', 'lanes', 'arms'];
@@ -176,12 +187,12 @@ export const COS = Object.keys(CO) as CoId[];
 export const FLEET_SPEED = { lane: 1600, off: 700 };
 
 export const office = (next: number) => ({ support: 0, patron: null, skimming: false, next });
-const noCompact = (): Record<Obl, boolean> => ({ duty: false, head: false, levy: false, mono: false });
+const noCompact = (): Record<Obl, boolean> => ({ duty: false, head: false, levy: false, mono: false, creed: false, aid: false, courts: false, appoint: false });
 
 function makeSystem(p: Partial<Sys> & Pick<Sys, 'id' | 'name' | 'k' | 'x' | 'y'>): Sys {
   return {
     owner: null, desc: '', pop: 0, groups: [], prod: 0, raided: 0, lastRaid: -1,
-    gw: 50, rung: 'chartered', unaligned: false, consent: 50, grantReady: 0, trend: 0, compact: noCompact(), imp: { head: false, levy: false },
+    gw: 50, rung: 'chartered', unaligned: false, consent: 50, grantReady: 0, trend: 0, compact: noCompact(), imp: noImp(),
     gov: { ...office(0), name: '', trait: 'loyalist', known: true }, min: false, rebels: 0, sec: false, warned: false, free: false, ledger: [],
     res: '', dev: null, gate: false,
     ...p,
@@ -195,12 +206,12 @@ function colony(id: number, name: string, x: number, y: number, pop: number, pro
   compact: Record<Obl, boolean>, govName: string, trait: Trait, min: boolean, desc: string): Sys {
   return makeSystem({
     id, name, k: 'col', x, y, pop, groups: groupsFor(START_GROUPS[id] ?? []), prod, gw, consent: min ? 38 : gw, compact: { ...compact },
-    imp: { head: compact.head, levy: compact.levy },
+    imp: { ...noImp(), head: compact.head, levy: compact.levy },
     gov: { ...office(id * YEAR), skimming: trait === 'corrupt', name: govName, trait, known: trait !== 'corrupt' }, min, desc,
   });
 }
 
-const C = (duty: boolean, head: boolean, levy: boolean, mono: boolean) => ({ duty, head, levy, mono });
+const C = (duty: boolean, head: boolean, levy: boolean, mono: boolean): Record<Obl, boolean> => ({ duty, head, levy, mono, creed: false, aid: false, courts: false, appoint: true });
 
 /** Goodwill a year a colony loses per e-fold of growth in its output per head since the start (2.7× richer: −EXPECT_COL). */
 export const EXPECT_COL = 5;
@@ -228,10 +239,10 @@ export const COLONY_COST = 650;
 // pop: colonists who land (millions). grow: how much of the frontier growth rate (FRONTIER) it gets: the state backs its
 // colonies for years; companies less; free settlers are on their own.
 export const FOUNDING: Record<Owner, { consent: number; gw: number; compact: Record<Obl, boolean>; trait: Trait; min: boolean; led: string; pop: number; grow: number }> = {
-  state: { consent: 70, gw: 70, compact: { duty: true, head: false, levy: true, mono: true }, trait: 'loyalist', min: false, led: 'Founded by the centre', pop: 2, grow: 1 },
-  mer: { consent: 42, gw: 55, compact: { duty: true, head: false, levy: false, mono: true }, trait: 'mercantile', min: false, led: 'Founded as a Meridian company town', pop: 1.5, grow: 0.7 },
-  ost: { consent: 45, gw: 62, compact: { duty: true, head: false, levy: false, mono: true }, trait: 'loyalist', min: true, led: 'Settled by Antari families of House Ostrevan', pop: 1.5, grow: 0.7 },
-  ind: { consent: 25, gw: 50, compact: { duty: true, head: false, levy: false, mono: false }, trait: 'autonomist', min: false, led: 'Founded by free settlers, who owe the centre nothing', pop: 0.8, grow: 0.4 },
+  state: { consent: 70, gw: 70, compact: C(true, false, true, true), trait: 'loyalist', min: false, led: 'Founded by the centre', pop: 2, grow: 1 },
+  mer: { consent: 42, gw: 55, compact: C(true, false, false, true), trait: 'mercantile', min: false, led: 'Founded as a Meridian company town', pop: 1.5, grow: 0.7 },
+  ost: { consent: 45, gw: 62, compact: C(true, false, false, true), trait: 'loyalist', min: true, led: 'Settled by Antari families of House Ostrevan', pop: 1.5, grow: 0.7 },
+  ind: { consent: 25, gw: 50, compact: { ...C(true, false, false, false), appoint: false }, trait: 'autonomist', min: false, led: 'Founded by free settlers, who owe the centre nothing', pop: 0.8, grow: 0.4 },
 };
 /** Who founded a colony, in words. */
 export const FOUNDER: Record<Owner, string> = { state: 'the state', mer: 'the Meridian Combine', ost: 'House Ostrevan', ind: 'free settlers' };
@@ -258,7 +269,7 @@ export const SYSTEMS = 10 + WILD.length;
 /** A new game. The seed decides everything random in it; the UI picks one, the sim never reads the clock. */
 export function newGame(seed: number): GameState {
   const S: GameState = {
-    v: 30, player: HOME, emig: 'closed', migr: { moved: 0, left: 0, came: 0 }, regime: startRegime(), voyages: [], overflow: 'relief', navyFund: 0, war: null, neighbours: neighbours(), seed: seed | 0, cmds: [], rng: seed | 0, day: 0, frac: 0, years: 30,
+    v: 31, player: HOME, emig: 'closed', migr: { moved: 0, left: 0, came: 0 }, regime: startRegime(), voyages: [], overflow: 'relief', navyFund: 0, war: null, neighbours: neighbours(), seed: seed | 0, cmds: [], rng: seed | 0, day: 0, frac: 0, years: 30,
     budget: 160, spent: 0, reserve: 0, debt: 0, loans: [], bonds: [], hist: [], defaulted: -1, adv: 0, auth: 30, tariff: 10, toll: 10,
     ind: { ships: 'state', lanes: 'state', arms: 'state', colonies: 'state' }, charters: {}, progs: {}, cooldown: {}, foughtUntil: 0, flags: {},
     sys: [

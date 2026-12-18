@@ -19,7 +19,7 @@ import { reform } from './government';
 import { integrate, loosen } from './autonomy';
 import { setEmig, type Emig } from './migration';
 import type { EmpId } from './region';
-import type { CoId, GameState as G, IndKey, Mode, Obl, ProgKey } from './types';
+import type { CoId, GameState as G, Imposable, IndKey, Mode, Obl, ProgKey } from './types';
 
 const HANDLERS = {
   declare: (S: G, a: { id: Rival }) => declare(S, a.id),
@@ -35,7 +35,7 @@ const HANDLERS = {
   mercs: (S: G) => hireMercs(S),
   develop: (S: G, a: { id: number }) => develop(S, a.id),
   grant: (S: G, a: { id: number }) => grant(S, a.id),
-  impose: (S: G, a: { id: number; o: 'head' | 'levy' }) => toggleImposition(S, a.id, a.o),
+  impose: (S: G, a: { id: number; o: Imposable }) => toggleImposition(S, a.id, a.o),
   negotiate: (S: G, a: { id: number; o: Obl }) => negotiate(S, a.id, a.o),
   audit: (S: G, a: { id: number }) => audit(S, a.id),
   recall: (S: G, a: { id: number }) => recall(S, a.id),

@@ -4,7 +4,7 @@
 import { EMPIRES } from './region';
 import { canTrade, tradeIncome } from './neighbours';
 import { diplomacy } from './diplomacy';
-import { AID_REASON, BOND_YEARS, CHARTER_YEARS, CO, COS, IND, OBL, PETITION_DAYS, YEAR } from './data';
+import { AID_REASON, BOND_YEARS, CHARTER_YEARS, CO, COS, IND, OBL, IMPOSABLE, PETITION_DAYS, YEAR } from './data';
 import { avail, coOp, coPower, emit, fleetAt, fleetEta, holder, lev, led, live, negChance, note, rateAt, rival, sys } from './core';
 import { award, bid, borrow, changeBlock, changeCost, charterIndustry, grantExemption, creditFrozen, networkPrice, moveFleet, renewFee, settleCharter } from './actions';
 import { bondRate, defaultOn, redeem, rollOver } from './credit';
@@ -360,9 +360,9 @@ export function maybePetition(S: G) {
   if (!creditFrozen(S) && m.cash >= 150 && m.op >= 25 && (avail(S) < 60 || rand(S) < 0.2)) C.push(['loan', {}, 1.2]);
   for (const c of live(S)) {
     if (c.gw < 62) C.push(['aid', { c: c.id }, 0.9]);
-    for (const o of ['head', 'levy'] as const) if (c.imp[o] && !c.compact[o]) C.push(['exempt', { c: c.id, o }, 1.2]);
-    if (c.gw >= 70 && c.consent >= 60) { const o = (['duty', 'levy', 'head', 'mono'] as Obl[]).find((o) => !c.compact[o] && mayImpose(c, o)); if (o) C.push(['offer', { c: c.id, o }, 1.6]); }
-    if (c.gw < 30) { const o = (['mono', 'levy', 'head', 'duty'] as Obl[]).find((o) => c.compact[o]); if (o) C.push(['repudiate', { c: c.id, o }, 2]); }
+    for (const o of IMPOSABLE) if (c.imp[o] && !c.compact[o]) C.push(['exempt', { c: c.id, o }, 1.2]);
+    if (c.gw >= 70 && c.consent >= 60) { const o = (['duty', 'levy', 'head', 'mono', 'courts', 'aid', 'appoint', 'creed'] as Obl[]).find((o) => !c.compact[o] && mayImpose(c, o)); if (o) C.push(['offer', { c: c.id, o }, 1.6]); }
+    if (c.gw < 30) { const o = (['creed', 'mono', 'levy', 'head', 'duty', 'courts', 'aid', 'appoint'] as Obl[]).find((o) => c.compact[o]); if (o) C.push(['repudiate', { c: c.id, o }, 2]); }
     if (c.lastRaid >= 0 && S.day - c.lastRaid < 60) C.push(['patrol', { c: c.id }, 3]);
     if (wantsHomeRule(c)) C.push(['autonomy', { c: c.id }, 0.8]);
     if (wantsShelter(S, c)) C.push(['shelter', { c: c.id }, 2]);
