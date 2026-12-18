@@ -1,6 +1,7 @@
 // Core data types for the simulation. The whole game state is one plain,
 // JSON-serialisable object (GameState) so it can be saved, loaded and tested.
 import type { War } from './war';
+import type { Overflow } from './overflow';
 import type { Government, Rival } from './neighbours';
 import type { LoggedCommand } from './commands';
 
@@ -93,6 +94,7 @@ export interface Program {
   fund: number;  // cr a year for its work, chosen by the player
   over: number;  // cr a year its bureaucracy costs, growing every year
   since: number; // day it was established
+  bonus?: number; // extra work funding for this year, from the unspent budget
 }
 
 export interface Charter {
@@ -113,7 +115,9 @@ export interface Loan { id: number; left: number; rate: number; pay: number; day
 export interface Bond { id: number; amt: number; rate: number; due: number; day: number }
 
 export interface GameState {
-  v: 20;
+  v: 21;
+  overflow: Overflow;        // where unspent budget goes when the year closes
+  navyFund: number;          // cr saved toward the next warship
   war: War | null;
   neighbours: Record<Rival, Government>;
   seed: number | null;       // the seed the game started from; null for a game migrated from an older save, which can't be replayed

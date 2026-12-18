@@ -1,6 +1,6 @@
 // First-game guidance: short hints that appear when they become relevant, one at a time.
 // They only read the game state; which hints the player has seen is kept in the browser, not in the save.
-import { CO, COS, YEAR, avail, cols, type Econ, type GameState } from '../sim';
+import { CO, COS, YEAR, cols, type Econ, type GameState } from '../sim';
 import type { Tab } from './view';
 
 export interface Hint {
@@ -57,9 +57,9 @@ const RULES: Rule[] = [
     text: "This is the cheapest moment to change who runs an industry: renewing, handing it to the other company or opening the market costs no authority now.",
     go: { label: 'Open the Council', tab: 'pet' },
   } : null),
-  (S) => (S.day % YEAR >= YEAR - 60 && avail(S) >= 40 ? {
+  (S) => (S.day % YEAR >= YEAR - 60 && S.budget - S.spent >= 40 ? {
     id: 'year', title: 'The year ends with money unspent',
-    text: "Unspent budget goes to the reserve, which saves less efficiently the larger it grows. Grants, warships and outposts may serve you better. Next year's budget is what your revenue brings in, minus costs.",
+    text: "Unspent budget flows into the service you choose in the Treasury: colonial relief unless you pick another. Grants, warships and outposts may serve you better. Next year's budget is what your revenue brings in, minus costs.",
     go: { label: 'See the books', tab: 'pol', scroll: 'books' },
   } : null),
   (S) => {

@@ -10,6 +10,7 @@ import { expirePetitions, addPetition, maybePetition } from './petitions';
 import { bondRate, creditDaily, rollOver } from './credit';
 import { battleStep, borderThreat } from './war';
 import { foreignYear } from './diplomacy';
+import { overflow, settleSpending } from './overflow';
 import { RIVALS, pactThreshold } from './neighbours';
 import { localProjects } from './governors';
 import { creditFrozen, land } from './actions';
@@ -224,12 +225,10 @@ function yearEnd(S: G) {
   localProjects(S);
   S.auth = clamp(S.auth + sumP(authPress(S)), 0, AUTH_MAX);
   for (const P of Object.values(S.progs)) P!.over *= 1 + PROG_CREEP; // bureaucratic creep
+  settleSpending(S);
+  for (const P of Object.values(S.progs)) delete P!.bonus; // last year's extra funding is spent
   const unspent = S.budget - S.spent;
-  if (unspent > 0) {
-    const dep = unspent * (1 / (1 + S.reserve / 300));
-    S.reserve += dep;
-    if (unspent >= 5) note(S, `${Math.round(unspent)} cr went unspent; ${Math.round(dep)} reached the reserve.`);
-  }
+  if (unspent > 0) { const t = overflow(S, unspent); if (t) note(S, t); }
   let nb = S.acc.rev - S.acc.cost - S.adv * 1.3;
   S.lastRev = S.acc.rev;
   if (nb < 0) { const d = Math.min(S.reserve, -nb); S.reserve -= d; nb += d; if (d > 0) note(S, `Costs exceeded revenue; ${Math.round(d)} cr drawn from the reserve.`, 'bad'); }

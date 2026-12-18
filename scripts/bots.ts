@@ -101,6 +101,7 @@ export const BOTS: Record<string, Bot> = {
   /** Squeezes everyone: high tariff, head tax and levy everywhere, refuses relief. Should lose or score badly. */
   greedy: (S) => {
     if (S.tariff !== 25) run(S, { type: 'rate', which: 'tariff', v: 25 });
+    if (S.overflow !== 'reserve') run(S, { type: 'overflow', to: 'reserve' }); // no relief, even from leftovers
     for (const c of S.sys) if (c.k === 'col' && !c.sec && !c.unaligned) for (const o of ['head', 'levy'] as const) if (!c.imp[o]) run(S, { type: 'impose', id: c.id, o });
     answerAll(S, (t) => (t === 'exempt' ? 2 : t === 'repudiate' ? 1 : t === 'aid' ? 1 : 0));
   },

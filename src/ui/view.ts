@@ -2,7 +2,7 @@
 // No game rules live here; anything the player can learn comes from src/sim.
 import {
   AUTH_COST, AUTH_MAX, CHARTER_YEARS, PROG, PROGS, PROG_ABOLISH, PROG_CREEP, PROG_FUND_MAX, PROG_RAMP, PROG_OVER, abolishCost, fundingAt, progE, progMaturity, CO, COS, authPress, IND, IND_INFO, LOCK_YEARS, MODE_LABEL, changeCost, OBL, OBL_DESC, TRAIT, YEAR, armsTerms, assaultOdds, avail, bid, charterPay,
-  score, forces, declarationBlock, frontier, ambition, constituency, creditFrozen, chartersOf, coPower, coPress, cols, dayOfYear, eff, fleetAt, fleetEta, fleetStr, grantLabel, grantVal, holder, hostile, hullStr, imposed, laneCheck, lev,
+  score, forces, declarationBlock, frontier, ambition, constituency, creditFrozen, chartersOf, coPower, coPress, cols, dayOfYear, budgetLeft, OVERFLOW, OVERFLOWS, fleetAt, fleetEta, fleetStr, grantLabel, grantVal, holder, hostile, hullStr, imposed, laneCheck, lev,
   levyStr, mercStr, militia, negChance, pirPress, pirateBase, patrolReport, pressures, rate, restoreOdds, sumP, sys, yearOf, PETITIONS,
   FOUNDER, COLONISTS, COLONY_COST, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, voyage, BOND_BLOCK, BOND_YEARS, OST_LOAN, OST_YEARS, bondCost, bondRate, bondRoom, creditPress, debtService, instalment, ostCost, ostRate, ostRefusal, totalDebt,
   EMPIRES, HOME, REALM, midName, REALM_LANES, DARK_LANES, darkOf, REGION_BOX, realmWorld, worldsOf, foreignColonies, foreignWorld, currentWorld, canTrade, tradeIncome, dispatchCost, outlook, relPress, POLICY,
@@ -65,7 +65,7 @@ export function clock(S: GameState, ui: UI) {
 }
 export function stats(S: GameState) {
   const st = (f: string, tip: string, l: string, v: string | number, sm: string) => `<button class="st" data-a="tab" data-t="pol" data-f="${f}" data-tip="${tip}"><span>${l}</span><b class="n">${v}</b><small>${sm}</small></button>`;
-  return st('books', 'budget', 'Budget left', avail(S), `of ${S.budget} cr`) + st('treasury', 'reserve', 'Reserve', r0(S.reserve), `saves at ${pct(eff(S))}%`)
+  return st('books', 'budget', 'Budget left', r0(budgetLeft(S)), `of ${S.budget} cr`) + st('treasury', 'reserve', 'Reserve', r0(S.reserve), 'spend it any time')
     + st('treasury', 'debt', 'Debt', r0(totalDebt(S)), totalDebt(S) ? `${r0(debtService(S))} cr a year` : 'none') + st('auth', 'auth', 'Authority', S.auth, `of ${AUTH_MAX}`)
     + `<div class="st" data-tip="standing" tabindex="0"><span>Standing</span><b class="n">${score(S).score}</b><small>${sinceLast(S)}</small></div>`;
 }
@@ -252,7 +252,7 @@ function chamber(S: GameState, ui: UI) {
   const c = local == null ? undefined : S.sys[local];
   const voices = [
     {id:'hearth', name:'Hearth', icon:0, stat: `${S.auth} authority`, tip:'auth',
-      detail: `${avail(S)} cr available this year. ${r0(S.reserve)} cr in reserve.`, target:'books'},
+      detail: `${r0(budgetLeft(S))} cr left this year. ${r0(S.reserve)} cr in reserve.`, target:'books'},
     ...COS.map((co,i) => ({id:co, name:CO[co].short, icon:i+1, stat:`${r0(S.co[co].op)} opinion`, tip:'op:'+co,
       detail:`${CO[co].name} · ${r0(coPower(S,co))} political weight · ${r0(S.co[co].cash)} cr in cash`, target:'co-'+co})),
     ...(c ? [{id:'local',name:c.name,icon:2,stat:`${r0(c.gw)} goodwill`,tip:'gw:'+c.id,
@@ -415,9 +415,12 @@ function treasury(S: GameState) {
   const r = ostRate(S), room = bondRoom(S), yrs = (d: number) => (d < YEAR ? `${Math.max(0, d)} days` : `${Math.round(d / YEAR)} year${d >= 1.5 * YEAR ? 's' : ''}`);
   const bonds = S.bonds.map((b) => `<div class="row"><span>${r0(b.amt)} cr at ${r1(b.rate * 100)}%, due in ${yrs(b.due - S.day)}</span><button class="mini" data-a="redeem" data-b="${b.id}"${dis(avail(S) < b.amt)}>Repay</button></div>`).join('');
   return `<h3>Treasury</h3>
-    <div class="row"><span class="tt" data-tip="reserve">Reserve</span><span>${r0(S.reserve)} cr · new savings keep ${pct(eff(S))}%</span></div>
+    <h4 class="tt" data-tip="t:overflow">Unspent budget goes to</h4>
+    <div class="seg">${OVERFLOWS.map((o) => `<button data-a="overflow" data-to="${o}" aria-pressed="${S.overflow === o}">${OVERFLOW[o].name}</button>`).join('')}</div>
+    <p class="small">${esc(OVERFLOW[S.overflow].does)} Whatever it can't use goes to the reserve.${S.overflow === 'navy' ? ` ${r0(S.navyFund)} of ${armsTerms(S).c} cr saved toward the next warship.` : ''}</p>
+    <div class="row"><span class="tt" data-tip="reserve">Reserve</span><span>${r0(S.reserve)} cr · used when the budget runs out</span></div>
     <div class="row"><span class="tt" data-tip="t:advance">Advanced this year</span><span>${S.adv} cr · repay ${r0(S.adv * 1.3)}</span></div>
-    <div class="btns"><button data-a="draw"${dis(S.reserve < 1)}>Draw 50 from reserve</button><button data-a="adv"${dis(S.adv >= 120)}>Advance 60 from next year</button></div>
+    <div class="btns"><button data-a="adv"${dis(S.adv >= 120)}>Advance 60 from next year</button></div>
     <h4>Debt</h4>
     <div class="row"><span class="tt" data-tip="debt">Everything you owe</span><span>${r0(totalDebt(S))} cr · ${r0(debtService(S))} cr a year</span></div>
     <div class="row"><span class="tt" data-tip="credit">Your credit: new bonds would pay</span><span>${r1(bondRate(S) * 100)}% a year</span></div>

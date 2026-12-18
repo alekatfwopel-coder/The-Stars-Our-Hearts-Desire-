@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { ANTARI_SEAT, advance, foreignColonies, foreignYear, migrate, newGame, outlook, relPress, RIVALS, borderThreat, YEAR } from '../src/sim';
+import { ANTARI_SEAT, advance, foreignColonies, foreignYear, migrate, newGame, SAVE_VERSION, outlook, relPress, RIVALS, borderThreat, YEAR } from '../src/sim';
 
 it('gives each government an outlook from its monopolies and temperament', () => {
   // Open shipbuilding makes ships and colonies cheap; a state monopoly makes them dear.
@@ -66,7 +66,7 @@ it("gives old saves' governments a policy at their next review", () => {
   raw.v = 19;
   for (const g of Object.values(raw.neighbours) as Record<string, unknown>[]) { delete g.policy; delete g.review; }
   const L = migrate(raw)!;
-  expect(L.v).toBe(20);
+  expect(L.v).toBe(SAVE_VERSION);
   expect(L.neighbours.ports.policy).toBe('hoard');
   advance(L, YEAR);
   expect(L.neighbours.ports.review).toBeGreaterThan(L.day);
