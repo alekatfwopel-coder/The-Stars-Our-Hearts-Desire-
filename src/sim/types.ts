@@ -102,7 +102,7 @@ export interface Loan { id: number; left: number; rate: number; pay: number; day
 export interface Bond { id: number; amt: number; rate: number; due: number; day: number }
 
 export interface GameState {
-  v: 9;
+  v: 10;
   seed: number | null;       // the seed the game started from; null for a game migrated from an older save, which can't be replayed
   rng: number;               // seeded RNG state (see rng.ts)
   day: number;               // whole days elapsed; a year is YEAR days
@@ -114,6 +114,7 @@ export interface GameState {
   debt: number;              // owed to Meridian (its credit line)
   loans: Loan[];             // owed to House Ostrevan
   bonds: Bond[];             // treasury bonds held by your own people
+  hist: number[];           // standing (score) at the end of each year
   defaulted: number;         // day you last refused to repay a debt, -1 if never
   adv: number;               // advance taken against next year's budget
   auth: number;              // authority, 0..AUTH_MAX (100)
