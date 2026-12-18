@@ -4,7 +4,7 @@
 import { newGame } from './data';
 import type { GameState, Sys } from './types';
 
-export const SAVE_VERSION = 8;
+export const SAVE_VERSION = 9;
 
 type Raw = Record<string, unknown> & { v: number };
 
@@ -20,6 +20,8 @@ const MIGRATIONS: Record<number, (s: Raw) => void> = {
   6: (s) => { const start = newGame(0).sys; for (const x of s.sys as Sys[]) { const o = start.find((y) => y.id === x.id); x.base = o ? o.base : x.prod; } },
   // v8 added lenders besides Meridian: Ostrevan loans, treasury bonds, and default.
   7: (s) => { s.loans = []; s.bonds = []; s.defaulted = -1; },
+  // v9 added unsettled worlds to found colonies on.
+  8: (s) => { const L = s.sys as Sys[]; for (const x of L) x.found = -1; for (const w of newGame(0).sys) if (!L.some((x) => x.id === w.id)) L.push(w); },
 };
 
 /** The oldest save version that can still be loaded. */

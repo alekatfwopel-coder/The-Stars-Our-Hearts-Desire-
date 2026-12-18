@@ -1,6 +1,6 @@
 // Shared helpers and the economic model. Everything here reads state; the
 // only writers are note/emit/led/coOp, which make small bookkeeping changes.
-import { ARMS, CO, COS, EXPECT_CO, EXPECT_COL, FLEET_SPEED, PROG, PROG_RAMP, YEAR } from './data';
+import { ARMS, CO, COLONY_OUTFIT, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, COS, EXPECT_CO, EXPECT_COL, FLEET_SPEED, PROG, PROG_RAMP, YEAR } from './data';
 import type { CoId, CoIncome, CostKey, Econ, EventType, GameState as G, IndKey, Mode, Obl, Owner, Pressure, ProgKey, RevKey, Sys, Tone } from './types';
 
 export const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -44,6 +44,10 @@ export const bondCost = (S: G) => S.bonds.reduce((a, b) => a + b.amt * b.rate, 0
 export const totalDebt = (S: G) => S.debt + S.loans.reduce((a, L) => a + L.left, 0) + S.bonds.reduce((a, b) => a + b.amt, 0);
 /** What all your debts cost a year: Meridian's interest, Ostrevan's instalments, bond interest. */
 export const debtService = (S: G) => S.debt * rate(S) + ostCost(S) + bondCost(S);
+/** Days until colonists sent now would land: outfitting, then the voyage from Hearth. */
+export const voyage = (S: G, id: number) => COLONY_OUTFIT + fleetRoute(S, 0, id).days;
+/** What the young colonies you founded cost a year to support. */
+export const settlerCost = (S: G) => cols(S).filter((c) => c.found >= 0 && !c.sec && S.day - c.found < COLONY_SUPPORT_YEARS * YEAR).length * COLONY_SUPPORT;
 export const progCost = (S: G) => Object.values(S.progs).reduce((a, P) => a + P!.over + P!.fund, 0);
 export const innov = (S: G) => byMode(S, 'ships', 0.6, 1.35, (co) => CO[co].innov) * (1 + 0.5 * progE(S, 'research'));
 export const armsFactor = (S: G) => byMode(S, 'arms', 1, 1.5, (co) => CO[co].leak);
@@ -214,6 +218,7 @@ export function econ(S: G): Econ {
     programs: progCost(S),
     ostrevan: ostCost(S),
     bonds: bondCost(S),
+    settlers: settlerCost(S),
   };
   const revT = Object.values(rev).reduce((a, b) => a + b, 0), costT = Object.values(cost).reduce((a, b) => a + b, 0);
   return { out, tv, total, use, toll, rev, rm, rp, sk, ci, paid, cost, revT, costT, net: revT - costT };

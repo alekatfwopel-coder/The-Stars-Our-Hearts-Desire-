@@ -2,13 +2,30 @@
 // month of game time. They are deliberately simple: the point is to catch a
 // single strategy becoming dominant, not to play well. Like the player, they act only through commands (run).
 import {
-  avail, bid, chartersOf, PROG, newGame, advance, rival, run, score, YEAR, type CoId, type GameState, type IndKey, type Petition,
+  avail, bid, BOND_BLOCK, bondRoom, chartersOf, COLONY_COST, OST_LOAN, ostRefusal, PROG, voyage, newGame, advance, rival, run, score, YEAR, type CoId, type GameState, type IndKey, type Petition,
 } from '../src/sim';
 
 export type Bot = (S: GameState) => void;
 
 /** Establish a program once there is authority to spare. */
 const program = (S: GameState, p: 'welfare' | 'industry') => { if (!S.progs[p] && S.auth >= PROG[p].est + 20) run(S, { type: 'establish', p }); };
+/**
+ * Found colonies on unsettled worlds, up to `max`, one expedition at a time. Raises the money from the reserve,
+ * then treasury bonds, then House Ostrevan, then Meridian.
+ */
+const settle = (S: GameState, max: number) => {
+  const wild = S.sys.filter((s) => s.k === 'wild'), founded = S.sys.filter((s) => s.found >= 0).length;
+  if (founded >= max || wild.some((s) => s.found >= 0)) return;
+  const to = wild.sort((a, b) => voyage(S, a.id) - voyage(S, b.id))[0];
+  if (!to) return;
+  const need = () => COLONY_COST - avail(S);
+  if (Math.floor(S.reserve) + bondRoom(S) + (ostRefusal(S) ? 0 : OST_LOAN) + 300 < need()) return;
+  while (need() > 0 && S.reserve >= 1) run(S, { type: 'draw' });
+  while (need() > 0 && bondRoom(S) >= BOND_BLOCK) run(S, { type: 'bonds' });
+  if (need() > 0 && !ostRefusal(S)) run(S, { type: 'ostLoan' });
+  for (let i = 0; i < 3 && need() > 0; i++) run(S, { type: 'loan' });
+  run(S, { type: 'colonize', id: to.id });
+};
 const lowest = (S: GameState) => S.sys.filter((s) => s.k === 'col' && !s.sec).sort((a, b) => a.gw - b.gw)[0];
 const answerAll = (S: GameState, pick: (type: string, P: Petition) => number) => {
   for (const P of [...S.pets]) run(S, { type: 'answer', id: P.id, i: pick(P.type, P) });
@@ -49,6 +66,12 @@ export const BOTS: Record<string, Bot> = {
     for (const k of ['ships', 'arms', 'lanes'] as const) if (S.ind[k] !== 'open') run(S, { type: 'industry', k, mode: 'open' });
     answerAll(S, (t) => (t === 'charter' ? 1 : t === 'renew' ? 2 : (t === 'loan' && S.debt > 100) || (t === 'lobby' && S.fleet.ships.length >= 6) ? 1 : 0));
     if (avail(S) >= 42 && S.fleet.ships.length < 6) run(S, { type: 'commission' });
+  },
+
+  /** Plays like the liberal, and borrows to found two colonies as early as it can. */
+  settler: (S) => {
+    BOTS.liberal(S);
+    settle(S, 2);
   },
 
   /**

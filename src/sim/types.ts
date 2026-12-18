@@ -11,7 +11,7 @@ export type ProgKey = 'welfare' | 'industry' | 'research' | 'academy' | 'constab
 export type Owner = 'state' | CoId | 'ind';
 export type Trait = 'loyalist' | 'mercantile' | 'autonomist' | 'corrupt';
 export type Tone = 'info' | 'good' | 'bad';
-export type SysKind = 'cap' | 'col' | 'site' | 'haven';
+export type SysKind = 'cap' | 'col' | 'site' | 'haven' | 'wild'; // wild: an unsettled world a colony can be founded on
 
 export interface LedgerEntry { day: number; t: string; v: number }
 export interface Governor { name: string; trait: Trait; known: boolean }
@@ -29,7 +29,8 @@ export interface Sys {
   desc: string;
   pop: number;          // millions (cap, col)
   prod: number;         // output per million (cap, col)
-  base: number;         // output per million (prod) when the game began; colonies expect more as they grow richer per head
+  base: number;         // output per million (prod) when the game began or the colony was founded; colonies expect more as they grow richer per head
+  found: number;        // day a colony was founded, or its colonists will land (wild); -1 for the original colonies and untouched worlds
   raided: number;       // current output loss from a raid, 0..0.4, decays
   lastRaid: number;     // day of the last successful raid, -1 if never
   // colonies
@@ -101,7 +102,7 @@ export interface Loan { id: number; left: number; rate: number; pay: number; day
 export interface Bond { id: number; amt: number; rate: number; due: number; day: number }
 
 export interface GameState {
-  v: 8;
+  v: 9;
   seed: number | null;       // the seed the game started from; null for a game migrated from an older save, which can't be replayed
   rng: number;               // seeded RNG state (see rng.ts)
   day: number;               // whole days elapsed; a year is YEAR days
@@ -160,5 +161,5 @@ export interface Econ {
 }
 export type CoIncome = Record<'base' | 'ships' | 'arms' | 'tolls' | 'works', number>;
 export type RevKey = 'core' | 'duty' | 'head' | 'mono' | 'arms' | 'tolls' | 'fees_mer' | 'fees_ost' | 'outposts';
-export type CostKey = 'fleet' | 'lanes' | 'yards' | 'arsenal' | 'interest' | 'advance' | 'programs' | 'ostrevan' | 'bonds';
+export type CostKey = 'fleet' | 'lanes' | 'yards' | 'arsenal' | 'interest' | 'advance' | 'programs' | 'ostrevan' | 'bonds' | 'settlers';
 export interface Pressure { t: string; v: number }

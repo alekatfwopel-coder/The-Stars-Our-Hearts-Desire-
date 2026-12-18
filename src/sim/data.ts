@@ -47,6 +47,9 @@ export const AID_REASON: Record<number, string> = {
   2: 'a breach in the habitat ring',
   3: 'a failed hydroponic harvest',
   4: 'a reactor fault under the main dome',
+  10: 'storm surges that drowned the first harbours',
+  11: 'a terrace collapse above the main settlement',
+  12: 'a mine flood in the high valleys',
 };
 /** Warship cost and quality under state arsenals or an open market. Under a charter it depends on the holder (CO). */
 export const ARMS: Record<'state' | 'open', { c: number; q: number }> = { state: { c: 70, q: 1 }, open: { c: 42, q: 0.9 } };
@@ -155,6 +158,7 @@ function makeSystem(p: Partial<Sys> & Pick<Sys, 'id' | 'name' | 'k' | 'x' | 'y'>
     res: '', dev: null,
     ...p,
     base: p.prod ?? 0,
+    found: -1,
   };
 }
 
@@ -174,10 +178,28 @@ export const EXPECT_COL = 5;
 /** Opinion a year a company loses per 100 weight above 60, times how much it cares. */
 export const EXPECT_CO = 0.5;
 
+/** Unsettled worlds where a colony can be founded. `prod`: how productive its people will be. */
+export const WILD = [
+  { id: 10, name: 'Merrow', x: 150, y: 105, prod: 1.1, desc: 'An ocean world under a breathable sky, far out past Tarrow. Rich, if anyone will go so far.' },
+  { id: 11, name: 'Aubade', x: 870, y: 120, prod: 1, desc: 'A temperate world the Antar once farmed. Their terraces still climb its hills.' },
+  { id: 12, name: 'Calder', x: 170, y: 580, prod: 0.85, desc: 'Cold highlands and deep mines, close to Velan Reach. Hard living, quick to reach.' },
+];
+/** Founding a colony costs this much up front: ships, colonists, supplies. Far more than a year's budget, on purpose. */
+export const COLONY_COST = 800;
+/** Then the colony needs this much a year of support for its first years. */
+export const COLONY_SUPPORT = 30;
+export const COLONY_SUPPORT_YEARS = 10;
+/** Outfitting the expedition takes this long before it sets off. */
+export const COLONY_OUTFIT = 90;
+/** Colonists who land (millions), and how fast a young colony grows: this extra rate, shrinking to nothing at FRONTIER_POP millions. */
+export const COLONISTS = 2;
+export const FRONTIER = 0.15;
+export const FRONTIER_POP = 20;
+
 /** A new game. The seed decides everything random in it; the UI picks one, the sim never reads the clock. */
 export function newGame(seed: number): GameState {
   return {
-    v: 8, seed: seed | 0, cmds: [], rng: seed | 0, day: 0, frac: 0, years: 30,
+    v: 9, seed: seed | 0, cmds: [], rng: seed | 0, day: 0, frac: 0, years: 30,
     budget: 160, spent: 0, reserve: 0, debt: 0, loans: [], bonds: [], defaulted: -1, adv: 0, auth: 30, tariff: 10, toll: 10,
     ind: { ships: 'state', lanes: 'state', arms: 'state' }, charters: {}, progs: {}, cooldown: {}, foughtUntil: 0, flags: {},
     sys: [
@@ -191,6 +213,7 @@ export function newGame(seed: number): GameState {
       makeSystem({ id: 7, name: 'Corvo', k: 'site', x: 545, y: 565, res: 'Ice' }),
       makeSystem({ id: 8, name: 'Sable Gate', k: 'site', x: 885, y: 290, res: 'Rare metals' }),
       makeSystem({ id: 9, name: 'The Maw', k: 'haven', x: 915, y: 560, desc: 'A pirate haven in the dust at the edge of the cluster.' }),
+      ...WILD.map((w) => makeSystem({ ...w, k: 'wild' })),
     ],
     lanes: [{ a: 0, b: 1, o: 'state' }, { a: 0, b: 2, o: 'state' }],
     fleet: { at: 0, path: [], x: 500, y: 330, ships: [1, 1, 1] },

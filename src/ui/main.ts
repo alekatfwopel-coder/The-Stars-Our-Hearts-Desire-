@@ -189,6 +189,7 @@ const A: Record<string, (d: Data) => string | undefined | void> = {
   loan: () => cmd({ type: 'loan' }),
   repay: () => cmd({ type: 'repay' }),
   ostLoan: () => cmd({ type: 'ostLoan' }),
+  colonize: (d) => cmd({ type: 'colonize', id: Number(d.id) }),
   bonds: () => cmd({ type: 'bonds' }),
   redeem: (d) => cmd({ type: 'redeem', b: Number(d.b) }),
   establish: (d) => cmd({ type: 'establish', p: d.p as ProgKey }),

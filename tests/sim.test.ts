@@ -1,7 +1,7 @@
 // Invariants for the simulation. Run with `npm test`.
 import { describe, expect, it } from 'vitest';
 import {
-  advance, answer, authPress, BOND_YEARS, coPress, creditPress, OST_LOAN, OST_YEARS, ostRefusal, pressures, changeCost, charterIndustry, CHARTER_YEARS, econ, LOCK_YEARS, migrate, newGame, rate, ratePress, RENEW_NOTICE, replay, run, SAVE_VERSION, setIndustry, sumP, YEAR, type GameState,
+  advance, answer, authPress, BOND_YEARS, COLONISTS, COLONY_COST, COLONY_SUPPORT, voyage, coPress, creditPress, OST_LOAN, OST_YEARS, ostRefusal, pressures, changeCost, charterIndustry, CHARTER_YEARS, econ, LOCK_YEARS, migrate, newGame, rate, ratePress, RENEW_NOTICE, replay, run, SAVE_VERSION, setIndustry, sumP, YEAR, type GameState,
 } from '../src/sim';
 import { BOTS, playGame } from '../scripts/bots';
 
@@ -55,13 +55,14 @@ describe('simulation', () => {
     const S = newGame(5);
     advance(S, YEAR + 40);
     const old = JSON.parse(JSON.stringify(S));
-    delete old.seed; delete old.cmds; delete old.progs; for (const x of old.sys) delete x.base; old.v = 3; old.auth = 4; // what a save from before the command log looked like
+    delete old.seed; delete old.cmds; delete old.progs; old.sys = old.sys.filter((x: { k: string }) => x.k !== 'wild'); for (const x of old.sys) { delete x.base; delete x.found; } delete old.loans; delete old.bonds; delete old.defaulted; old.v = 3; old.auth = 4; // what a save from before the command log looked like
     const M = migrate(old)!;
     expect(M.v).toBe(SAVE_VERSION);
     expect(M.seed).toBeNull();
     expect(M.cmds).toEqual([]);
     expect(M.auth).toBe(40); // authority went from out of 10 to out of 100
     expect(M.progs).toEqual({});
+    expect(M.sys.filter((s) => s.k === 'wild').length).toBe(3); // unsettled worlds added to an old game
     expect(M.sys[1].base).toBe(newGame(0).sys[1].base); // starting output per head, for rising expectations
     expect(run(M, { type: 'grant', id: 1 })).toBeUndefined();
     advance(M, 2 * YEAR);
@@ -187,6 +188,23 @@ describe('simulation', () => {
     expect(B.auth).toBe(Math.max(0, auth - 30));
     expect(sumP(creditPress(B))).toBeGreaterThan(0.1);
     expect(ostRefusal(B)).toMatch(/defaulted/);
+  });
+
+  it('founding a colony costs an absurd sum, and the colonists land loyal after the voyage', () => {
+    const S = newGame(6), w = S.sys.find((s) => s.k === 'wild')!;
+    expect(run(S, { type: 'colonize', id: w.id })).toMatch(/costs/); // 160 cr is nowhere near enough
+    S.budget += COLONY_COST;
+    const days = voyage(S, w.id);
+    expect(run(S, { type: 'colonize', id: w.id })).toBeUndefined();
+    expect(run(S, { type: 'colonize', id: w.id })).toMatch(/already/);
+    advance(S, days - 1);
+    expect(w.k).toBe('wild');
+    advance(S, 1);
+    expect(w.k).toBe('col');
+    expect(w.pop).toBeCloseTo(COLONISTS, 2);
+    expect(S.lanes.some((l) => l.a === w.id || l.b === w.id)).toBe(true);
+    expect(econ(S).cost.settlers).toBe(COLONY_SUPPORT);
+    expect(pressures(S, w).find((x) => x.t.startsWith('Rising'))).toBeUndefined(); // more people is not richer
   });
 
   it('breakdowns add up to the numbers the player sees', () => {

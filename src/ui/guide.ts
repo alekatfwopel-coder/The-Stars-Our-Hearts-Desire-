@@ -62,6 +62,14 @@ const RULES: Rule[] = [
     text: "Unspent budget goes to the reserve, which saves less efficiently the larger it grows. Grants, warships and outposts may serve you better. Next year's budget is what your revenue brings in, minus costs.",
     go: { label: 'See the books', tab: 'pol', scroll: 'books' },
   } : null),
+  (S) => {
+    const w = S.sys.find((s) => s.k === 'wild' && s.found < 0);
+    return S.day >= 2 * YEAR && w && !S.sys.some((s) => s.found >= 0) ? {
+      id: 'frontier', title: 'Worlds waiting to be settled',
+      text: `${w.name} and two other worlds have no one on them yet. A colony costs far more than a year's budget, so you would have to borrow, but a young colony grows fast and can become the richest in the cluster.`,
+      go: { label: `Show ${w.name}`, tab: 'sys', sel: w.id },
+    } : null;
+  },
   (S) => (S.reserve >= 300 && !Object.keys(S.progs).length ? {
     id: 'programs', title: 'Money is piling up in the reserve',
     text: 'Programs turn money into lasting effects: relief for the colonies, industrialisation, research, a naval academy and more. They cost authority to establish and far more to abolish, and their bureaucracy grows more expensive every year.',
