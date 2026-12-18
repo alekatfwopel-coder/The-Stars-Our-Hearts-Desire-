@@ -201,8 +201,8 @@ export function tip(S: GameState, E: Econ, key: string): Tip | null {
       return { title: `${c.name}: ${pct(negChance(S, c))}% chance to agree`, body: rows(P, (v) => sg(v * 100, r0) + '%') + '<p>Change in consent per year</p>' + rows(consentPress(S, c)) + '<p>Grants ease hardship. The assembly judges how you respect its compact. Voluntary offers need 60 consent and 70 goodwill.</p>' + `<p>${lk(`Never below 5% or above 90%. Negotiating costs ${AUTH_COST.negotiate} authority whether or not it agrees, and a refusal is remembered.`)}</p>${more('compact')}` };
     }
     case 'gov': {
-      const c = sys(S, +arg!), T = c.gov.known ? TRAIT[c.gov.trait] : TRAIT.hidden;
-      return { title: `Governor ${c.gov.name}: ${T[0].toLowerCase()}`, body: `<p>${lk(T[1])}</p>${c.gov.known ? '' : `<p>${lk('Not audited yet.')}</p>`}${more('governor')}` };
+      const c = sys(S, +arg!), T = c.gov.known || c.gov.trait !== 'corrupt' ? TRAIT[c.gov.trait] : TRAIT.hidden;
+      return { title: `Governor ${c.gov.name}: ${T[0].toLowerCase()}`, body: `<p>${lk(T[1])}</p>${c.gov.known ? '' : `<p>${lk('New accounts await audit. Any governor can skim a quarter of remittances.')}</p>`}<p>Every local project builds one point of support, up to three. Each point changes negotiation odds by four percentage points and adds two goodwill to the cost of recall. Removing a client costs five opinion with the patron.</p>${more('governor')}` };
     }
     case 'rev': case 'cost': {
       const v = kind === 'rev' ? E.rev[arg as keyof Econ['rev']] : E.cost[arg as keyof Econ['cost']];

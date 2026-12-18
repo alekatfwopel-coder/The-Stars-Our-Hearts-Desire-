@@ -7,6 +7,7 @@ export * from './actions';
 export * from './credit';
 export * from './petitions';
 export * from './tick';
+export * from './governors';
 export * from './commands';
 export * from './save';
 export { rand } from './rng';

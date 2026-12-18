@@ -83,7 +83,7 @@ export function coll(S: G, c: Sys, o: Obl): number {
   if (c.gov.trait === 'autonomist' && !here) v *= 0.6; // obeys but does not comply
   return v;
 }
-export const skim = (c: Sys) => (c.k === 'col' && c.gov.trait === 'corrupt' ? 0.75 : 1);
+export const skim = (c: Sys) => (c.k === 'col' && c.gov.skimming ? 0.75 : 1);
 export function imposed(S: G, c: Sys, o: Obl): boolean {
   if (o === 'duty') return S.tariff > 0 && !c.free;
   if (o === 'mono') return indCount(S, 'open') < 3;
@@ -104,6 +104,7 @@ export function outOf(s: Sys): number {
 export function powerPress(S: G, co: CoId): Pressure[] {
   const ch = chartersOf(S, co).length, ln = S.lanes.filter((l) => l.o === co).length, wk = S.sys.filter((s) => s.dev === co).length;
   return [
+    { t: 'Allied governors (10 each)', v: live(S).filter(c => c.gov.patron === co).length * 10 },
     { t: `Charters held (${ch}, 25 each)`, v: ch * 25 }, { t: 'Cash (a tenth of it)', v: Math.max(0, S.co[co].cash) / 10 },
     { t: `Lanes owned (${ln}, 4 each)`, v: ln * 4 }, { t: `Works at outposts (${wk}, 6 each)`, v: wk * 6 },
     ...(townsOf(S, co).length ? [{ t: `Colonies it founded (${townsOf(S, co).length}, 15 each)`, v: townsOf(S, co).length * 15 }] : []),
@@ -131,6 +132,7 @@ export function consentPress(S: G, c: Sys): Pressure[] {
 }
 export function negPress(_S: G, c: Sys): Pressure[] {
   return [{ t: `Assembly consent ${Math.round(c.consent)}`, v: c.consent / 100 },
+    { t: 'Governor and local supporters', v: c.gov.support * (c.gov.trait === 'loyalist' ? 0.04 : -0.04) },
     { t: 'Autonomist opposition', v: c.gov.trait === 'autonomist' ? -0.1 : 0 }];
 }
 export const negChance = (S: G, c: Sys) => clamp(sumP(negPress(S, c)), 0.05, 0.9);
@@ -257,6 +259,7 @@ export function pressures(S: G, c: Sys, E?: Econ): Pressure[] {
     const ns = indCount(S, 'state'), nc = indCount(S, 'charter');
     if (ns + nc) push(`Monopolies never agreed to (${ns} state, ${nc} charter)`, -(ns + nc * 0.5) * m);
   }
+  if (c.gov.patron) push(`Governor allied with ${CO[c.gov.patron].short}`, (S.co[c.gov.patron].op - 50) / 50);
   if (c.by === 'mer' || c.by === 'ost') {
     const co = c.by;
     push(`Loyalty to founding company (${CO[co].short})`, (S.co[co].op - 50) / 20);

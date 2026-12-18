@@ -160,13 +160,14 @@ export const COS = Object.keys(CO) as CoId[];
 /** Fleet speed in map units per year. */
 export const FLEET_SPEED = { lane: 1600, off: 700 };
 
+export const office = (next: number) => ({ support: 0, patron: null, skimming: false, next });
 const noCompact = (): Record<Obl, boolean> => ({ duty: false, head: false, levy: false, mono: false });
 
 function makeSystem(p: Partial<Sys> & Pick<Sys, 'id' | 'name' | 'k' | 'x' | 'y'>): Sys {
   return {
     desc: '', pop: 0, prod: 0, raided: 0, lastRaid: -1,
     gw: 50, unaligned: false, consent: 50, grantReady: 0, trend: 0, compact: noCompact(), imp: { head: false, levy: false },
-    gov: { name: '', trait: 'loyalist', known: true }, min: false, rebels: 0, sec: false, warned: false, free: false, ledger: [],
+    gov: { ...office(0), name: '', trait: 'loyalist', known: true }, min: false, rebels: 0, sec: false, warned: false, free: false, ledger: [],
     res: '', dev: null,
     ...p,
     base: p.prod ?? 0,
@@ -180,7 +181,7 @@ function colony(id: number, name: string, x: number, y: number, pop: number, pro
   return makeSystem({
     id, name, k: 'col', x, y, pop, prod, gw, consent: min ? 38 : gw, compact: { ...compact },
     imp: { head: compact.head, levy: compact.levy },
-    gov: { name: govName, trait, known: trait !== 'corrupt' }, min, desc,
+    gov: { ...office(id * YEAR), skimming: trait === 'corrupt', name: govName, trait, known: trait !== 'corrupt' }, min, desc,
   });
 }
 
@@ -241,7 +242,7 @@ export const SYSTEMS = 10 + WILD.length;
 /** A new game. The seed decides everything random in it; the UI picks one, the sim never reads the clock. */
 export function newGame(seed: number): GameState {
   return {
-    v: 15, seed: seed | 0, cmds: [], rng: seed | 0, day: 0, frac: 0, years: 30,
+    v: 16, seed: seed | 0, cmds: [], rng: seed | 0, day: 0, frac: 0, years: 30,
     budget: 160, spent: 0, reserve: 0, debt: 0, loans: [], bonds: [], hist: [], defaulted: -1, adv: 0, auth: 30, tariff: 10, toll: 10,
     ind: { ships: 'state', lanes: 'state', arms: 'state', colonies: 'state' }, charters: {}, progs: {}, cooldown: {}, foughtUntil: 0, flags: {},
     sys: [
