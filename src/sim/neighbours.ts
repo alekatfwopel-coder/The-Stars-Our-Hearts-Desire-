@@ -1,6 +1,7 @@
 // Strategic layer for foreign governments. Static map data is never changed.
 import { EMPIRES, HOME, REALM, worldsOf, type EmpId, type RealmWorld } from './region';
 import type { GameState as G, Mode, Pressure } from './types';
+import { annualTariffEffect } from './tariffs';
 import { MINT_TRAIT } from './mint';
 import { antariNetwork } from './antar';
 
@@ -150,4 +151,4 @@ export const dispatchCost = 60;
 export const pactCost = 10;
 export const pactThreshold = 55;
 export const canTrade = (S: G, g: Government) => S.war?.enemy !== g.id && !g.treaty && g.relations >= pactThreshold && S.auth >= pactCost;
-export const tariffEffect = (S: G) => S.tariff <= 12 ? 1 : S.tariff <= 20 ? -1 : -3;
+export const tariffEffect = (S: G) => annualTariffEffect(S, rate => rate <= 12 ? 1 : rate <= 20 ? -1 : -3);
