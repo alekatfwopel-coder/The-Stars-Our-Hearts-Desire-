@@ -15,12 +15,20 @@ function spend(S: G, x: number): Msg {
   return undefined;
 }
 
+// A charter sale transfers the state's network and, on a switch, the outgoing holder's lanes.
+export function networkPrice(S: G, k: IndKey) {
+  const old = holder(S, k);
+  return k === 'lanes' ? 25 * S.lanes.filter(l => l.o === 'state' || l.o === old).length : 0;
+}
+export const creditFrozen = (S: G) => S.day < S.flags.squeezeUntil;
+
 /** What a company offers for an industry's charter right now, or why it won't bid. `extra` is added to the fee. */
 export function bid(S: G, k: IndKey, co: CoId, extra = 0): { co: CoId; fee: number; share: number; ok: boolean; why?: string } {
   const I = CO[co], C = S.co[co], fee = I.fee + extra, b = { co, fee, share: I.share };
   if (holder(S, k) === co) return { ...b, ok: false, why: `${I.short} already holds it.` };
   if (C.op < 25) return { ...b, ok: false, why: `${I.short} will not take a charter while it distrusts you.` };
-  if (C.cash < fee) return { ...b, ok: false, why: `${I.short} cannot afford ${fee} cr right now.` };
+  const total = fee + networkPrice(S, k);
+  if (C.cash < total) return { ...b, ok: false, why: `${I.short} cannot afford ${total} cr${total > fee ? ' including the lanes' : ''}.` };
   return { ...b, ok: true };
 }
 
@@ -144,6 +152,7 @@ export function settleCharter(S: G, k: IndKey, choice: 'renew' | 'open' | 'state
   const co = ch.co, I = CO[co], nm = IND[k].toLowerCase();
   if (choice === 'renew') {
     const fee = renewFee(co);
+    if (S.co[co].cash < fee) return;
     S.budget += fee; S.co[co].cash -= fee; ch.until += CHARTER_YEARS * YEAR;
     coOp(S, co, 4);
     note(S, `You renewed ${I.name}'s ${nm} charter for ${CHARTER_YEARS} years. It paid ${fee} cr.`);
@@ -160,6 +169,7 @@ export function settleCharter(S: G, k: IndKey, choice: 'renew' | 'open' | 'state
       : `You took ${nm} into state hands as ${I.name}'s charter ran out${L.length ? `, buying its ${L.length} lanes for ${L.length * 25} cr` : ''}.`);
     return;
   }
+  if (!bid(S, k, choice).ok) return;
   const fee = bid(S, k, choice).fee;
   endCharter(S, k, choice, 'expire');
   award(S, k, choice, fee);
@@ -350,6 +360,7 @@ export function borrow(S: G, a: number) {
   note(S, `Borrowed ${a} cr from Meridian.`);
 }
 export function requestLoan(S: G): Msg {
+  if (creditFrozen(S)) return 'Meridian has frozen its credit line after the council dispute.';
   if (S.co.mer.op < 30) return "Meridian won't lend while it distrusts you.";
   if (S.co.mer.cash < 100) return 'Meridian lacks the cash right now.';
   borrow(S, 100);

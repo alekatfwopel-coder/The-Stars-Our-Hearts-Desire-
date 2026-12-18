@@ -246,7 +246,7 @@ const COST: Record<string, [string, string]> = {
   interest: ['Interest to Meridian', 'What your debt costs each year, at the current interest rate.'],
   advance: ['Repaying advances', 'Advances cost 30% extra, taken out of next year\'s budget.'],
   ostrevan: ['Instalments to House Ostrevan', 'Each Ostrevan loan costs the same every year until it is paid off: interest plus part of the sum.'],
-  bonds: ['Interest on treasury bonds', 'Each bond pays its fixed rate every year until it falls due.'],
+  bonds: ['Interest on treasury bonds', 'If Meridian cannot cover a deficit, suppliers take emergency bonds at five percentage points above market. Each bond pays its fixed rate every year until it falls due.'],
   settlers: ['Supporting new colonies', `Each colony you found costs ${COLONY_SUPPORT} cr a year for its first ${COLONY_SUPPORT_YEARS} years.`],
   programs: ['Programs', 'What your programs cost: each one\'s bureaucracy, which grows every year, plus the funding you give its work.'],
 };

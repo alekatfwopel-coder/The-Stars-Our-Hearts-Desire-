@@ -1,14 +1,14 @@
 // The clock. advance() moves the world forward in whole days. Slow processes
 // (goodwill, growth, pirate strength, money) change a little every day; Meridian
 // and petitions act monthly; the budget rolls over yearly.
-import { CO, CO_COLONY_CASH, FOUNDING, CO_COLONY_COST, COS, FLEET_SPEED, SETTLER_CHANCE, FRONTIER, FRONTIER_POP, PETITION_DAYS, PROG_CREEP, RENEW_NOTICE, YEAR, AUTH_MAX } from './data';
+import { BOND_YEARS, CO, CO_COLONY_CASH, FOUNDING, CO_COLONY_COST, COS, FLEET_SPEED, SETTLER_CHANCE, FRONTIER, FRONTIER_POP, PETITION_DAYS, PROG_CREEP, RENEW_NOTICE, YEAR, AUTH_MAX } from './data';
 import {
   armsFactor, authPress, bestLane, addLane, clamp, coOp, coPress, consentPress, cols, dist, econ, emit, fleetAt, fleetStr, holder, innov, laneOf, led, lev,
   militia, note, pirPress, pressures, progE, score, sumP, sys, voyage, yearOf,
 } from './core';
 import { expirePetitions, addPetition, maybePetition } from './petitions';
-import { creditDaily, rollOver } from './credit';
-import { land } from './actions';
+import { bondRate, creditDaily, rollOver } from './credit';
+import { creditFrozen, land } from './actions';
 import { pickIndex, rand } from './rng';
 import type { Econ, GameState as G, IndKey } from './types';
 
@@ -182,7 +182,20 @@ function yearEnd(S: G) {
   let nb = S.acc.rev - S.acc.cost - S.adv * 1.3;
   S.lastRev = S.acc.rev;
   if (nb < 0) { const d = Math.min(S.reserve, -nb); S.reserve -= d; nb += d; if (d > 0) note(S, `Costs exceeded revenue; ${Math.round(d)} cr drawn from the reserve.`, 'bad'); }
-  if (nb < 0) { S.debt += -nb; S.co.mer.cash += nb; note(S, `Emergency borrowing from Meridian: ${Math.round(-nb)} cr.`, 'bad'); nb = 0; }
+  if (nb < 0) {
+    const loan = creditFrozen(S) ? 0 : Math.min(-nb, Math.max(0, S.co.mer.cash));
+    if (loan) {
+      S.debt += loan; S.co.mer.cash -= loan; nb += loan;
+      note(S, `Emergency borrowing from Meridian: ${Math.round(loan)} cr.`, 'bad');
+    }
+    // Unpaid suppliers receive a claim on the treasury. No cash enters the budget.
+    if (nb < 0) {
+      const rate = bondRate(S) + 0.05;
+      S.bonds.push({ id: S.pid++, amt: -nb, day: S.day, due: S.day + BOND_YEARS * YEAR, rate });
+      note(S, `Meridian could not cover the deficit. Suppliers took ${Math.round(-nb)} cr of emergency bonds at ${(100 * rate).toFixed(1)}% (market rate plus 5 points).`, 'bad');
+      nb = 0;
+    }
+  }
   note(S, `Year ${yearOf(S) - 1} closed. Revenue ${Math.round(S.acc.rev)} cr, costs ${Math.round(S.acc.cost)} cr. New budget: ${Math.round(nb)} cr.`);
   S.budget = Math.round(nb); S.spent = 0; S.adv = 0; S.acc = { rev: 0, cost: 0 };
   S.hist.push(score(S).score);
