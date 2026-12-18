@@ -7,10 +7,10 @@ it('makes mobilisation, a fleet deployment and a battle replayable', () => {
   expect([S.auth, S.spent]).toEqual([10, 60]);
   expect(econ(S).cost.campaign).toBe(24);
   const w = S.war!;
-  expect(forces(S, w).navy).toBe(0);
+  expect(forces(S, w).navy).toBe(false);
   run(S, {type: 'fleet', to: w.front});
   advance(S, YEAR - 1);
-  expect(forces(S, w).navy).toBeGreaterThan(0);
+  expect(forces(S, w).navy).toBe(true);
   advance(S, 1);
   expect(w.wins + w.losses).toBe(1);
   expect(replay(3, S.cmds, S.day)).toEqual(S);

@@ -2,7 +2,7 @@
 // No game rules live here; anything the player can learn comes from src/sim.
 import {
   AUTH_COST, AUTH_MAX, CHARTER_YEARS, PROG, PROGS, PROG_ABOLISH, PROG_CREEP, PROG_FUND_MAX, PROG_RAMP, PROG_OVER, abolishCost, fundingAt, progE, progMaturity, CO, COS, authPress, IND, IND_INFO, LOCK_YEARS, MODE_LABEL, changeCost, OBL, OBL_DESC, TRAIT, YEAR, armsTerms, assaultOdds, avail, bid, charterPay,
-  score, forces, declarationBlock, frontier, ambition, constituency, creditFrozen, chartersOf, coPower, coPress, cols, dayOfYear, budgetLeft, OVERFLOW, OVERFLOWS, fleetAt, fleetEta, fleetStr, grantLabel, grantVal, holder, hostile, hullStr, imposed, lev,
+  score, forces, escortBlock, escortStr, ESCORT_COST, declarationBlock, frontier, ambition, constituency, creditFrozen, chartersOf, coPower, coPress, cols, dayOfYear, budgetLeft, OVERFLOW, OVERFLOWS, fleetAt, fleetEta, fleetStr, grantLabel, grantVal, holder, hostile, hullStr, imposed, lev,
   levyStr, mercStr, militia, negChance, pirPress, pirateBase, patrolReport, pressures, rate, restoreOdds, sumP, sys, yearOf, PETITIONS,
   FOUNDER, COLONISTS, COLONY_COST, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, voyage, BOND_BLOCK, BOND_YEARS, OST_LOAN, OST_YEARS, bondCost, bondRate, bondRoom, creditPress, debtService, instalment, ostCost, ostRate, ostRefusal, totalDebt,
   EMPIRES, HOME, REALM, midName, REALM_LANES, DARK_LANES, REGION_BOX, realmWorld, worldsOf, foreignColonies, foreignWorld, currentWorld, canTrade, tradeIncome, dispatchCost, outlook, relPress, POLICY, others, tie, borders, foreignTariff, tariffOnYou, BRANCHES, abroadIncome, tradesIn, canNap, canOpenLanes, transit, LANES_AT, NAP_AT, NAP_COST,
@@ -288,10 +288,18 @@ function warPanel(S: GameState) {
   const w = S.war;
   if (!w) return '';
   const c = sys(S, w.front), f = forces(S, w);
+  const list = f.parts.map(p => `<div class="row"><span class="tt" data-tip="force:${p.k}">${esc(p.t)}</span><span>${r1(p.v)}</span></div><p class="small">${lk(p.why)}</p>`).join('')
+    + (f.turncoats ? `<div class="row"><span class="tt" data-tip="force:mercs">Turncoat mercenaries</span><span class="neg">+${r1(f.turncoats)} to the enemy</span></div>` : '');
+  const hire = COS.map(co => { const why = escortBlock(S, co);
+    return why && w.hired.includes(co) ? '' : `<button data-a="escort" data-co="${co}"${why ? ` disabled title="${esc(why)}"` : ''}>Hire the ${CO[co].short} fleet (${ESCORT_COST} cr, strength ${r1(escortStr(S, co))})</button>`; }).join('');
+  const why = COS.map(co => escortBlock(S, co)).filter((x): x is string => !!x && !x.includes('already') && !x.startsWith('A contract')).map(x => `<p class="small">${lk(x)}</p>`).join('');
   return `<div class="card"><h3 data-tip="t:war">${EMPIRES[w.enemy].short} at ${c.name} · ${w.wins}–${w.losses}</h3>
-    <p>Battle in ${w.battle - S.day} days. Navy ${r1(f.navy)} + militia ${r1(f.local)} against ${f.enemy}. Current odds ${pct(f.odds)}%. First to two wins.</p>
-    <div class="btns"><button data-a="fleet" data-id="${c.id}"${dis(fleetAt(S) === c.id)}>Defend ${c.name} (${fleetEta(S, c.id)} days)</button>
-    <button data-a="concede">Concede (40 cr a year for three years)</button></div></div>`;
+    <p>Battle in ${w.battle - S.day} days. Our strength ${r1(f.ours)} against ${f.enemy} warships${f.turncoats ? ` and ${r1(f.turncoats)} turncoats` : ''}. Current odds ${pct(f.odds)}%. First to two wins.</p>
+    ${list}${why}
+    <div class="btns"><button data-a="fleet" data-id="${c.id}"${dis(fleetAt(S) === c.id)}>Defend ${c.name} (${fleetEta(S, c.id)} days)</button>${hire}
+    ${S.ind.arms === 'open' && !mercStr(S) ? `<button data-a="mercs"${dis(avail(S) < 70)}>Hire mercenaries (70 cr, 3 years)</button>` : ''}
+    <button data-a="concede">Concede (40 cr a year for three years)</button></div>
+    ${w.report.length ? `<details><summary>Last battle</summary>${w.report.map(l => `<p class="small">${lk(l)}</p>`).join('')}</details>` : ''}</div>`;
 }
 
 function chamber(S: GameState, ui: UI) {
