@@ -266,6 +266,7 @@ export function pressures(S: G, c: Sys, E?: Econ): Pressure[] {
     const n = chartersOf(S, 'ost').length;
     if (n) push('House Ostrevan prospers under your charters', n * 0.8);
   }
+  if (S.day < S.flags.oppositionUntil && (c.id === CO.mer.home || c.by === 'mer')) push('Meridian funds the opposition', -2);
   if (c.id === CO.mer.home && S.co.mer.op < 25) push('Meridian money behind the opposition', -1.5);
   if (c.id === CO.ost.home && S.co.ost.op < 25) push('House Ostrevan backs the autonomists', -1.5);
   if (fleetAt(S) === c.id) {
@@ -326,6 +327,7 @@ export function authPress(S: G): Pressure[] {
   if (avg >= 60) L.push({ t: 'Colonies are content (average goodwill 60 or more)', v: 10 });
   const low = lv.filter((c) => c.gw < 25);
   if (low.length) L.push({ t: `Unrest in ${low.map((c) => c.name).join(', ')}`, v: -10 });
+  if (S.day < S.flags.observerUntil) L.push({ t: 'Meridian council observer', v: -5 });
   if (S.flags.council) L.push({ t: "Meridian's seat on your council", v: -10 });
   const pr = Math.round(10 * progE(S, 'propaganda'));
   if (pr) L.push({ t: 'The Public information office', v: pr });

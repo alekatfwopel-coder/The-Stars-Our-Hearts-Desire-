@@ -2,7 +2,7 @@
 // No game rules live here; anything the player can learn comes from src/sim.
 import {
   AUTH_COST, AUTH_MAX, CHARTER_YEARS, PROG, PROGS, PROG_ABOLISH, PROG_CREEP, PROG_FUND_MAX, PROG_RAMP, PROG_OVER, abolishCost, fundingAt, progE, progMaturity, CO, COS, authPress, IND, IND_INFO, LOCK_YEARS, MODE_LABEL, changeCost, OBL, OBL_DESC, TRAIT, YEAR, armsTerms, assaultOdds, avail, bid, charterPay,
-  score, chartersOf, coPower, coPress, cols, dayOfYear, eff, fleetAt, fleetEta, fleetStr, grantLabel, grantVal, holder, hostile, hullStr, imposed, laneCheck, lev,
+  score, creditFrozen, chartersOf, coPower, coPress, cols, dayOfYear, eff, fleetAt, fleetEta, fleetStr, grantLabel, grantVal, holder, hostile, hullStr, imposed, laneCheck, lev,
   levyStr, mercStr, militia, negChance, pirPress, pressures, rate, restoreOdds, sumP, sys, yearOf, PETITIONS,
   FOUNDER, COLONISTS, COLONY_COST, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, voyage, BOND_BLOCK, BOND_YEARS, OST_LOAN, OST_YEARS, bondCost, bondRate, bondRoom, creditPress, debtService, instalment, ostCost, ostRate, ostRefusal, totalDebt,
   EMPIRES, HOME, REALM, midName, REALM_LANES, DARK_LANES, darkOf, REGION_BOX, realmWorld, worldsOf, settledOf,
@@ -228,7 +228,7 @@ function desk(S: GameState, ui: UI) {
 }
 
 const RL: Record<string, string> = { core: 'Core taxes at Hearth', duty: 'Trade duties', head: 'Head tax', mono: 'Shipyard monopoly fees', arms: 'State arms sales', tolls: 'State lane tolls', fees_mer: 'Charter fees from Meridian', fees_ost: 'Charter fees from House Ostrevan', outposts: 'State outposts' };
-const CL: Record<string, string> = { fleet: 'Fleet upkeep', lanes: 'Lane administration', yards: 'Running state shipyards', arsenal: 'Running state arsenals', interest: 'Interest to Meridian', advance: 'Repaying advances (at year end)', programs: 'Programs' };
+const CL: Record<string, string> = { fleet: 'Fleet upkeep', lanes: 'Lane administration', yards: 'Running state shipyards', arsenal: 'Running state arsenals', interest: 'Interest to Meridian', advance: 'Repaying advances (at year end)', programs: 'Programs', ostrevan: 'Ostrevan loans', bonds: 'Bond interest', settlers: 'Colony support' };
 export function books(E: Econ) {
   const rv = Object.entries(E.rev).filter((x) => x[1] >= 0.5), cs = Object.entries(E.cost).filter((x) => x[1] >= 0.5);
   const mx = Math.max(1, ...rv.map((x) => x[1]), ...cs.map((x) => x[1]));
@@ -279,6 +279,7 @@ function company(S: GameState, co: CoId) {
     <div class="row"><span class="tt" data-tip="t:charter">Charters held</span><span>${held.length ? held.map((k) => `${IND[k]} (through year ${thru(S.charters[k]!.until)})`).join(', ') : 'None'}</span></div>
     <div class="row"><span>Lanes owned · toll</span><span>${S.lanes.filter((l) => l.o === co).length} · ${C.toll}%</span></div>
     <div class="row"><span>Works at outposts</span><span>${S.sys.filter((s) => s.dev === co).length}</span></div>
+    ${co === 'mer' && creditFrozen(S) ? `<p data-tip="t:leverage">Credit frozen for ${S.flags.squeezeUntil - S.day} days</p>` : ''}
     ${co === 'mer' ? `<div class="row"><span class="tt" data-tip="t:leverage">Leverage over you</span><span>${S.debt ? lev(S).toFixed(1) + '×' : 'None'}</span></div>` : ''}
     <div class="row"><span class="tt" data-tip="weight:${co}">Political weight</span><span>${r0(coPower(S, co))}${co === 'mer' && S.flags.council ? ' · sits on your council' : ''}${co === 'ost' && S.flags.precedence ? ' · precedence honoured' : ''}</span></div>
     <p class="small">${WEIGHT[co]}</p></div>`;
@@ -371,7 +372,7 @@ function treasury(S: GameState) {
     <div class="sub-rows">${rowsF(creditPress(S), (v) => `${v >= 0 ? '+' : '−'}${r1(Math.abs(v) * 100)}%`)}</div>
     <h4 class="tt" data-tip="t:meridian">Meridian's credit line</h4>
     <div class="row"><span class="tt" data-tip="mer-debt">Owed to Meridian</span><span>${r0(S.debt)} cr${S.debt ? ` · ${pct(rate(S))}% a year` : ''}</span></div>
-    <div class="btns"><button data-a="loan">Borrow 100</button><button data-a="repay"${dis(S.debt < 1 || avail(S) < 1)}>Repay 50</button></div>
+    <div class="btns"><button data-a="loan"${dis(creditFrozen(S))}>${creditFrozen(S) ? "Credit frozen" : "Borrow 100"}</button><button data-a="repay"${dis(S.debt < 1 || avail(S) < 1)}>Repay 50</button></div>
     <p class="small">Borrow or repay whenever you like. The rate rises the more you owe Meridian, and the debt gives it leverage over you.</p>
     <h4 class="tt" data-tip="t:ostloan">House Ostrevan's loans</h4>
     <div class="row"><span>Owed to House Ostrevan</span><span>${r0(owedOst)} cr${S.loans.length ? ` · ${r0(ostCost(S))} cr a year` : ''}</span></div>

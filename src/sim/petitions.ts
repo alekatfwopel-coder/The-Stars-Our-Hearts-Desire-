@@ -3,7 +3,7 @@
 // the current state each time, so they always show live numbers.
 import { AID_REASON, BOND_YEARS, CHARTER_YEARS, CO, COS, IND, OBL, PETITION_DAYS, YEAR } from './data';
 import { avail, coOp, coPower, emit, fleetAt, fleetEta, holder, lev, led, live, negChance, note, rateAt, rival, sys } from './core';
-import { award, bid, borrow, changeBlock, changeCost, charterIndustry, grantExemption, moveFleet, renewFee, settleCharter } from './actions';
+import { award, bid, borrow, changeBlock, changeCost, charterIndustry, grantExemption, creditFrozen, networkPrice, moveFleet, renewFee, settleCharter } from './actions';
 import { bondRate, defaultOn, redeem, rollOver } from './credit';
 import { rand, pickIndex } from './rng';
 import type { CoId, GameState as G, IndKey, Obl, PetitionParams } from './types';
@@ -44,11 +44,11 @@ export const PETITIONS: Record<string, (S: G, p: PetitionParams) => PetitionView
         + (rb.ok ? `${R.name} offers ${rb.fee} cr and ${pct(R.share)}% to take it over. ${R.run[k]}` : `${R.short} is not bidding: ${rb.why}`)
         + ' Renewing, handing it over or opening the market costs no authority now, and angers the holder far less than ending a charter early.',
       opts: [
-        { l: 'Renew', h: `+${fee} cr · ${I.short} opinion +4`, f: () => settleCharter(S, k, 'renew') },
+        { l: 'Renew', ok: S.co[co].cash >= fee, h: `+${fee} cr · ${I.short} opinion +4`, f: () => settleCharter(S, k, 'renew') },
         { l: `Give it to ${R.short}`, h: rb.ok ? `+${rb.fee} cr · ${I.short} −10 · ${R.short} +8` : 'Not bidding', ok: rb.ok, f: () => settleCharter(S, k, r) },
         { l: 'Open the market', h: `${I.short} opinion −6`, f: () => settleCharter(S, k, 'open') },
         { l: 'Take it into state hands', h: `${changeCost(S, k, 'state', true)} authority · ${nl ? `buy its ${nl} lanes for ${nl * 25} cr · ` : ''}${I.short} −10`, ok: avail(S) >= nl * 25 && !changeBlock(S, k, 'state', true), f: () => settleCharter(S, k, 'state') },
-      ], d: 0,
+      ], d: S.co[co].cash >= fee ? 0 : 2,
     };
   },
   precedence: (S) => {
@@ -79,7 +79,7 @@ export const PETITIONS: Record<string, (S: G, p: PetitionParams) => PetitionView
   loan: (S) => ({
     who: CO.mer.name, k: 'mer', title: 'A line of credit',
     text: `Meridian offers to lend 120 cr. Interest would run about ${pct(rateAt(S, S.debt + 120))}% a year, and it rises the more you owe.`,
-    opts: [{ l: 'Borrow 120 cr', h: '+120 cr now · debt +120', f: () => borrow(S, 120) }, { l: 'Decline', h: 'No change', f: () => {} }], d: 1,
+    opts: [{ l: 'Borrow 120 cr', ok: S.co.mer.cash >= 120 && !creditFrozen(S), h: '+120 cr now · debt +120', f: () => borrow(S, 120) }, { l: 'Decline', h: 'No change', f: () => {} }], d: 1,
   }),
   aid: (S, p) => {
     const c = sys(S, p.c!), why = AID_REASON[c.id];
@@ -162,7 +162,7 @@ export const PETITIONS: Record<string, (S: G, p: PetitionParams) => PetitionView
       text: `Meridian demands repayment of a third of your debt: ${x} cr. It hints that a charter would do instead.`,
       opts: [
         { l: `Pay ${x} cr`, h: `−${x} cr · debt −${x}`, ok: avail(S) >= x, f: () => { S.spent += x; S.debt -= x; S.co.mer.cash += x; } },
-        ...(ks.length ? [{ l: `Hand over the ${IND[ks[0]].toLowerCase()} charter`, h: `Debt −${x} · ${IND[ks[0]].toLowerCase()} becomes Meridian's`, f: () => { award(S, ks[0], 'mer', 0); S.debt -= x; coOp(S, 'mer', 5); note(S, `Meridian took the ${IND[ks[0]].toLowerCase()} charter in place of repayment.`); } }] : []),
+        ...(ks.length ? [{ l: `Hand over the ${IND[ks[0]].toLowerCase()} charter`, ok: x > 0 && S.co.mer.cash >= networkPrice(S, ks[0]), h: `Debt −${x} · ${IND[ks[0]].toLowerCase()} becomes Meridian's`, f: () => { award(S, ks[0], 'mer', 0); S.debt -= x; coOp(S, 'mer', 5); note(S, `Meridian took the ${IND[ks[0]].toLowerCase()} charter in place of repayment.`); } }] : []),
         { l: 'Refuse', h: '−20 authority · interest +3% · Meridian −10', f: () => { S.auth = Math.max(0, S.auth - 20); S.co.mer.prem += 0.03; coOp(S, 'mer', -10); } },
       ], d: -1,
     };
@@ -196,10 +196,26 @@ export const PETITIONS: Record<string, (S: G, p: PetitionParams) => PetitionView
       text: `With its charters and works behind it, Meridian's board demands you cut the tariff from ${S.tariff}% to 6%.${strong ? ' It hints that its papers in Kessa Ring could turn on you.' : ''}`,
       opts: [
         { l: 'Cut the tariff to 6%', h: 'Lose duty revenue · Meridian opinion +8', f: () => { S.tariff = 6; coOp(S, 'mer', 8); } },
-        { l: 'Refuse', h: strong ? 'Meridian −12 · Kessa Ring goodwill −6' : 'Meridian opinion −12', f: () => { coOp(S, 'mer', -12); const k = sys(S, 2); if (strong && !k.sec) led(S, k, "Meridian's papers turned on the centre", -6); } },
+        { l: 'Refuse', h: strong ? 'Meridian −12 · Kessa Ring goodwill −6' : 'Meridian opinion −12', f: () => { S.flags.tariffNext = S.day + 4 * YEAR; coOp(S, 'mer', -12); const k = sys(S, 2); if (strong && !k.sec) led(S, k, "Meridian's papers turned on the centre", -6); } },
       ], d: 1,
     };
   },
+  hearing: (S) => ({
+    who: CO.mer.name, k: 'mer', title: 'The board breaks ranks',
+    text: 'After your refusal, Meridian directors propose an observer without a vote. The alternative is a credit freeze and backing for opposition governors at Kessa and in Meridian towns.',
+    opts: [
+      { l: 'Admit an observer for four years', h: 'Authority −5 a year for four years · Meridian +8', f: () => {
+        S.flags.observerUntil = S.day + 4 * YEAR;
+        coOp(S, 'mer', 8);
+        note(S, 'Meridian accepted a four-year observer post.');
+      } },
+      { l: 'Stand firm', h: 'No new credit from Meridian for three years · local goodwill −2 a year for four years', f: () => {
+        S.flags.squeezeUntil = S.day + 3 * YEAR;
+        S.flags.oppositionUntil = S.day + 4 * YEAR;
+        note(S, 'Meridian froze new credit for three years and funded the opposition for four.', 'bad');
+      } },
+    ], d: 1,
+  }),
   council: (S) => {
     const strong = coPower(S, 'mer') >= 140;
     return {
@@ -207,7 +223,11 @@ export const PETITIONS: Record<string, (S: G, p: PetitionParams) => PetitionView
       text: 'Meridian now carries much of the cluster on its books. It asks for a permanent seat on your governing council.',
       opts: [
         { l: 'Give Meridian a seat', h: 'Meridian opinion +20 · you gain 10 less authority a year · taking an industry from a company costs 20 more', f: () => { S.flags.council = 1; coOp(S, 'mer', 20); note(S, 'Meridian now sits on your governing council.', 'bad'); } },
-        { l: 'Refuse', h: strong ? 'Meridian −15 · every colony −3' : 'Meridian opinion −15', f: () => { coOp(S, 'mer', -15); if (strong) for (const c of live(S)) led(S, c, "Meridian's papers turned on the centre", -3); } },
+        { l: 'Refuse', h: strong ? 'Meridian −15 · every colony −3' : 'Meridian opinion −15', f: () => {
+          S.flags.hearing = S.day + YEAR;
+          S.flags.councilNext = S.day + 8 * YEAR;
+          note(S, 'Meridian will convene its directors in a year to decide how to respond.');
+          coOp(S, 'mer', -15); if (strong) for (const c of live(S)) led(S, c, "Meridian's papers turned on the centre", -3); } },
       ], d: 1,
     };
   },
@@ -245,6 +265,11 @@ export function expirePetitions(S: G) {
 
 /** Called monthly: maybe put a new petition on the desk. Averages ~2 a year. */
 export function maybePetition(S: G) {
+  if (S.flags.hearing && S.day >= S.flags.hearing) {
+    delete S.flags.hearing;
+    if (!S.flags.council) addPetition(S, 'hearing');
+    return;
+  }
   if (rand(S) > 0.17) return;
   const C: [string, PetitionParams, number][] = [], m = S.co.mer;
   const nonCh = (Object.keys(S.ind) as IndKey[]).filter((k) => S.ind[k] !== 'charter' && (S.cooldown[k] ?? 0) <= S.day);
@@ -254,7 +279,7 @@ export function maybePetition(S: G) {
     const recent = S.day - (S.flags[`declined_${co}`] ?? -1e9) < YEAR;
     if (open.length && !recent && c.op >= 30 && c.cash >= CO[co].fee + OFFER_EXTRA) C.push(['charter', { k: open[pickIndex(S, open.length)], co }, co === 'mer' ? 1.6 : 1]);
   }
-  if (m.cash >= 150 && m.op >= 25 && (avail(S) < 60 || rand(S) < 0.2)) C.push(['loan', {}, 1.2]);
+  if (!creditFrozen(S) && m.cash >= 150 && m.op >= 25 && (avail(S) < 60 || rand(S) < 0.2)) C.push(['loan', {}, 1.2]);
   for (const c of live(S)) {
     if (c.gw < 62) C.push(['aid', { c: c.id }, 0.9]);
     for (const o of ['head', 'levy'] as const) if (c.imp[o] && !c.compact[o]) C.push(['exempt', { c: c.id, o }, 1.2]);
@@ -269,8 +294,8 @@ export function maybePetition(S: G) {
   const v = sys(S, 3);
   if (!v.sec && !S.flags.tongue && v.gw < 60) C.push(['tongue', {}, 0.7]);
   const pw = coPower(S, 'mer');
-  if (pw >= 70 && S.tariff > 6) C.push(['tariffcut', {}, 1.3]);
-  if (pw >= 110 && !S.flags.council) C.push(['council', {}, 2.5]);
+  if (pw >= 70 && S.tariff > 6 && S.day >= (S.flags.tariffNext ?? 0)) C.push(['tariffcut', {}, 1.3]);
+  if (pw >= 110 && !S.flags.council && !S.flags.hearing && S.day >= (S.flags.councilNext ?? 0)) C.push(['council', {}, 2.5]);
   if (!v.sec && !S.flags.precedence && coPower(S, 'ost') >= 60) C.push(['precedence', {}, 1.5]);
   const cand = C.filter(([t]) => !S.pets.some((x) => x.type === t));
   if (!cand.length) return;
