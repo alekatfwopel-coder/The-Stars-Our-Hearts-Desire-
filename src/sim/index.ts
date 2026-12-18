@@ -18,4 +18,5 @@ export * from './gateways';
 export * from './peoples';
 export * from './lanes';
 export * from './claims';
+export * from './government';
 export { rand } from './rng';

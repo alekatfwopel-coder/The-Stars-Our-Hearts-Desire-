@@ -78,9 +78,11 @@ export function battleStep(S: G) {
   g.ships = Math.max(0, enemy - (won ? 2 : navy ? 1 : 0));
   if (won) {
     w.wins++;
+    if (navy) S.flags.navyWon = S.day + YEAR;
     led(S, c, 'Our port held against the invaders', 4);
   } else {
     w.losses++;
+    if (navy) S.flags.navyLost = S.day + YEAR;
     c.raided = Math.max(c.raided, 0.35);
     led(S, c, 'Foreign forces sacked the port', -8);
   }

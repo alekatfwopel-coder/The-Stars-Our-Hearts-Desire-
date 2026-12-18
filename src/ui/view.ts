@@ -6,6 +6,7 @@ import {
   levyStr, mercStr, militia, negChance, pirPress, pirateBase, patrolReport, pressures, rate, restoreOdds, sumP, sys, yearOf, PETITIONS,
   FOUNDER, COLONISTS, COLONY_COST, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, voyage, BOND_BLOCK, BOND_YEARS, OST_LOAN, OST_YEARS, bondCost, bondRate, bondRoom, creditPress, debtService, instalment, ostCost, ostRate, ostRefusal, totalDebt,
   EMPIRES, HOME, REALM, midName, REALM_LANES, DARK_LANES, REGION_BOX, realmWorld, worldsOf, foreignColonies, foreignWorld, currentWorld, canTrade, tradeIncome, dispatchCost, outlook, relPress, POLICY,
+  BLOCS, GOV_TYPES, age, blocPress, reignYears,
   claimBlock, claimProd, isClaim, nearestHeld, CLAIM_ANGER, REACH,
   groupName, groupSize, mood, local, upkeep, laneKey, laneTolls, relightBlock, yearsLeft, RELIGHT_COST, DARK_LANES as TRUNK_LANES,
   cargoCost, gateBlock, gateBound, nearestGate, trunkWakes, shipPos, GATE_COST, GATE_OUTFIT, KIT_COST, KIT_POP, KIT_SUPPORT_YEARS, OWNER_NAME, fleetRoute,
@@ -344,12 +345,21 @@ const SPEND: [string, string][] = [
   ['Negotiating a clause into a colony\'s compact', `${AUTH_COST.negotiate}`], ['Recalling a governor', `${AUTH_COST.recall}`], ['Auditing a governor', `${AUTH_COST.audit} and 25 cr`],
   ['Changing who runs an industry', '0 to 80'], ['Overriding some petitions', '10 or 20'],
 ];
+/** Your government: its type, its leader and the power blocs behind it. */
+function government(S: GameState) {
+  const R = S.regime, T = GOV_TYPES[R.type], L = R.leader;
+  return `<div class="row" style="margin-top:8px"><span class="tt" data-tip="t:${R.type}"><b>${T.name}</b></span><span class="tt" data-tip="leader">${T.leader} ${esc(L.name)}, ${age(S, L)}</span></div>
+    <div class="row"><span class="dim">Reigning ${reignYears(S)} years</span><span class="dim">favours ${BLOCS[L.lean].short}</span></div>
+    ${T.blocs.map((b) => { const v = Math.round(R.blocs[b]), d = sumP(blocPress(S, b)); return `<div class="row"><span class="tt" data-tip="bloc:${b}">${BLOCS[b].name}</span><span>support ${v} <span class="${d >= 0 ? 'pos' : 'neg'}">${sg(Math.round(d))}</span></span></div>
+    <div class="bar"><i style="width:${v}%;background:${v < 25 ? 'var(--bad, #c55)' : 'var(--st)'}"></i></div>`; }).join('')}`;
+}
 function authority(S: GameState) {
   const L = authPress(S), d = sumP(L);
   return `<h3>Authority</h3><div class="big"><b>${S.auth}</b><span class="dim">of ${AUTH_MAX} · ${sg(d)} at the end of the year</span></div>
     <div class="bar" style="margin:8px 0"><i style="width:${(S.auth / AUTH_MAX) * 100}%;background:var(--st)"></i></div>
     ${L.map((x) => `<div class="row"><span>${esc(x.t)}</span><span class="${x.v >= 0 ? 'pos' : 'neg'}">${sg(x.v)}</span></div>`).join('')}
-    <p class="small">${lk(`Authority is political capital, gained once a year. It buys moves the colonies and companies would rather you didn't make. Anything above ${AUTH_MAX} is lost.`, 'authority')}</p>
+    <p class="small">${lk(`Authority is political capital, gained once a year, and most of it comes from the power blocs that back your government. It buys moves the colonies and companies would rather you didn't make. Anything above ${AUTH_MAX} is lost.`, 'authority')}</p>
+    ${government(S)}
     ${SPEND.map(([t, c]) => `<div class="row"><span class="dim">${t}</span><span class="dim">${c}</span></div>`).join('')}`;
 }
 

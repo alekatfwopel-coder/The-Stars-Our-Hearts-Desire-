@@ -1,7 +1,7 @@
 // Tooltip content. Every tooltip is named by a key on the element it explains (data-tip="..."):
 //   t:<term>   a glossary entry, e.g. t:goodwill
 //   gw:<id>, op:<co>, weight:<co>, sys:<id>, ind:<k>, neg:<id>, gov:<id>, rev:<k>, cost:<k>,
-//   grp:<id>-<n> (a people on a world), emp:<empire>, prog:<k>, auth, budget, reserve, debt, mer-debt, credit, pir, fleet   live breakdowns from the simulation
+//   grp:<id>-<n> (a people on a world), bloc:<id>, leader, emp:<empire>, prog:<k>, auth, budget, reserve, debt, mer-debt, credit, pir, fleet   live breakdowns from the simulation
 // Terms inside a tooltip are themselves tooltips, so the player can follow an explanation as deep as they like.
 // Pure functions of the state, like view.ts; the behaviour (hover, lock, nesting) lives in tooltip.ts.
 import {
@@ -9,6 +9,7 @@ import {
   avail, changeCost, coPress, consentPress, OVERFLOW, patrolReport, fleetStr, hullStr, imposed, lev, levyStr, mercStr, militia, negChance, negPress, pirPress,
   powerPress, pressures, rate, score, standing, ratePress, sumP, sys, FOUNDER, BOND_BLOCK, BOND_YEARS, COLONISTS, COLONY_COST, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, voyage, DEFAULT_YEARS, OST_LOAN, OST_MIN_OP, OST_YEARS, bondRate, creditPress, debtService, ostRate, totalDebt,
   upkeep, laneTolls, yearsLeft, LANE_UPKEEP, DECAY, HAUL_TRADE, RELIGHT_COST,
+  BLOCS, GOV_TYPES, COUP_BELOW, COUP_CHANCE, age, blocAuth, blocPress, deathChance, reignYears, type BlocId,
   RACES, VARIANTS, groupName, groupSize, mood, moodPress,
   EMPIRES, midName, foreignColonies, foreignWorld, outlook, relPress, POLICY, YEAR, GATE_COST, KIT_COST, KIT_SUPPORT_YEARS, OWNER_NAME,
   type CoId, type EmpId, type Econ, type GameState, type IndKey, type Pressure, type ProgKey, type Rival,
@@ -21,7 +22,9 @@ const TERMS: Record<string, [string, string]> = {
   relief: ['Emergency relief', 'A colony below 50 goodwill can receive up to 10 points of relief once every two years for 40 cr. This cannot raise goodwill above 50 or buy assembly consent.'],
   goodwill: ['Goodwill', 'How willing a colony is to go along with your government, from 0 to 100. It drifts back toward 50 on its own, and moves with everything in the colony\'s breakdown: obligations it never agreed to, monopolies, prosperity from trade, the navy. One-off events, like grants, raids and broken promises, are remembered and change it once. Below 30, rebels start to arm. At 10 or less, with rebels stronger than the fleet there, the colony breaks away. Colonies with high goodwill also grow faster.'],
   compact: ['Compact', 'The obligations a colony accepts that it owes you: any of trade duties, head tax, military levy and crown monopolies. You can impose obligations outside the compact, but the colony resents each one every year and pays only half of it (90% while the fleet is there). Negotiating can add an obligation to the compact for good, if the colony agrees; a colony may also vote to strike one out.'],
-  authority: ['Authority', `Political capital, from 0 to ${AUTH_MAX}. You gain 10 at the end of each year for the ordinary business of government and 10 more when colonies are content, and lose 10 for unrest and 10 while Meridian sits on your council. It pays for moves that others would rather you didn't make: negotiating a compact (${AUTH_COST.negotiate}), recalling a governor (${AUTH_COST.recall}) or auditing one (${AUTH_COST.audit}), changing who runs an industry (0 to 80), and overriding some petitions. Anything above ${AUTH_MAX} is lost.`],
+  authority: ['Authority', `Political capital, from 0 to ${AUTH_MAX}. You gain 10 at the end of each year for the ordinary business of government, and more or less from each power bloc as it supports or opposes you; the bloc the ruler favours counts half as much again. Meridian's observer and the Public information office move it too. It pays for moves that others would rather you didn't make: negotiating a compact (${AUTH_COST.negotiate}), recalling a governor (${AUTH_COST.recall}) or auditing one (${AUTH_COST.audit}), changing who runs an industry (0 to 80), and overriding some petitions. Anything above ${AUTH_MAX} is lost.`],
+  blocs: ['Power blocs', `The groups at home whose backing your government rests on. Each bloc's support runs from 0 to 100 and moves every year for reasons you can see: what you do, and how the realm fares. Support above 50 adds to your authority each year and support below 50 takes from it (a point of authority for every 5 points of support). A bloc whose support falls below ${COUP_BELOW}, and that the ruler does not favour, may stage a palace coup and crown a ruler of its own.`],
+  monarchy: ['Bureaucratic monarchy', `${GOV_TYPES.monarchy.desc} You govern in the monarch's name, so their favour matters: the bloc they favour counts half as much again toward your authority. A monarch past 60 may die in any year; the heir favours a bloc of their own, the blocs' support moves a third of the way back to neutral, and you lose a quarter of your authority while the court settles.`],
   budget: ['Budget', 'What you can spend this year. Each new year\'s budget is what your revenue actually brought in, minus running costs: fleet upkeep, lane administration, state shipyards and arsenals, interest, and repaying advances. Money left unspent at the end of the year goes to the service you choose in the Treasury. When it runs out, spending comes from the reserve. If costs exceed revenue, the gap is drawn from the reserve, and then borrowed from Meridian.'],
   reserve: ['Reserve', 'Savings carried from year to year. It keeps everything put into it: unspent budget, if you send it there, and whatever another service could not use. Once this year\'s budget runs out, spending comes from the reserve automatically.'],
   overflow: ['Unspent budget', 'Money left in the budget when the year closes flows into a service you choose: colonial relief (the default), the navy, paying down debt, extra funding for programs, or the reserve. Whatever the service can\'t use goes to the reserve. Spend the budget, or choose where it goes; it is never simply lost.'],
@@ -76,7 +79,7 @@ const LINKS: [RegExp, string][] = [
   [/crown monopol(?:y|ies)/i, 'mono'], [/state monopol(?:y|ies)/i, 'monopoly'], [/open markets?/i, 'open'], [/trade duties/i, 'duty'],
   [/head tax/i, 'head'], [/military levy|levied crews|levies|levy/i, 'levy'], [/political weight/i, 'weight'], [/meridian(?: combine)?/i, 'meridian'],
   [/(?:house )?ostrevan/i, 'ostrevan'], [/the maw/i, 'maw'], [/peoples|population groups?/i, 'peoples'], [/antar(?:i)?/i, 'antari'], [/goodwill/i, 'goodwill'], [/compacts?/i, 'compact'],
-  [/authority/i, 'authority'], [/budget/i, 'budget'], [/reserve/i, 'reserve'], [/advances?/i, 'advance'], [/leverage/i, 'leverage'],
+  [/authority/i, 'authority'], [/power blocs?|blocs?/i, 'blocs'], [/bureaucratic monarchy/i, 'monarchy'], [/budget/i, 'budget'], [/reserve/i, 'reserve'], [/advances?/i, 'advance'], [/leverage/i, 'leverage'],
   [/charters?/i, 'charter'], [/monopol(?:y|ies)/i, 'monopoly'], [/opinion/i, 'opinion'], [/tariffs?/i, 'tariff'], [/tolls?/i, 'toll'],
   [/upkeep|decay(?:s|ing)?|goes dark|gone dark/i, 'decay'], [/old trunk|dark lanes?|old lanes?/i, 'dark'], [/hyperlanes?|lanes?/i, 'lane'], [/gateways?/i, 'gate'], [/rebels?/i, 'rebels'], [/militias?/i, 'militia'], [/governors?/i, 'governor'], [/pirates?|raiders?/i, 'pirates'],
   [/the navy|the fleet|warships?/i, 'fleet'], [/remittances|remits/i, 'remits'], [/outposts?/i, 'outpost'], [/petitions?/i, 'petition'],
@@ -140,6 +143,26 @@ export function tip(S: GameState, E: Econ, key: string): Tip | null {
         title: `${groupName(x)} on ${s.name}: mood ${mood(S, s, x)}`,
         body: row('People', `${mil(groupSize(s, x))} million, ${Math.round(x.share * 100)}% of the world`) + rows(P, (v) => sg(v, r0)) + total('Mood', `${mood(S, s, x)}/100`)
           + about,
+      };
+    }
+    case 'bloc': {
+      const b = arg as BlocId, R = S.regime, P = blocPress(S, b), v = Math.round(R.blocs[b]), fav = R.leader.lean === b;
+      const a = Math.round(blocAuth(R.blocs[b]) * (fav ? 1.5 : 1));
+      return {
+        title: `${BLOCS[b].name}: support ${v}`,
+        body: rows(P) + total('Change per year', sg(sumP(P)))
+          + row(lk('Authority from it each year'), sg(a), a >= 0 ? 'pos' : 'neg')
+          + `<p>${lk(BLOCS[b].desc)}</p>`
+          + `<p>${lk(fav ? `The ${GOV_TYPES[R.type].leader.toLowerCase()} favours it, so its support counts half as much again, and it will not move against them.` : v < COUP_BELOW ? `Its support is below ${COUP_BELOW}: each year there is a ${Math.round(COUP_CHANCE * 100)}% chance it stages a palace coup.` : `Below ${COUP_BELOW} support, it may stage a palace coup.`)}</p>${more('blocs')}`,
+      };
+    }
+    case 'leader': {
+      const R = S.regime, L = R.leader, T = GOV_TYPES[R.type], dc = deathChance(S);
+      return {
+        title: `${T.leader} ${L.name}`,
+        body: row('Age', `${age(S, L)}`) + row('Reigning', `${reignYears(S)} years`) + row('Favours', BLOCS[L.lean].name)
+          + row('Chance of dying this year', dc ? `${Math.round(dc * 100)}%` : 'none before 60')
+          + `<p>${lk(T.desc)}</p>${more(R.type, 'blocs')}`,
       };
     }
     case 'op': {
