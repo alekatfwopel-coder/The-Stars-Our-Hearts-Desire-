@@ -6,7 +6,7 @@
 // Pure functions of the state, like view.ts; the behaviour (hover, lock, nesting) lives in tooltip.ts.
 import {
   AUTH_COST, AUTH_MAX, CHARTER_YEARS, PROG, PROG_CREEP, abolishCost, fundingAt, progE, progFunding, progMaturity, CO, IND, IND_INFO, LOCK_YEARS, MODE_LABEL, OBL, PETITION_DAYS, TRAIT, armsTerms, authPress,
-  avail, changeCost, coPress, consentPress, eff, fleetAt, fleetStr, hullStr, imposed, lev, levyStr, mercStr, militia, negChance, negPress, pirPress,
+  avail, changeCost, coPress, consentPress, eff, patrolReport, fleetStr, hullStr, imposed, lev, levyStr, mercStr, militia, negChance, negPress, pirPress,
   powerPress, pressures, rate, score, standing, ratePress, sumP, sys, FOUNDER, BOND_BLOCK, BOND_YEARS, COLONISTS, COLONY_COST, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, voyage, DEFAULT_YEARS, OST_LOAN, OST_MIN_OP, OST_YEARS, bondRate, creditPress, debtService, ostRate, totalDebt,
   EMPIRES, midName, settledOf, realmWorld,
   type CoId, type EmpId, type Econ, type GameState, type IndKey, type Pressure, type ProgKey,
@@ -42,7 +42,7 @@ const TERMS: Record<string, [string, string]> = {
   rebels: ['Rebels', 'Armed opposition in a colony. They gather while goodwill is below 30, faster when ships and arms are easy to get (open markets), and melt away once it recovers. When goodwill is 10 or less, and the rebels plus half the militia outnumber the fleet there by more than 3, the colony declares independence.'],
   militia: ['Militia', 'Colonists armed through the arms trade: a tenth of the population under an open arms market, 4% under a charter, none under state arsenals. Militias drive off pirates, but join the rebels if the colony breaks away.'],
   governor: ['Governor', 'Each colony has a governor with a character: loyalist, mercantile, autonomist or corrupt. A corrupt governor passes for a pragmatic one until audited. Recalling a governor appoints a new one of a different character.'],
-  pirates: ['Pirates', 'Raiders based at the Maw. They grow every year, faster when arms leak to them and as the cluster\'s trade grows. Above strength 2 they raid rich targets close to the Maw, about one raid every two years, cutting output and goodwill there. The fleet parked at the Maw blockades them; an assault can break them.'],
+  pirates: ['Pirates', 'Raiders based at the Maw. They grow every year, faster when arms leak to them and as the cluster\'s trade grows. Above strength 2 they raid rich targets close to the Maw, about one raid every two years, cutting output and goodwill there. A blockade slows growth but raiders can escape to temporary camps. An assault can break them.'],
   fleet: ['The navy', 'Your strength at arms: warships (their quality depends on who runs arms), crews levied from colonies that pay the military levy, and mercenaries. Where the fleet is parked, a colony pays 90% of obligations outside its compact, pirates are driven off, and rebels can\'t break away while they are weaker than it. Each warship costs 5 cr a year.'],
   duty: ['Trade duties', 'The tariff, collected on trade through a colony. A colony whose compact includes trade duties pays them without complaint; otherwise it resents them every year, more the higher the tariff.'],
   head: ['Head tax', 'A tax on each colonist, imposed colony by colony. Resented every year unless it is in the colony\'s compact.'],
@@ -57,7 +57,7 @@ const TERMS: Record<string, [string, string]> = {
   expect: ['Rising expectations', `People judge you against what they have grown used to. As a colony's people grow richer than they were when you took office (output per head, not more people), it loses goodwill every year: 2 a year at 1.5 times richer, 3.5 a year at twice as rich, and each further doubling adds the same again. Companies are the same: a company heavier than 60 in political weight loses opinion of you every year, more the heavier it gets and the more it cares. What kept them happy early on will not be enough later.`],
   colony: ['Founding a colony', `Who may found colonies depends on how colonization is run (state, charter or open); this is what it costs the state. Colonies cost an absurd amount to found: ${COLONY_COST} cr up front for ships, colonists and supplies, far more than a year's budget, and ${COLONY_SUPPORT} cr a year of support for their first ${COLONY_SUPPORT_YEARS} years. You will have to borrow or save for years. The expedition takes months to outfit and fly. Then ${COLONISTS} million colonists land, loyal and grateful, with a compact that accepts trade duties, the military levy and crown monopolies. A young colony grows fast, and a beacon joins it to the nearest world by a lane. It repays you over decades through its trade and taxes, if it stays loyal. A company founds colonies with its own money, as company towns that pay it a share of their output; free settlers found them on their own. A charter attracts 200 cr of outside capital per Meridian expedition or 300 cr for Ostrevan. Charter holders put founding before lane building. Company towns follow their founder’s opinion. Free settlements join only on negotiated terms.`],
   program: ['Programs', `Institutions the state funds: relief, industrialisation, research, a naval academy and more. Establishing one costs authority; abolishing one costs three times as much, and whoever it served resents it. Each program has a bureaucracy whose cost grows by itself every year, whatever the program achieves, and a budget for its work. The work has diminishing returns: the first credits do the most. A new program takes two years to reach full strength.`],
-  maw: ['The Maw', 'The pirates\' haven, at the cluster\'s edge. A fleet parked there stops raids and slows the pirates\' growth to 40%.'],
+  maw: ['The Maw', 'The pirates\' haven, at the cluster\'s edge. Blockade strength equals fleet strength divided by pirate strength, up to 100%. At full strength it cuts raids 85% and growth 60%. After 360 days it falls to one fifth. Each further unsupplied year costs a ship. Member ports restore four days of stores and repair four days of wear per day.'],
   loyalist: ['Loyalist', TRAIT.loyalist[1]],
   mercantile: ['Mercantile', TRAIT.mercantile[1]],
   autonomist: ['Autonomist', TRAIT.autonomist[1]],
@@ -174,11 +174,11 @@ export function tip(S: GameState, E: Econ, key: string): Tip | null {
       };
     }
     case 'pir': {
-      const P = pirPress(S, E).filter((x) => x.v >= 0.005), maw = S.sys.find((s) => s.k === 'haven')!;
+      const P = pirPress(S, E);
       return {
         title: `Pirate strength: ${r1(S.pir.str)}`,
-        body: rows(P, (v) => '+' + r1(v) + ' a year') + (fleetAt(S) === maw.id ? row('Blockaded by your fleet', 'growth at 40%', 'pos') : '')
-          + `<p>${lk(S.pir.str < 2 ? 'Too weak to raid for now.' : `Raids strike with strength ${r1(S.pir.str * 0.5)}, about once every two years.`)}</p>${more('pirates', 'maw')}`,
+        body: rows(P, (v) => sg(v) + ' a year') + `<p>${patrolReport(S)}</p>`
+          + `<p>${lk(S.pir.str < 2 ? 'Too weak to raid for now.' : `Raids strike with strength ${r1(S.pir.str * 0.5)}.`)}</p>${more('pirates', 'maw')}`,
       };
     }
     case 'fleet':
@@ -239,6 +239,7 @@ const REV: Record<string, [string, string]> = {
   outposts: ['State outposts', 'Each state outpost pays you 12 cr a year.'],
 };
 const COST: Record<string, [string, string]> = {
+  supply: ['Blockade supply', 'Keeping a ship at the Maw costs 3 cr extra a year. Return to a member port to replenish stores.'],
   fleet: ['Fleet upkeep', 'Each warship costs 5 cr a year.'],
   lanes: ['Lane administration', 'Running state lanes. Each lane you run costs more than the last.'],
   yards: ['Running state shipyards', 'The cost of building every hull yourself under a state shipbuilding monopoly.'],

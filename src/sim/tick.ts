@@ -3,7 +3,7 @@
 // and petitions act monthly; the budget rolls over yearly.
 import { BOND_YEARS, CO, CO_COLONY_CASH, FOUNDING, CO_COLONY_COST, COS, FLEET_SPEED, SETTLER_CHANCE, FRONTIER, FRONTIER_POP, PETITION_DAYS, PROG_CREEP, RENEW_NOTICE, YEAR, AUTH_MAX } from './data';
 import {
-  armsFactor, authPress, bestLane, addLane, clamp, coOp, coPress, consentPress, cols, dist, econ, emit, fleetAt, fleetStr, holder, innov, laneOf, led, lev,
+  atMaw, pirateBase, raidsPerYear, armsFactor, authPress, bestLane, addLane, clamp, coOp, coPress, consentPress, cols, dist, econ, emit, fleetAt, fleetStr, holder, innov, laneOf, led, lev,
   militia, note, pirPress, pressures, progE, score, sumP, sys, voyage, yearOf,
 } from './core';
 import { expirePetitions, addPetition, maybePetition } from './petitions';
@@ -79,13 +79,41 @@ function colonyStep(S: G, E: Econ, dt: number) {
 
 function pirateStep(S: G, E: Econ, dt: number) {
   const P = S.pir, grow = sumP(pirPress(S, E));
-  const maw = S.sys.find((s) => s.k === 'haven')!;
-  if (fleetAt(S) === maw.id) { P.str += grow * 0.4 * dt; return; } // blockade
+  const maw = pirateBase(S);
+  const F = S.fleet, port = S.sys[fleetAt(S)];
+  if (port?.k === 'cap' || (port?.k === 'col' && !port.sec && !port.unaligned)) {
+    F.stores = Math.min(YEAR, F.stores + 4);
+    F.wear = Math.max(0, F.wear - 4);
+  } else if (atMaw(S) && F.ships.length) {
+    if (F.stores > 0) {
+      if (--F.stores === 0) {
+        note(S, 'The blockade fleet needs supplies. Return to Hearth or a member colony.', 'bad');
+        emit(S, 'info', 'Blockade stores exhausted.', F.at);
+      }
+    } else if (++F.wear >= YEAR) {
+      F.wear = 0; F.ships.pop();
+      note(S, 'A warship was abandoned after a year without supplies at the Maw.', 'bad');
+    }
+  }
+  if (P.refuge !== null && (S.day >= P.until || (fleetAt(S) === P.refuge && F.ships.length))) {
+    note(S, `The pirates abandoned their camp at ${sys(S, P.refuge).name} and returned to the Maw.`);
+    P.refuge = null;
+  }
   P.str += grow * dt;
-  if (P.str < 2 || rand(S) > 0.55 * dt) return; // ~0.55 raids a year
+  if (P.str < 2 || rand(S) > raidsPerYear(S) * dt) return;
+  if (atMaw(S) && P.refuge === null && F.ships.length) {
+    const camps = S.sys.filter(s => s.k === 'site' && s.dev !== 'state');
+    if (camps.length) {
+      const site = camps[pickIndex(S, camps.length)];
+      P.refuge = site.id; P.until = S.day + 2 * YEAR;
+      note(S, `Raiders slipped through the blockade to ${site.name}. Send the fleet there or wait two years.`, 'bad');
+      emit(S, 'info', `Raiders escaped to ${site.name}.`, site.id);
+      return;
+    }
+  }
   const T = S.sys.filter((s) => (s.k === 'col' && !s.sec && !s.unaligned) || (s.k === 'site' && s.dev));
   if (!T.length) return;
-  const w = T.map((s) => E.out[s.id] / (dist(s, maw) / 200) ** 2), tot = w.reduce((a, b) => a + b, 0);
+  const w = T.map((s) => E.out[s.id] / (Math.max(30, dist(s, maw)) / 200) ** 2), tot = w.reduce((a, b) => a + b, 0);
   let r = rand(S) * tot, i = 0;
   while (i < T.length - 1 && r > w[i]) { r -= w[i]; i++; }
   const s = T[i], raid = P.str * 0.5, here = fleetAt(S) === s.id, def = (here ? fleetStr(S) : 0) + (s.k === 'col' ? militia(S, s) : 0);

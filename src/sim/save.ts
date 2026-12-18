@@ -4,7 +4,7 @@
 import { YEAR, FOUNDING, newGame } from './data';
 import type { GameState, Lane, Sys } from './types';
 
-export const SAVE_VERSION = 16;
+export const SAVE_VERSION = 17;
 
 type Raw = Record<string, unknown> & { v: number };
 
@@ -33,6 +33,7 @@ const MIGRATIONS: Record<number, (s: Raw) => void> = {
   13: (s) => { const start = newGame(0).sys; for (const c of s.sys as Sys[]) { c.consent = c.by ? FOUNDING[c.by].consent : start[c.id]?.consent ?? 50; c.grantReady = 0; } },
   14: (s) => { for (const c of s.sys as Sys[]) c.unaligned = false; },
   15: (s) => { for (const c of s.sys as Sys[]) Object.assign(c.gov, { support: 0, patron: null, skimming: c.gov.trait === 'corrupt', next: Number(s.day) + (1 + c.id % 6) * YEAR }); },
+  16: (s) => { Object.assign(s.fleet as object, { stores: YEAR, wear: 0 }); Object.assign(s.pir as object, { refuge: null, until: 0 }); },
 };
 
 /** The oldest save version that can still be loaded. */

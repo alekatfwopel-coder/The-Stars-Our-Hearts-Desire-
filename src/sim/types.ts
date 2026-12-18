@@ -60,6 +60,8 @@ export interface Sys {
 export interface Lane { a: number; b: number; o: Owner }
 
 export interface Fleet {
+  stores: number; // days of blockade supply
+  wear: number;   // unsupplied days toward a ship loss
   at: number;        // last system reached
   path: number[];    // remaining waypoints; empty when docked at `at`
   x: number;
@@ -109,7 +111,7 @@ export interface Loan { id: number; left: number; rate: number; pay: number; day
 export interface Bond { id: number; amt: number; rate: number; due: number; day: number }
 
 export interface GameState {
-  v: 16;
+  v: 17;
   seed: number | null;       // the seed the game started from; null for a game migrated from an older save, which can't be replayed
   rng: number;               // seeded RNG state (see rng.ts)
   day: number;               // whole days elapsed; a year is YEAR days
@@ -138,7 +140,7 @@ export interface GameState {
   dark: { a: number; b: number }[]; // old Hegemony lanes between your systems, unlit; cheap to relight (see region.ts)
   fleet: Fleet;
   mercs: { str: number; until: number };
-  pir: { str: number };
+  pir: { str: number; refuge: number | null; until: number };
   co: Record<CoId, Company>;
   pets: Petition[];
   pid: number;
@@ -170,5 +172,5 @@ export interface Econ {
 }
 export type CoIncome = Record<'base' | 'ships' | 'arms' | 'tolls' | 'works' | 'colonies', number>;
 export type RevKey = 'core' | 'duty' | 'head' | 'mono' | 'arms' | 'tolls' | 'fees_mer' | 'fees_ost' | 'outposts';
-export type CostKey = 'fleet' | 'lanes' | 'yards' | 'arsenal' | 'interest' | 'advance' | 'programs' | 'ostrevan' | 'bonds' | 'settlers';
+export type CostKey = 'supply' | 'fleet' | 'lanes' | 'yards' | 'arsenal' | 'interest' | 'advance' | 'programs' | 'ostrevan' | 'bonds' | 'settlers';
 export interface Pressure { t: string; v: number }

@@ -159,7 +159,7 @@ export const charterPay = (S: G, E: Econ, k: IndKey) => { const ch = S.charters[
 
 /** Trade, revenue, costs and company income at the current moment (per year). */
 export function econ(S: G): Econ {
-  const n = S.sys.length, M = S.sys.find((s) => s.k === 'haven')!, W: number[][] = [], O: (Owner | null)[][] = [];
+  const n = S.sys.length, M = pirateBase(S), W: number[][] = [], O: (Owner | null)[][] = [];
   for (let i = 0; i < n; i++) {
     W.push([]); O.push([]);
     for (let j = 0; j < n; j++) {
@@ -233,6 +233,7 @@ export function econ(S: G): Econ {
   const nState = S.lanes.filter((l) => l.o === 'state').length;
   const cost: Record<CostKey, number> = {
     fleet: S.fleet.ships.length * 5,
+    supply: atMaw(S) ? S.fleet.ships.length * 3 : 0,
     lanes: nState ? 2 * nState ** 1.35 : 0,
     yards: S.ind.ships === 'state' ? total * 0.05 : 0,
     arsenal: S.ind.arms === 'state' ? 6 + pop * 0.06 : 0,
@@ -280,7 +281,7 @@ export function pressures(S: G, c: Sys, E?: Econ): Pressure[] {
   if (c.id === CO.ost.home && S.co.ost.op < 25) push('House Ostrevan backs the autonomists', -1.5);
   if (fleetAt(S) === c.id) {
     const anyImp = (['duty', 'head', 'levy', 'mono'] as Obl[]).some((o) => imposed(S, c, o) && !c.compact[o]);
-    const maw = S.sys.find((s) => s.k === 'haven')!;
+    const maw = pirateBase(S);
     if (S.pir.str > 4 && dist(c, maw) < 450) push('The navy guards them', 1);
     else if (anyImp) push('A garrison enforcing unwelcome rules', -1);
   }
@@ -317,7 +318,21 @@ export const growth = (c: Sys) => (c.base > 0 ? c.prod / c.base : 1);
 export function heavy(S: G, co: CoId) { return Math.max(0, coPower(S, co) - 60) / 100; }
 export function sumP(L: Pressure[]) { return L.reduce((a, x) => a + x.v, 0); }
 
-/** Why the pirates grow, per year (before a blockade cuts it to 40%). */
+export const atMaw = (S: G) => S.sys[fleetAt(S)]?.k === 'haven';
+export function pirateBase(S: G) {
+  return S.pir.refuge != null && S.day < S.pir.until ? sys(S, S.pir.refuge) : S.sys.find(s => s.k === 'haven')!;
+}
+export function blockade(S: G) {
+  if (!atMaw(S) || pirateBase(S).k !== 'haven' || !S.fleet.ships.length) return 0;
+  return Math.min(1, fleetStr(S) / Math.max(1, S.pir.str)) * (S.fleet.stores > 0 ? 1 : 0.2);
+}
+export const raidsPerYear = (S: G) => S.pir.str < 2 ? 0 : 0.55 * (1 - 0.85 * blockade(S));
+export function patrolReport(S: G) {
+  const base = pirateBase(S);
+  return `Raids from ${base.name} · ${raidsPerYear(S).toFixed(2)} a year · blockade ${Math.round(blockade(S) * 100)}% · stores ${S.fleet.stores} days${S.fleet.wear ? ` · ${YEAR - S.fleet.wear} unsupplied days until a ship is lost` : ''}.`;
+}
+
+/** The effective rate includes both patrols and the blockade. */
 export function pirPress(S: G, E: Econ): Pressure[] {
   const ah = holder(S, 'arms');
   const L: Pressure[] = [
@@ -327,6 +342,8 @@ export function pirPress(S: G, E: Econ): Pressure[] {
   ];
   const k = progE(S, 'constabulary');
   if (k) L.push({ t: 'The Frontier constabulary', v: -0.6 * k * sumP(L) });
+  const b = blockade(S);
+  if (b) L.push({ t: 'Blockade of the Maw', v: -0.6 * b * sumP(L) });
   return L;
 }
 
