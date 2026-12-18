@@ -182,11 +182,20 @@ In the finished game a charter goes to a named company through bids, with terms 
 
 ### 5.2 Companies
 
-Several companies with their own cash, opinion of you, interests and political weight. They bid for charters, lend money, build lanes and sites, lobby, and, when shut out, turn to smuggling, arming pirates and funding your opposition. A company can operate in several empires, which makes it leverage for you and against you. *Today: one company, Meridian.*
+Several companies with their own cash, opinion of you, interests and political weight. They bid for charters, lend money, build lanes and sites, lobby, and, when shut out, turn to smuggling, arming pirates and funding your opposition. A company can operate in several empires, which makes it leverage for you and against you. *Today: two companies, the Meridian Combine and House Ostrevan, bidding for ten-year charters that come up for renewal.*
 
 ### 5.3 Budget and money
 
 A yearly budget; unspent money goes to a reserve that saves less efficiently as it grows; you can draw on next year's budget at a loss; debt is always owed to someone (a company, a bank, another empire) who gains leverage over you; default is a political crisis. Later: a mint, currency and inflation, if the mint sector is in play. *Today: all of this except other creditors and default.*
+
+**Debt and credit.** Big things, colonies above all, cost far more than a year's budget, so the player must borrow, and choosing whom to owe is a political decision, not a bookkeeping one. Each lender has its own price:
+- **Meridian's credit line.** Borrow and repay at any time, at a floating rate that rises the more you owe. Meridian gains leverage: it calls in debt when it is unhappy and takes charters in place of repayment. *Built.*
+- **House Ostrevan's long loans.** A fixed rate and a fixed yearly instalment over many years. Cheaper than Meridian, but Ostrevan lends only when it thinks well of you, and a missed instalment is never forgotten.
+- **Treasury bonds**, sold to your own people. A fixed rate set by your credit on the day you issue them, interest every year, and the whole sum due at maturity. No company gains leverage, but when the bonds come due you repay or roll them over at whatever your credit is then.
+
+**Credit** is one number, with its causes shown like any other: what you owe against your revenue, your reserve, your authority, and any past default. It sets the rate on every new loan and bond. **Default**, failing to pay what is due, costs authority, ruins your credit for years and angers whoever you failed.
+
+**Programs** are the other budget drain. They are institutions you fund: colonial relief, industrialisation, research, a naval academy, a frontier constabulary, a colonial civil service, a public information office, an office of Antari affairs, and more later. Establishing one costs authority; abolishing one costs much more, and whoever it served resents it. Each has a bureaucracy whose cost grows by itself every year, plus a budget for its work with diminishing returns. They pile up as small, permanent drains: a real bureaucratic creep. *Built (#12).*
 
 ### 5.4 Colonies, compacts and populations
 
@@ -196,7 +205,9 @@ At full scale:
 - **More obligations.** Today: trade duties, head tax, military levy, crown monopolies. To add: ideological loyalty (an official creed or language), financial aid in emergencies, appeals to your courts, garrisons, and who appoints the governor (you or the colony).
 - **Population groups.** Each world holds groups defined by race and variants, each with a size, a mood and its own wants. A world's goodwill comes from its groups. Groups migrate between worlds and empires. A group that is a minority everywhere but the majority on one world defends that world's compact hardest.
 
-*Today: compacts with four obligations, goodwill with causes, a ledger, one minority homeworld. Groups and new obligations: phase 2 and phase 4.*
+**Rising expectations.** A colony judges you against what it has grown used to: as it grows richer than it was, it wants more every year. A company grows harder to please as it grows heavier. What kept them content early on is not enough later, so the late game is tenser than the early one. *Built (#13).*
+
+*Today: compacts with four obligations, goodwill with causes, a ledger, one minority homeworld, rising expectations. Groups and new obligations: phase 2 and phase 4.*
 
 ### 5.5 Governors and subject states
 
@@ -208,7 +219,7 @@ Between a core province and a foreign ally sits a **ladder of autonomy**: core w
 
 You are the state, not a ruler. Each empire has a **government type** with its own **power blocs** (for example, the Chancery, the navy and the old families in the Restoration; trading houses and dock guilds in the Free Ports; the great houses and the elders at the Antari Throne). Blocs support or oppose you, and their support feeds your **authority**, the second currency you spend to push past what others think they owe you.
 
-Leaders change through elections, successions or coups, and a new leader shifts what the blocs want. A revolution can even change your government type. The game goes on, because you are the state, not the person. *Today: authority exists as a number from 0 to 10; Meridian's council seat is the first bloc-like rule. The rest: phase 4.*
+Leaders change through elections, successions or coups, and a new leader shifts what the blocs want. A revolution can even change your government type. The game goes on, because you are the state, not the person. *Today: authority exists as a number from 0 to 100, gained once a year for reasons the game shows; Meridian's council seat is the first bloc-like rule. The rest: phase 4.*
 
 ### 5.7 Expansion: colony ships and hyperlanes
 
@@ -219,6 +230,7 @@ The owner's original idea:
 - Lanes need upkeep. Unpaid lanes decay and go dark, the way the Hegemony's did. Dark lanes from the Sundering can be relit.
 - Running a big network costs more per lane, which is why the state can't easily own everything.
 - Who founded a colony shapes its compact: state colonies start loyal, company colonies start as company towns, free colonies start proud.
+- **Colonization costs an absurd amount.** Founding a colony costs several years of the whole budget, plus support while it finds its feet, so no empire can pay for one from its revenue. You must borrow (section 5.3), and the colony repays you over decades, if it stays loyal. This makes debt and credit part of every expansion decision.
 
 *Today: lanes built by actors, tolls, network upkeep, fleet travel on and off lanes. Colony ships, beacons and dark lanes: phase 3.*
 
@@ -283,8 +295,8 @@ Each phase ends with a complete, balanced, playable game. Phases are in order, b
 | Phase | Name | The game at the end of it |
 |---|---|---|
 | 0 | Prototype | **Done.** One cluster, one empire, one company, three industries, pirates, 30 years. |
-| 1 | Prove the core | The same slice, fun and readable for a new player, with two companies bidding for charters. |
-| 2 | Foundations for scale | The same game on a data model that can hold many empires, races and a big map. |
+| 1 | Prove the core | **Built; waiting on playtests.** The same slice, fun and readable for a new player, with two companies bidding for charters. |
+| 2 | Foundations for scale | **Started** (commands, save migration). The same game on a data model that can hold many empires, races and a big map. |
 | 3 | Expansion and the lane network | Colony ships, beacons, dark lanes; a game grows from a few worlds to twenty or more. |
 | 4 | Politics at home | Government types, power blocs, leaders, more obligations, governors with ambitions, the ladder of autonomy. |
 | 5 | Neighbours | Rival AI empires in peace: borders, trade, treaties, companies crossing borders. The Antar as a full race. |
@@ -297,11 +309,13 @@ Each phase ends with a complete, balanced, playable game. Phases are in order, b
 ### Phase 1: prove the core
 **Goal:** before building more, make sure the core is fun: managing actors who don't do what you want.
 - The owner plays full games and files what's confusing, boring or great as GitHub issues.
-- First-game guidance: hints delivered as petitions or notes, not a wall of text.
-- Legibility pass: every number traceable to its causes in one or two clicks.
-- **A second company**, so a charter is a choice between bidders. Charter terms (share, length) and renewals.
-- **Monopolies hard to change:** establishing one takes great political effort; abandoning one is easier but a large sacrifice (section 5.1).
-- Fix what the playtests find.
+- First-game guidance: hints delivered as petitions or notes, not a wall of text. *Done (#5).*
+- Legibility pass: every number traceable to its causes in one or two clicks. *Done (#5).*
+- **A second company**, so a charter is a choice between bidders. Charter terms (share, length) and renewals. *Done (#3).*
+- **Monopolies hard to change:** establishing one takes great political effort; abandoning one is easier but a large sacrifice (section 5.1). *Done (#4).*
+- Fix what the playtests find. From the first playtests: nested tooltips (#10), authority out of 100 (#8), a visible pause button and a glowing reminder of what needs an answer (#9).
+- **Budget drains and a tenser late game:** programs (#12) and rising expectations (#13). Unspent money piled up and the game grew easier with time.
+- **Brought forward from phase 3 and 5:** a first version of colonization at an absurd cost, with Ostrevan loans, treasury bonds and credit to pay for it (section 5.3).
 
 **Done when:** the owner enjoys a full game and can say why things happened; the balance check passes with a new bot that plays the companies against each other.
 **Split:** one agent on the second company and charters, the other on guidance and the legibility pass. Different files, few conflicts.
@@ -309,11 +323,11 @@ Each phase ends with a complete, balanced, playable game. Phases are in order, b
 ### Phase 2: foundations for scale
 **Goal:** change the data model once, now, so phases 3–10 don't each need a rewrite. Mostly invisible to the player.
 - `GameState` holds a list of **empires**; systems have an owner. The player is one empire among them.
-- Every action becomes a **command**, a plain object like `{ day, empire, type, args }` applied by the simulation. The player, bots and later AI empires all issue commands. This gives replays and save debugging for free, and multiplayer later.
+- Every action becomes a **command**, a plain object like `{ day, empire, type, args }` applied by the simulation. The player, bots and later AI empires all issue commands. This gives replays and save debugging for free, and multiplayer later. *Done (#6), without the `empire` field until there are empires.*
 - **Population groups** (race, variants, size, mood) replace the single population number.
 - Content (races, variants, empires, maps) moves into data files.
 - A map that zooms and pans, ready for 60+ systems.
-- Saves migrate between versions instead of breaking.
+- Saves migrate between versions instead of breaking. *Done (#6).*
 
 **Done when:** today's scenario plays the same on the new model; a test replays a whole game from its command log and gets an identical result; a 60-system test map runs smoothly at the top speed.
 **Split:** one agent owns the model change (it touches everything, so it must have a single owner). The other works on the map view and content files, against types agreed early in a draft PR.
@@ -385,3 +399,7 @@ What comes:
 | 2026-12-17 | Some variants are shared across races | An Antari can be Integrated, for example. Ways of life cross racial lines. |
 | 2026-12-17 | Keep the Khlalomn | The owner accepted the case in section 4.3. Fallback if they play too collective: one choir per city. |
 | 2026-12-17 | Monopolies are hard to change | Starting positions give the game its texture. Establishing a monopoly takes great political effort; abandoning one is easier but a large sacrifice. |
+| 2026-12-18 | Tooltips nest and lock with a middle click, in the style of Crusader Kings III | All information must be reachable without a manual. |
+| 2026-12-18 | Programs: institutions that cost authority to found, far more to abolish, and grow their own bureaucracy | The owner's idea: little budget drains that pile up, a real bureaucratic creep. |
+| 2026-12-18 | Colonization costs an absurd amount; debt and credit are built to pay for it | Forces the player into the system of debt and credit, so whom you owe becomes a political choice. |
+| 2026-12-18 | Rising expectations for colonies and companies | Playtests showed the game getting easier with time. |
