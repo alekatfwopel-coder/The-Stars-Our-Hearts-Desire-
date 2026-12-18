@@ -293,6 +293,7 @@ const A: Record<string, (d: Data) => string | undefined | void> = {
   loosen: (d) => cmd({ type: 'loosen', id: +d.id! }),
   emig: (d) => cmd({ type: 'emigration', to: d.to as Emig }),
   comms: (d) => cmd({ type: 'comms', to: d.to as sim.Comms }),
+  fuel: (d) => cmd({ type: 'fuel', to: d.to as sim.Fuel }),
   mint: (d) => cmd({ type: 'mint', to: d.to as sim.Mode }),
   print: () => cmd({ type: 'print' }),
   bonds: () => cmd({ type: 'bonds' }),

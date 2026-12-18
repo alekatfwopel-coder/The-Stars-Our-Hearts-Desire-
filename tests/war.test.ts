@@ -5,7 +5,7 @@ it('makes mobilisation, a fleet deployment and a battle replayable', () => {
   const S = newGame(3);
   run(S, {type: 'declare', id: 'ports'});
   expect([S.auth, S.spent]).toEqual([10, 60]);
-  expect(econ(S).cost.campaign).toBe(24);
+  expect(econ(S).cost.campaign).toBe(36); // 12 + 4 × 3 warships, half as much again: Meridian's depots won't fuel a war on its customers cheaply
   const w = S.war!;
   expect(forces(S, w).navy).toBe(false);
   run(S, {type: 'fleet', to: w.front});

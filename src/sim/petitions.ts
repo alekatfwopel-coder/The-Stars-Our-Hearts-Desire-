@@ -2,10 +2,10 @@
 // A petition is stored as {type, params}; its text and options are rebuilt from
 // the current state each time, so they always show live numbers.
 import { EMPIRES } from './region';
-import { canTrade, tradeIncome } from './neighbours';
+import { canTrade, RIVALS, tradeIncome } from './neighbours';
 import { diplomacy } from './diplomacy';
 import { tradesIn } from './abroad';
-import { peaceTerms } from './war';
+import { declarationBlock, declare, peaceTerms, WAR_WARN } from './war';
 import { AID_REASON, BOND_YEARS, CHARTER_YEARS, CO, COS, IND, OBL, IMPOSABLE, PETITION_DAYS, YEAR } from './data';
 import { avail, coOp, coPower, emit, fleetAt, fleetEta, holder, lev, led, live, negChance, note, rateAt, rival, sys } from './core';
 import { award, bid, borrow, changeBlock, changeCost, charterIndustry, grantExemption, creditFrozen, networkPrice, moveFleet, renewFee, settleCharter } from './actions';
@@ -219,6 +219,17 @@ export const PETITIONS: Record<string, (S: G, p: PetitionParams) => PetitionView
       { l: 'Lean on them', h: '−10 authority · toll −5 · Meridian opinion −8', ok: S.auth >= 10, f: () => { S.auth -= 10; S.co.mer.toll -= 5; coOp(S, 'mer', -8); } },
     ], d: 0,
   }),
+  warlobby: (S, p) => {
+    const co = p.co!, id = p.realm!, name = EMPIRES[id].short, why = declarationBlock(S, id);
+    return {
+      who: CO[co].name, k: co, title: `The arms lobby urges war on ${name}`,
+      text: `${CO[co].short}'s arms works want orders. Relations with ${name} are ${Math.round(S.neighbours[id].relations)}, and ${CO[co].short}, which does no business there, urges you to challenge it. It will pay the 60 cr of mobilisation; you find the 20 authority.`,
+      opts: [
+        { l: `Challenge ${name}`, ok: !why && S.auth >= 20, h: `20 authority · ${CO[co].short} pays 60 cr · ${CO[co].short} opinion +5`, f: () => { S.budget += 60; S.co[co].cash -= 60; declare(S, id); coOp(S, co, 5); } },
+        { l: 'Decline', h: `${CO[co].short} opinion −3`, f: () => coOp(S, co, -3) },
+      ], d: 1,
+    };
+  },
   lobby: (S) => ({
     who: CO.mer.name, k: 'mer', title: 'A naval build-up',
     text: 'Meridian lobbies for more warships and offers two hulls at 42 cr each, for a limited time.',
@@ -379,6 +390,11 @@ export function maybePetition(S: G) {
     if (wantsShelter(S, c)) C.push(['shelter', { c: c.id }, 2]);
   }
   if (holder(S, 'arms') === 'mer' && m.op >= 30) C.push(['lobby', {}, 1]);
+  const ah = holder(S, 'arms');
+  if (ah && !S.war && S.auth >= 20) {
+    const t = RIVALS.filter((id) => id !== 'choirs' && !tradesIn(ah, id) && S.neighbours[id].relations <= WAR_WARN && !declarationBlock(S, id));
+    if (t.length) C.push(['warlobby', { co: ah, realm: t[pickIndex(S, t.length)] }, 1.2]);
+  }
   const k = sys(S, 2);
   if (!k.sec && !k.free && k.gov.trait === 'mercantile' && S.day > 3 * YEAR) C.push(['freeport', {}, 0.6]);
   if (S.debt > 0 && lev(S) > 1.4 && m.op < 40) C.push(['debtcall', {}, 3]);

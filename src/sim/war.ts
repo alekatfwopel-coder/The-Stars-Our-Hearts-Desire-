@@ -17,7 +17,7 @@ import type { CoId, GameState as G, Sys } from './types';
  * cause: the grievances the war was declared over. demand: what the enemy will exact if you lose.
  * held: its worlds your navy has taken, which it may cede at the peace.
  */
-export interface War { enemy: Rival; front: number; battle: number; wins: number; losses: number; hired: CoId[]; report: string[]; cause: string[]; demand: Demand; held: number[] }
+export interface War { enemy: Rival; front: number; battle: number; wins: number; losses: number; hired: CoId[]; report: string[]; cause: string[]; demand: Demand; held: number[]; since: number }
 /** What a victorious enemy exacts: indemnities, or (if your tariff was its grievance) a cap on your tariff. */
 export type Demand = 'indemnity' | 'tariff';
 /** Indemnities: 40 cr a year for three years. A tariff cap: your tariff no higher than 10% for five years. */
@@ -25,7 +25,6 @@ export const INDEMNITY = 40, INDEMNITY_YEARS = 3, PEACE_TARIFF = 10, PEACE_TARIF
 /** A victor's terms: reparations up to 150 cr, or its tariff on your goods waived for ten years, or a generous peace. */
 export const REPARATIONS = 150, WAIVER_YEARS = 10, GENEROUS_RELATIONS = 50;
 export const TRUCE_YEARS = 5;
-/** Neighbours go to war at 15 relations or less, with four warships and 60 cr; you are warned from 25. */
 export const WAR_AT = 15, WAR_WARN = 25, WAR_SHIPS = 4, WAR_CASH = 60;
 export type ForceKind = 'navy' | 'levy' | 'company' | 'mercs' | 'militia';
 /** One force at the front: who commands it, its strength, and why it fights (or doesn't). */
@@ -98,7 +97,7 @@ export function declare(S: G, id: Rival, incoming = false) {
   const cause = incoming ? causeOf(S, g) : [`You challenged ${EMPIRES[id].short}`];
   const demand: Demand = incoming && S.tariff > PEACE_TARIFF && grievances(S, g).some(x => x.tariff) ? 'tariff' : 'indemnity';
   g.relations = 0;
-  S.war = { enemy: id, front: c.id, battle: S.day + YEAR, wins: 0, losses: 0, hired: [], report: [], cause, demand, held: [] };
+  S.war = { enemy: id, front: c.id, battle: S.day + YEAR, wins: 0, losses: 0, hired: [], report: [], cause, demand, held: [], since: S.day };
   S.pets = S.pets.filter(p => p.p.realm !== id);
   const msg = incoming ? `${EMPIRES[id].short} goes to war at ${c.name}. Its grievance: ${cause[0]}. First battle in 360 days.` : `You challenged ${EMPIRES[id].short} at ${c.name}. First battle in 360 days.`;
   note(S, msg, 'bad'); emit(S, 'unrest', msg, c.id);

@@ -69,6 +69,7 @@ export function blocPress(S: G, b: BlocId): Pressure[] {
     if (S.day < (S.flags.navyWon ?? -1)) push('A recent victory', 5);
     if (S.day < (S.flags.navyLost ?? -1)) push('A recent defeat', -5);
     if (S.mercs.str && S.day < S.mercs.until) push('Mercenaries doing its work', -2);
+    if (S.fuel === 'state') push('The fuel depots it runs', 1);
   }
   if (b === 'families') {
     const O = ORIGINAL.map((id) => S.sys[id]).filter((c) => c && c.k === 'col' && !c.sec);
@@ -85,6 +86,7 @@ export function blocPress(S: G, b: BlocId): Pressure[] {
     if (S.defaulted >= 0 && S.day - S.defaulted < 5 * YEAR) push('A default on the treasury\'s debts', -5);
     if (S.comms !== 'company') push(S.comms === 'free' ? 'News flows freely' : 'Censored relays', S.comms === 'free' ? 1 : -2);
     if (S.mint === 'open') push('Private banks', 1);
+    if (S.fuel !== 'company') push(S.fuel === 'open' ? 'An open fuel market' : 'Fuel rationed at state depots', S.fuel === 'open' ? 1 : -1);
     if (S.infl >= 0.5) push(`Inflation ${Math.round(S.infl * 10) / 10}%`, -S.infl / 5);
   }
   if (b === 'colonials') {

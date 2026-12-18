@@ -2,7 +2,8 @@
 // only writers are note/emit/led/coOp, which make small bookkeeping changes.
 import { customs, RIVALS, transit } from './neighbours';
 import { garrisonCost, rulePress, tribute } from './conquest';
-import { abroadIncome, abroadPress } from './abroad';
+import { FUEL, fuelFactor } from './fuel';
+import { abroadIncome, abroadPress, BRANCHES } from './abroad';
 /** Years of support a colony founded with construction materials needs (gateways.ts). */
 const KIT_SUPPORT_YEARS = 5;
 import { OBL, OBLS, IMPOSABLE, OUTSIDE, ARMS, CO, COMPANY_TOWN_CUT, TRADE_INDS, COLONY_OUTFIT, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, COS, EXPECT_CO, EXPECT_COL, FLEET_SPEED, PROG, PROG_RAMP, YEAR } from './data';
@@ -257,10 +258,10 @@ export function econ(S: G): Econ {
   const nState = S.lanes.filter((l) => l.o === 'state' && l.keep !== false).length;
   const cost: Record<CostKey, number> = {
     fleet: S.fleet.ships.length * 5,
-    campaign: S.war ? 12 + 4 * S.fleet.ships.length : 0,
+    campaign: S.war ? campaignCost(S) : 0,
     indemnity: S.day < S.flags.indemnityUntil ? 40 : 0,
     infrastructure: 2 * Math.max(0, live(S).length - 3) ** 1.5 + Math.max(0, total - 800) * 0.015,
-    supply: atMaw(S) ? S.fleet.ships.length * 3 : 0,
+    supply: atMaw(S) ? S.fleet.ships.length * 3 * fuelFactor(S).v : 0,
     lanes: nState ? 2 * nState ** 1.35 : 0,
     yards: S.ind.ships === 'state' ? total * 0.05 : 0,
     arsenal: S.ind.arms === 'state' ? 6 + pop * 0.06 : 0,
@@ -271,6 +272,7 @@ export function econ(S: G): Econ {
     bonds: bondCost(S),
     settlers: settlerCost(S),
     garrison: garrisonCost(S),
+    depots: FUEL[S.fuel].upkeep,
   };
   const revT = Object.values(rev).reduce((a, b) => a + b, 0), costT = Object.values(cost).reduce((a, b) => a + b, 0);
   return { out, tv, total, use, lt, toll, rev, rm, rp, sk, ci, paid, cost, revT, costT, net: revT - costT };
@@ -288,7 +290,9 @@ export function pressures(S: G, c: Sys, E?: Econ): Pressure[] {
     const ns = indCount(S, 'state'), nc = indCount(S, 'charter');
     if (ns + nc) push(`Monopolies never agreed to (${ns} state, ${nc} charter)`, -(ns + nc * 0.5) * m);
   }
-  if (S.war) push('War weariness', -1);
+  const wy = weariness(S);
+  if (wy) push(wy.t, wy.v);
+  if (FUEL[S.fuel].gw) push(FUEL[S.fuel].why, FUEL[S.fuel].gw);
   for (const p of rulePress(S, c)) push(p.t, p.v);
   if (S.regime.type === 'assembly') push('Its deputies sit in your assembly', 1);
   for (const p of peoplePress(S, c)) push(p.t, p.v);
@@ -328,6 +332,27 @@ export function pressures(S: G, c: Sys, E?: Econ): Pressure[] {
   return L;
 }
 
+/** The arms lobby: the company holding the arms charter likes a war (+2 opinion a year) and urges one on you. */
+export const ARMS_WAR = 2;
+/** War weariness: −1 goodwill a year in every colony, −0.5 more for each year of war and each defeat, up to −4. */
+export const WEARY_BASE = 1, WEARY_YEAR = 0.5, WEARY_LOSS = 0.5, WEARY_MAX = 4;
+export function weariness(S: G): Pressure | undefined {
+  const w = S.war;
+  if (!w) return;
+  const yrs = Math.floor((S.day - w.since) / YEAR), v = Math.min(WEARY_MAX, WEARY_BASE + WEARY_YEAR * yrs + WEARY_LOSS * w.losses);
+  return { t: `War weariness (${yrs ? `${yrs} year${yrs > 1 ? 's' : ''} of war` : 'war this year'}${w.losses ? `, ${w.losses} defeat${w.losses > 1 ? 's' : ''}` : ''})`, v: -v };
+}
+/** Neighbours go to war at 15 relations or less, with four warships and 60 cr; you are warned from 25. */
+
+/**
+ * A campaign costs 12 cr a year plus 4 per warship; 3 more per warship while the navy is in enemy space, beyond its
+ * supply lines; all times what fuel costs (fuel.ts).
+ */
+export function campaignCost(S: G) {
+  const n = S.fleet.ships.length, abroad = S.fleet.at >= 0 && S.sys[S.fleet.path.length ? S.fleet.path[S.fleet.path.length - 1] : S.fleet.at].k === 'foreign';
+  return (12 + 4 * n + (abroad ? 3 * n : 0)) * fuelFactor(S).v;
+}
+
 /** Why a company's opinion of you is moving, per year. */
 export function coPress(S: G, co: CoId): Pressure[] {
   const L: Pressure[] = [], push = (t: string, v: number) => { if (Math.abs(v) >= 0.05) L.push({ t, v }); };
@@ -338,6 +363,8 @@ export function coPress(S: G, co: CoId): Pressure[] {
   if (mine) push('Charters it holds', mine * 1.5);
   if (theirs) push(`Charters you gave ${CO[rival(co)].short}`, -theirs * 0.75 * I.care);
   if (ns) push('State monopolies shutting it out', -ns * I.care);
+  if (S.war && holder(S, 'arms') === co) push('War orders for its arms works', ARMS_WAR);
+  if (S.fuel === 'company' && co === 'mer' && S.war && !BRANCHES.mer.where.includes(S.war.enemy)) push('Selling fuel to your campaign', 1);
   if (holder(S, 'lanes') === co) { const n = RIVALS.filter((id) => S.neighbours[id].lanes).length; if (n) push(`Foreign traders pay tolls on its lanes (${n} ${n === 1 ? 'empire' : 'empires'})`, 0.5 * n); }
   for (const p of abroadPress(S, co)) push(p.t, p.v);
   if (co === 'mer' && S.mint !== 'charter') push(S.mint === 'state' ? 'The state mint competes with its notes' : 'Private banks compete with it', S.mint === 'state' ? -0.5 : -1);
@@ -378,6 +405,7 @@ export function pirPress(S: G, E: Econ): Pressure[] {
     { t: 'Feeding on the cluster\'s trade', v: E.total * 0.0006 },
     { t: 'Arms sold by a hostile Meridian', v: hostile(S, 'mer') ? 0.3 : 0 },
   ];
+  if (FUEL[S.fuel].pirates) L.push({ t: S.fuel === 'open' ? 'Fuel they buy on the open market' : 'No fuel for them at state depots', v: FUEL[S.fuel].pirates });
   const k = progE(S, 'constabulary');
   if (k) L.push({ t: 'The Frontier constabulary', v: -0.6 * k * sumP(L) });
   const b = blockade(S);
