@@ -49,7 +49,7 @@ export function forces(S: G, w: War) {
 function settle(S: G, w: War, victory: boolean) {
   const g = S.neighbours[w.enemy], name = EMPIRES[w.enemy].short;
   if (victory) {
-    const paid = Math.min(g.cash, 150);
+    const paid = Math.max(0, Math.min(g.cash, 150));
     g.cash -= paid; S.budget += paid;
     note(S, `${name} paid ${Math.round(paid)} cr in reparations. Five years of peace.`, 'good');
   } else {

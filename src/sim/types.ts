@@ -135,9 +135,11 @@ export interface Loan { id: number; left: number; rate: number; pay: number; day
 export interface Bond { id: number; amt: number; rate: number; due: number; day: number }
 
 export interface GameState {
-  v: 34;
+  v: 35;
   player: EmpId;
-  comms: Comms;              // who runs the news relays (comms.ts)
+  comms: Comms;
+  mint: Mode;                // who issues money and lends it: a state mint, a chartered bank (Meridian) or private banks (mint.ts)
+  infl: number;              // inflation, percent a year, from printing money              // who runs the news relays (comms.ts)
   emig: Emig;                // emigration policy: who may leave, and where they go (migration.ts)
   migr: { moved: number; left: number; came: number }; // millions who moved last year: between your worlds, out of the realm, in from abroad
   regime: Regime;            // your government: its type, its power blocs and its leader (government.ts)             // the empire the player governs; the others are run by the simulation

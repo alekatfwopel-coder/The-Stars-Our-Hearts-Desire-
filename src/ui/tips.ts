@@ -9,7 +9,7 @@ import {
   avail, changeCost, coPress, consentPress, OVERFLOW, patrolReport, fleetStr, hullStr, imposed, lev, levyStr, mercStr, militia, negChance, negPress, pirPress,
   powerPress, pressures, rate, score, standing, ratePress, sumP, sys, FOUNDER, BOND_BLOCK, BOND_YEARS, COLONISTS, COLONY_COST, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, voyage, DEFAULT_YEARS, OST_LOAN, OST_MIN_OP, OST_YEARS, bondRate, creditPress, debtService, ostRate, totalDebt,
   upkeep, laneTolls, yearsLeft, LANE_UPKEEP, DECAY, HAUL_TRADE, RELIGHT_COST,
-  COMMS, COMMS_COST,
+  COMMS, COMMS_COST, MINT, MINT_COST,
   EMIG, EMIG_COST, LEAN_K, LEAVE_BELOW, LEAVE_MAX,
   RUNGS, INTEGRATE_COST, INTEGRATE_GW, INTEGRATE_CONSENT,
   BLOCS, GOV_TYPES, COUP_BELOW, COUP_CHANCE, REFORM_COST, REVOLT_BELOW, TERM, age, blocAuth, blocPress, deathChance, reignYears, type BlocId,
@@ -42,6 +42,11 @@ const TERMS: Record<string, [string, string]> = {
   comms_censor: [COMMS.censor.name, COMMS.censor.desc],
   comms_company: [COMMS.company.name, COMMS.company.desc],
   comms_free: [COMMS.free.name, COMMS.free.desc],
+  mint: ['Mint and credit', `Who issues money and lends it: a sector like the industries, run three ways. A state mint lets you print money; a chartered bank (Meridian, as at the start) lends on its credit line; private banks compete to lend. Changing it costs ${MINT_COST} authority. Every other empire runs its own mint one of these ways, and it shapes how that government pays its way.`],
+  mint_state: [MINT.state.name, MINT.state.desc],
+  mint_charter: [MINT.charter.name, MINT.charter.desc],
+  mint_open: [MINT.open.name, MINT.open.desc],
+  inflation: ['Inflation', 'Prices rising, percent a year, from money printed by a state mint: every 10 cr adds a point, and half of it is gone each year. Each point costs every colony a tenth of a point of goodwill a year, adds a quarter point to the rate on bonds, loans and Meridian\'s credit, and costs the merchants a fifth of a point of support a year. In another empire, it cuts the government\'s taxes by its rate.'],
   emig_closed: [EMIG.closed.name, EMIG.closed.desc],
   emig_recruit: [EMIG.recruit.name, EMIG.recruit.desc],
   emig_free: [EMIG.free.name, EMIG.free.desc],
@@ -109,7 +114,7 @@ const LINKS: [RegExp, string][] = [
   [/crown monopol(?:y|ies)/i, 'mono'], [/state monopol(?:y|ies)/i, 'monopoly'], [/open markets?/i, 'open'], [/trade duties/i, 'duty'],
   [/head tax/i, 'head'], [/military levy|levied crews|levies|levy/i, 'levy'], [/political weight/i, 'weight'], [/meridian(?: combine)?/i, 'meridian'],
   [/(?:house )?ostrevan/i, 'ostrevan'], [/the maw/i, 'maw'], [/peoples|population groups?/i, 'peoples'], [/antar(?:i)?/i, 'antari'], [/goodwill/i, 'goodwill'], [/compacts?/i, 'compact'],
-  [/authority/i, 'authority'], [/power blocs?|blocs?/i, 'blocs'], [/bureaucratic monarchy/i, 'monarchy'], [/constitutional assembly/i, 'assembly'], [/constitutional reform/i, 'reform'], [/revolutions?/i, 'revolution'], [/ladder of autonomy|home rule/i, 'ladder'], [/official creed/i, 'creed'], [/emergency aid/i, 'aid'], [/appeals to your courts|your courts/i, 'courts'], [/emigration/i, 'emigration'], [/relays|communications/i, 'comms'], [/censorship/i, 'comms_censor'], [/migrat(?:ion|e|es|ing)/i, 'migration'], [/core provinces?/i, 'rung_core'], [/chartered colon(?:y|ies)/i, 'rung_chartered'], [/autonomous colon(?:y|ies)/i, 'rung_autonomous'], [/protectorates?/i, 'rung_protectorate'], [/puppets?/i, 'rung_puppet'], [/budget/i, 'budget'], [/reserve/i, 'reserve'], [/advances?/i, 'advance'], [/leverage/i, 'leverage'],
+  [/authority/i, 'authority'], [/power blocs?|blocs?/i, 'blocs'], [/bureaucratic monarchy/i, 'monarchy'], [/constitutional assembly/i, 'assembly'], [/constitutional reform/i, 'reform'], [/revolutions?/i, 'revolution'], [/ladder of autonomy|home rule/i, 'ladder'], [/official creed/i, 'creed'], [/emergency aid/i, 'aid'], [/appeals to your courts|your courts/i, 'courts'], [/emigration/i, 'emigration'], [/relays|communications/i, 'comms'], [/mint and credit|state mint|chartered bank|private banks/i, 'mint'], [/inflation/i, 'inflation'], [/censorship/i, 'comms_censor'], [/migrat(?:ion|e|es|ing)/i, 'migration'], [/core provinces?/i, 'rung_core'], [/chartered colon(?:y|ies)/i, 'rung_chartered'], [/autonomous colon(?:y|ies)/i, 'rung_autonomous'], [/protectorates?/i, 'rung_protectorate'], [/puppets?/i, 'rung_puppet'], [/budget/i, 'budget'], [/reserve/i, 'reserve'], [/advances?/i, 'advance'], [/leverage/i, 'leverage'],
   [/charters?/i, 'charter'], [/monopol(?:y|ies)/i, 'monopoly'], [/opinion/i, 'opinion'], [/tariffs?/i, 'tariff'], [/tolls?/i, 'toll'], [/non-aggression pacts?/i, 'nap'], [/lane access/i, 'lane_access'],
   [/upkeep|decay(?:s|ing)?|goes dark|gone dark/i, 'decay'], [/old trunk|dark lanes?|old lanes?/i, 'dark'], [/hyperlanes?|lanes?/i, 'lane'], [/gateways?/i, 'gate'], [/rebels?/i, 'rebels'], [/militias?/i, 'militia'], [/governors?/i, 'governor'], [/pirates?|raiders?/i, 'pirates'],
   [/the navy|the fleet|warships?/i, 'fleet'], [/remittances|remits/i, 'remits'], [/outposts?/i, 'outpost'], [/petitions?/i, 'petition'],
@@ -400,7 +405,7 @@ function empTip(S: GameState, e: EmpId): Tip | null {
   return {
     title: I.name,
     body: (e === 'hearth' ? '' : relBody(S, e as Rival)) + row('Government', esc(I.gov)) + row('Peoples', esc(I.peoples)) + (W.length ? row('Worlds settled', `${W.length}, about ${mil(W.reduce((a, r) => a + r.pop, 0))} million people`) : '')
-      + (['ships', 'lanes', 'arms'] as const).map((k) => row(IND[k], MODE_LABEL[I.ind[k]])).join('') + `<p>${lk(I.desc)}</p>`,
+      + (['ships', 'lanes', 'arms'] as const).map((k) => row(IND[k], MODE_LABEL[I.ind[k]])).join('') + row('Mint and credit', MINT[I.ind.mint].name) + `<p>${lk(I.desc)}</p>`,
   };
 }
 

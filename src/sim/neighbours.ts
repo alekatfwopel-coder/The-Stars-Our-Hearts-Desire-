@@ -1,6 +1,7 @@
 // Strategic layer for foreign governments. Static map data is never changed.
 import { EMPIRES, HOME, REALM, worldsOf, type EmpId, type RealmWorld } from './region';
 import type { GameState as G, Mode, Pressure } from './types';
+import { MINT_TRAIT } from './mint';
 
 export type Rival = Exclude<EmpId, 'hearth'>;
 export const RIVALS = (Object.keys(EMPIRES) as EmpId[]).filter((e): e is Rival => e !== HOME);
@@ -13,6 +14,8 @@ export interface Government {
   /** A non-aggression pact with you, and whether its traders may use your lanes. */
   nap: boolean;
   lanes: boolean;
+  /** Inflation, percent: from printing money, if it runs a state mint. Half is gone each year. */
+  infl: number;
   missionReady: number;
   decision: string;
   /** What the government is pursuing for now, and the day it next reviews that choice. */
@@ -71,6 +74,7 @@ export function outlook(id: Rival): Outlook {
       `Warships cost it ${ship} cr and colonies ${colony} cr: ${BUILT_BY[m]}.`,
       `It wants ${patrol} warships in peacetime${lobby ? ', one of them because its chartered arms makers lobby for it' : ''}, and ${ARM_SHIPS} more while rearming or while relations with you are below ${WARY_BELOW}.`,
       `It keeps ${T.reserve} cr back before paying for a colony, unless it is expanding.`,
+      MINT_TRAIT[EMPIRES[id].ind.mint],
       T.note,
     ],
   };
@@ -79,7 +83,7 @@ export function outlook(id: Rival): Outlook {
 export function neighbours(): Record<Rival, Government> {
   return Object.fromEntries(RIVALS.map(id => [id, {
     id, cash: 160, ships: id === 'marches' ? 7 : 3, relations: TEMPER[id].base,
-    treaty: false, nap: false, lanes: false, missionReady: 0,
+    treaty: false, nap: false, lanes: false, infl: 0, missionReady: 0,
     decision: 'The first budget has yet to close.', policy: 'hoard', review: 0,
   }])) as Record<Rival, Government>;
 }

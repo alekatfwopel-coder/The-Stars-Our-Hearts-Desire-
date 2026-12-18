@@ -19,6 +19,7 @@ import { reform } from './government';
 import { integrate, loosen } from './autonomy';
 import { setEmig, type Emig } from './migration';
 import { setComms, type Comms } from './comms';
+import { printMoney, setMint } from './mint';
 import type { EmpId } from './region';
 import type { CoId, GameState as G, Imposable, IndKey, Mode, Obl, ProgKey } from './types';
 
@@ -57,6 +58,8 @@ const HANDLERS = {
   loosen: (S: G, a: { id: number }) => loosen(S, a.id),
   emigration: (S: G, a: { to: Emig }) => setEmig(S, a.to),
   comms: (S: G, a: { to: Comms }) => setComms(S, a.to),
+  mint: (S: G, a: { to: Mode }) => setMint(S, a.to),
+  print: (S: G) => printMoney(S),
   ostLoan: (S: G) => borrowOst(S),
   bonds: (S: G) => issueBonds(S),
   redeem: (S: G, a: { b: number }) => redeem(S, a.b),

@@ -7,6 +7,7 @@ import {
   FOUNDER, COLONISTS, COLONY_COST, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, voyage, BOND_BLOCK, BOND_YEARS, OST_LOAN, OST_YEARS, bondCost, bondRate, bondRoom, creditPress, debtService, instalment, ostCost, ostRate, ostRefusal, totalDebt,
   EMPIRES, HOME, REALM, midName, REALM_LANES, DARK_LANES, REGION_BOX, realmWorld, worldsOf, foreignColonies, foreignWorld, currentWorld, canTrade, tradeIncome, dispatchCost, outlook, relPress, POLICY, others, tie, borders, foreignTariff, tariffOnYou, BRANCHES, abroadIncome, tradesIn, canNap, canOpenLanes, transit, LANES_AT, NAP_AT, NAP_COST,
   COMMS, COMMS_LIST, COMMS_COST, COMMS_LOCK, commsBlock,
+  MINT, MINT_LIST, MINT_COST, MINT_LOCK, PRINT_STEP, PRINT_MAX, INFL_PER_CR, mintBlock, printBlock, printed,
   OBLS, IMPOSABLE, EMIG, EMIGS, EMIG_COST, EMIG_LOCK, emigBlock,
   RUNGS, INTEGRATE_COST, appointsGov, art, integrateBlock, looser, mayImpose, tighter,
   BLOCS, GOV_TYPES, REFORM_COST, age, blocPress, reformBlock, reignYears,
@@ -417,7 +418,7 @@ function policy(S: GameState, ui: UI, E: Econ) {
       }).join('')}</div>
       <p class="small">${lk(IND_INFO[k][S.ind[k]])}</p>${held}${ui.bids === k ? bids(S, k) : ''}</div>`;
   }).join('');
-  return `<div class="card" id="industries"><h3>Who runs what</h3><p class="small" style="margin-top:0">Monopolies are hard to change. Making an open market a monopoly takes great political effort; giving up a state monopoly is cheaper, but winning it back is hard. After a change, an industry stays as it is for ${LOCK_YEARS} years. Charters run ${CHARTER_YEARS} years; when one runs out you can renew it, give it to the other company or open the market without spending authority.</p>${ind}${emigration(S)}${relays(S)}</div>
+  return `<div class="card" id="industries"><h3>Who runs what</h3><p class="small" style="margin-top:0">Monopolies are hard to change. Making an open market a monopoly takes great political effort; giving up a state monopoly is cheaper, but winning it back is hard. After a change, an industry stays as it is for ${LOCK_YEARS} years. Charters run ${CHARTER_YEARS} years; when one runs out you can renew it, give it to the other company or open the market without spending authority.</p>${ind}${emigration(S)}${relays(S)}${mint(S)}</div>
   <div class="card" id="rates"><h3>Rates</h3>
     <div class="rl"><label for="tariff" class="tt" data-tip="t:tariff">Tariff on trade</label><b id="tariffV">${S.tariff}%</b></div><input type="range" id="tariff" data-in="tariff" min="0" max="30" step="1" value="${S.tariff}">
     <div class="rl"><label for="toll" class="tt" data-tip="t:toll">Toll on state lanes</label><b id="tollV">${S.toll}%</b></div><input type="range" id="toll" data-in="toll" min="0" max="30" step="1" value="${S.toll}">
@@ -427,6 +428,16 @@ function policy(S: GameState, ui: UI, E: Econ) {
   <div class="card" id="books">${books(E)}</div>
   <div class="card" id="treasury">${treasury(S)}</div>
   ${COS.map((co) => `<div id="co-${co}">${company(S, co)}</div>`).join('')}`;
+}
+
+/** The mint and credit sector: who issues money, and the printing press under a state mint. */
+function mint(S: GameState) {
+  const cd = (S.flags.mintNext ?? 0) - S.day, pb = printBlock(S);
+  return `<div class="ind"><div class="h"><b class="tt" data-tip="t:mint">Mint and credit</b><span class="small" style="margin:0">${cd > 0 ? `Can change again in ${cd > YEAR ? `${Math.ceil(cd / YEAR)} years` : days(cd)}` : ''}</span></div>
+    <div class="seg" role="group" aria-label="Mint and credit">${MINT_LIST.map((m) => `<button data-a="mint" data-to="${m}" data-tip="t:mint_${m}" aria-pressed="${S.mint === m}"${dis(S.mint !== m && !!mintBlock(S, m))}>${MINT[m].name}${S.mint === m ? '' : `<small>${MINT_COST} authority</small>`}</button>`).join('')}</div>
+    <p class="small">${lk(MINT[S.mint].desc)} After a change it stays for ${MINT_LOCK} years.</p>
+    ${S.mint === 'state' ? `<div class="btns"><button data-a="print" data-tip="t:inflation"${dis(!!pb)}${pb ? ` title="${esc(pb)}"` : ''}>Print ${PRINT_STEP} cr (+${r1(PRINT_STEP * INFL_PER_CR)}% inflation)</button><span class="small">${printed(S)} of ${PRINT_MAX} cr printed this year</span></div>` : ''}
+    ${S.infl >= 0.1 ? `<p class="small tt" data-tip="t:inflation">Inflation ${r1(S.infl)}%: half of it will be gone next year.</p>` : ''}</div>`;
 }
 
 /** The communications sector: who runs the news relays. */
@@ -517,7 +528,7 @@ function realmPanel(S: GameState, r: RealmWorld) {
     ${r.pop ? row('Population', `about ${mil(r.pop)} million`) + peoples(S, sys(S, r.id)) : `<p>${lk(`No one lives here. ${I.name} claims it as part of the old Hegemony's territory, but has not settled it.`)}</p>`}</div>
     <div class="card"><h2 style="color:${I.color}" data-tip="emp:${r.emp}">${esc(I.name)}</h2><p>${lk(I.desc)}</p>
     ${row('Government', esc(I.gov))}${row('Peoples', esc(I.peoples))}${COS.some((co) => tradesIn(co, g.id)) ? `<div class="row tt" data-tip="abroad:${COS.find((co) => tradesIn(co, g.id))}"><span>Your companies here</span><span>${COS.filter((co) => tradesIn(co, g.id)).map((co) => CO[co].short).join(', ')}</span></div>` : ''}${row('Worlds settled', `${W.length}, about ${mil(pop)} million people`)}${row('Unsettled worlds it claims', `${claims}`)}
-    ${(['ships', 'lanes', 'arms'] as const).map((k) => row(IND[k], MODE_LABEL[I.ind[k]])).join('')}
+    ${(['ships', 'lanes', 'arms'] as const).map((k) => row(IND[k], MODE_LABEL[I.ind[k]])).join('')}${row('<span class="tt" data-tip="t:mint">Mint and credit</span>', MINT[I.ind.mint].name)}${g.infl >= 0.5 ? row('Inflation', `${r1(g.infl)}%`) : ''}
     <div class="row tt" data-tip="ftar:${g.id}"><span>Tariff</span><span>${foreignTariff(g)}%${tariffOnYou(S, g) > foreignTariff(g) ? `, ${tariffOnYou(S, g)}% on your goods` : ''}</span></div>
     ${outlook(g.id).traits.map((t) => `<p class="small">${lk(t)}</p>`).join('')}${later}</div>`;
 }

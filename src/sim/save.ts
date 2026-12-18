@@ -10,7 +10,7 @@ import { claimProd } from './claims';
 import { startRegime } from './government';
 import { startTies } from './ties';
 
-export const SAVE_VERSION = 34;
+export const SAVE_VERSION = 35;
 
 type Raw = Record<string, unknown> & { v: number };
 
@@ -79,6 +79,8 @@ const MIGRATIONS: Record<number, (s: Raw) => void> = {
   // v31 adds four obligations: the official creed, emergency aid, appeals to your courts and who appoints the governor.
   // v32 adds the communications sector. Meridian has always run the relays.
   31: (s) => { s.comms = 'company'; },
+  // v35 adds the mint sector. Meridian has always been the realm's bank, and no one has printed money.
+  34: (s) => { s.mint = 'charter'; s.infl = 0; for (const g of Object.values(s.neighbours as Record<string, Record<string, unknown>>)) g.infl = 0; },
   // v33: the other governments deal with each other. Each pair starts at its usual standing, without treaties.
   32: (s) => { s.ties = startTies(); },
   // v34: non-aggression pacts (with you and between neighbours) and lane access.

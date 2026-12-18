@@ -7,6 +7,7 @@ import { AUTH_MAX, BOND_BLOCK, BOND_YEARS, DEFAULT_YEARS, OST_LOAN, OST_MIN_OP, 
 import { avail, clamp, coOp, led, live, note, sumP, totalDebt } from './core';
 import type { GameState as G, Pressure } from './types';
 import type { Msg } from './actions';
+import { mintRate } from './mint';
 
 /** What a new treasury bond would pay, broken down (fractions per year). */
 export function creditPress(S: G): Pressure[] {
@@ -16,6 +17,7 @@ export function creditPress(S: G): Pressure[] {
   if (S.reserve >= 1) L.push({ t: 'A reserve to fall back on', v: -0.01 * Math.min(1, S.reserve / 200) });
   L.push({ t: `Authority ${S.auth}: can this government make people pay?`, v: (50 - S.auth) / 2500 });
   const y = sinceDefault(S);
+  L.push(...mintRate(S));
   if (y < DEFAULT_YEARS) L.push({ t: `You defaulted ${y < 1 ? 'this year' : `${Math.floor(y)} year${y >= 2 ? 's' : ''} ago`}`, v: 0.08 * (1 - y / DEFAULT_YEARS) });
   return L;
 }

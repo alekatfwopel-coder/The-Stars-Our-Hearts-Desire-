@@ -20,6 +20,7 @@ import { creditFrozen, land } from './actions';
 import { authPress, politicsYear } from './government';
 import { migrationYear } from './migration';
 import { CREED_REBELS, courtsYear, emergencyAid } from './obligations';
+import { mintYear } from './mint';
 import { COMMS } from './comms';
 import { pickIndex, rand } from './rng';
 import type { Econ, GameState as G, IndKey } from './types';
@@ -242,6 +243,7 @@ function yearEnd(S: G) {
   politicsYear(S);
   migrationYear(S);
   courtsYear(S);
+  mintYear(S);
   for (const P of Object.values(S.progs)) P!.over *= 1 + PROG_CREEP; // bureaucratic creep
   settleSpending(S);
   for (const P of Object.values(S.progs)) delete P!.bonus; // last year's extra funding is spent
