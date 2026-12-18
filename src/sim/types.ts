@@ -113,7 +113,7 @@ export interface Loan { id: number; left: number; rate: number; pay: number; day
 export interface Bond { id: number; amt: number; rate: number; due: number; day: number }
 
 export interface GameState {
-  v: 19;
+  v: 20;
   war: War | null;
   neighbours: Record<Rival, Government>;
   seed: number | null;       // the seed the game started from; null for a game migrated from an older save, which can't be replayed

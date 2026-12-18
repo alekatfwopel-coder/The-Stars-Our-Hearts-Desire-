@@ -91,7 +91,7 @@ export function battleStep(S: G) {
 }
 
 export function borderThreat(S: G) {
-  const rival = RIVALS.map(id => S.neighbours[id]).find(g =>
+  const rival = RIVALS.map(id => S.neighbours[id]).find(g => g.id !== 'choirs' &&
     g.relations <= 15 && g.ships >= 4 && g.cash >= 60 && !declarationBlock(S, g.id));
   if (rival && !declare(S, rival.id, true)) rival.cash -= 60;
 }

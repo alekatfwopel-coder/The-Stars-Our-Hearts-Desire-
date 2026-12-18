@@ -261,7 +261,15 @@ AI empires run on the same rules as you. Treaties: trade pacts and tariffs, lane
 
 *Built in a first version (#30):* the seven other governments act on a simpler regional model, not a copy of your own simulation. Each collects taxes from its population, pays for its ships, commissions more when it feels threatened, and settles its empty claims at 800 cr each, nearest first. Select a foreign world to send an embassy (60 cr, +15 relations, every two years), sign a trade treaty (55 relations and 10 authority; each partner gains trade income) or leave one. Your tariffs move every neighbour's relations. A treaty breaks if relations fall below 40.
 
-*Known gaps (review of 2026-12-18):* six of the seven governments behave almost identically; only the Haskari Marches, with a bigger navy, stand out, so their governments and monopolies barely matter yet. They are also fully predictable, never take the free worlds, never deal with each other, and have settled every claim by about year 30. Internal politics, freight across borders and companies working abroad are still to come.
+*Personalities (#34):* each government's monopolies and temperament now shape what it does. Its shipbuilding monopoly sets what its warships and colonies cost (state yards dear, an open market cheap), chartered arms makers lobby for a bigger navy, and each keeps a different reserve before paying for a colony. Every five to eight years it chooses a policy at random, weighted by its temperament and its situation: expansion, rearmament, trade or thrift. So the Vantor Concession and the Antari Houses spread fast in one game and slowly in the next, while the Integrate and the Throne stay small. Its view of you moves for reasons shown cause by cause:
+- your tariffs, which count twice with the Free Ports and half with the Integrate and the Marches;
+- a trade treaty, and its own trade policy;
+- a drift back toward its usual view of you;
+- one concern of its own: the Throne watches how you treat Velan Reach, the Antari seat; the Houses follow the Throne; Vantor judges how you treat your creditors; the Marches weigh your navy against theirs.
+
+The Khlalomn Choirs change their minds at half speed and never start a war.
+
+*Still to come:* governments that deal with each other, internal politics, freight across borders and companies working abroad. The free worlds (Lastlight, Nimbus, Orrery and Gallowmere) are settled and independent; taking them would be conquest or federation, which belong to phases 5 and 6.
 
 ### 5.10 Research and great projects
 
@@ -365,7 +373,7 @@ Two or three government types with power blocs; leaders, elections, successions 
 ### Phase 5: neighbours
 AI empires using the same rules and commands as the player, at peace: borders, trade between empires, tariffs and treaties, companies working across borders, the mint sector. The Antar arrive as a full race with their own empire.
 **Done when:** a map with three empires plays a century with AI empires whose choices are sensible and explained; AI empires with different monopoly settings are each viable.
-*Started early (#30):* the seven neighbours grow, build ships and settle their claims on a simple regional model, and you can send embassies and sign trade treaties. Next: give each government its own personality, so their governments and monopolies change what they do (see the known gaps in section 5.9).
+*Started early (#30):* the seven neighbours grow, build ships and settle their claims on a simple regional model, and you can send embassies and sign trade treaties. Each government now has a personality from its monopolies and temperament, and policies that change between games (#34). Next: governments that deal with each other.
 
 ### Phase 6: war
 State navy, levies, company fleets and mercenaries with their own commanders; fuel and supply; battles with readable reports; occupation and garrisons; peace treaties; conquered compacts; war weariness; the arms lobby; the fuel sector.
@@ -434,3 +442,4 @@ What comes:
 | 2026-12-18 | Free settlers must be negotiated into the realm (#27) | Open colonization should cost you control, not hand you free taxpayers. |
 | 2026-12-18 | Neighbours run on a simpler regional model, not a full copy of your simulation (#30) | Seven full economies would be slow and hard to read; the regional model is a first step toward phase 5. |
 | 2026-12-18 | Border wars are limited: one front, a member port, first to two victories, no conquest yet (#31) | A first, small version of phase 6 that ends in peace deals rather than annexation. |
+| 2026-12-18 | Each neighbour's monopolies and temperament shape what it does, and it chooses a policy at random every few years (#34) | Six of seven neighbours behaved the same, and every game played out alike. Monopolies should matter for them as they do for you. |

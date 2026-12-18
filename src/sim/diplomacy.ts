@@ -1,8 +1,71 @@
-import { avail, clamp, note } from './core';
-import { COLONY_COST, YEAR } from './data';
-import { canTrade, dispatchCost, openness, pactCost, RIVALS, tariffEffect, tradeIncome, type Government, type Rival } from './neighbours';
+import { avail, clamp, fleetStr, note, sys, totalDebt } from './core';
+import { sinceDefault } from './credit';
+import { YEAR } from './data';
+import {
+  ARM_SHIPS, canTrade, dispatchCost, openness, outlook, pactCost, POLICY, RIVALS, TEMPER, tariffEffect, tradeIncome, WARY_BELOW,
+  type Government, type Policy, type Rival,
+} from './neighbours';
 import { EMPIRES, worldsOf } from './region';
-import type { GameState as G } from './types';
+import { rand } from './rng';
+import type { GameState as G, Pressure } from './types';
+
+/** The seat of the Antar in your realm, which the Throne of Antar watches. */
+export const ANTARI_SEAT = 3;
+const r1 = (v: number) => Math.round(v * 10) / 10;
+
+/**
+ * Why a government's view of you moves each year, cause by cause, already scaled by how fast it changes its mind.
+ * Frozen during a war with it.
+ */
+export function relPress(S: G, g: Government): Pressure[] {
+  if (S.war?.enemy === g.id) return [];
+  const O = outlook(g.id), L: Pressure[] = [];
+  const add = (t: string, v: number) => { if (Math.abs(v * O.pace) >= 0.05) L.push({ t, v: r1(v * O.pace) }); };
+  const counts = O.trade === 1 ? '' : O.trade === 2 ? ', counted twice' : O.trade < 1 ? ', counted half' : ', counted half again';
+  add(`Your ${S.tariff}% tariff${counts}`, tariffEffect(S) * O.trade);
+  if (g.treaty) add('Your trade treaty', 1);
+  if (g.policy === 'trade') add('Its trade policy', 1);
+  add(`Drifts back toward its usual view of you (${O.base})`, (O.base - g.relations) / 10);
+  if (g.id === 'throne') {
+    const c = sys(S, ANTARI_SEAT);
+    if (c.sec) add(`${c.name}, the Antari seat, broke away from you`, -3);
+    else if (c.gw >= 60) add(`${c.name}, the Antari seat, is content (goodwill ${Math.round(c.gw)})`, 1);
+    else if (c.gw < 35) add(`${c.name}, the Antari seat, is unhappy (goodwill ${Math.round(c.gw)})`, -2);
+  } else if (g.id === 'houses') {
+    const t = S.neighbours.throne.relations;
+    add(`Follows the Throne's view of you (${Math.round(t)})`, (t - g.relations) / 10);
+  } else if (g.id === 'vantor') {
+    const ago = sinceDefault(S);
+    if (ago < 10) add(`You defaulted ${Math.floor(ago)} years ago`, -3);
+    else if (totalDebt(S) > 3 * Math.max(60, S.lastRev)) add('You owe more than three years of revenue', -1);
+    else if (ago === Infinity) add('You have never defaulted', 0.5);
+  } else if (g.id === 'marches') {
+    const f = fleetStr(S);
+    add(f >= g.ships ? `Your navy (${r1(f)}) matches its ${g.ships} ships` : `Your navy (${r1(f)}) is weaker than its ${g.ships} ships`, f >= g.ships ? 1 : -1);
+  }
+  return L;
+}
+
+/** Every few years a government reviews its line, choosing at random weighted by its temperament and situation. */
+export function policyWeights(g: Government): Record<Policy, number> {
+  const lean = TEMPER[g.id].lean, claims = worldsOf(g.id).some((w) => !g.population[w.id]);
+  return {
+    expand: claims ? lean.expand : 0,
+    arm: lean.arm * (g.relations < WARY_BELOW ? 2 : 1),
+    trade: lean.trade * (g.treaty ? 1.5 : 1),
+    hoard: lean.hoard * (g.cash < 100 ? 1.5 : 1),
+  };
+}
+
+function review(S: G, g: Government) {
+  const W = policyWeights(g), keys = Object.keys(W) as Policy[], total = keys.reduce((a, k) => a + W[k], 0);
+  let r = rand(S) * total, pick: Policy = 'hoard';
+  for (const k of keys) { if (r < W[k]) { pick = k; break; } r -= W[k]; }
+  const years = 5 + Math.floor(rand(S) * 4);
+  if (g.policy !== pick && g.review > 0) note(S, `${EMPIRES[g.id].name} turned to ${POLICY[pick].name.toLowerCase()} for ${years} years.`);
+  g.policy = pick;
+  g.review = S.day + years * YEAR;
+}
 
 export type DiplomaticOrder = 'mission' | 'trade' | 'withdraw';
 export function diplomacy(S: G, id: Rival, order: DiplomaticOrder) {
@@ -30,7 +93,7 @@ export function diplomacy(S: G, id: Rival, order: DiplomaticOrder) {
 
 // Foreign budgets use population and shipbuilding policy as a proxy for domestic trade.
 function invest(S: G, g: Government) {
-  const worlds = worldsOf(g.id), capital = worlds.find(w => w.cap)!;
+  const worlds = worldsOf(g.id), capital = worlds.find(w => w.cap)!, O = outlook(g.id);
   for (const w of worlds) {
     const pop = g.population[w.id];
     if (pop) g.population[w.id] = Math.round(100 * pop * (pop < 10 ? 1.08 : 1.01)) / 100;
@@ -40,16 +103,21 @@ function invest(S: G, g: Government) {
   g.cash = Math.max(0, g.cash + net);
   const target = worlds.filter(w => !g.population[w.id]).sort((a,b) =>
     Math.hypot(a.x - capital.x, a.y - capital.y) - Math.hypot(b.x - capital.x, b.y - capital.y))[0];
-  const desired = g.id === 'marches' ? 10 : g.relations < 35 ? 7 : 4;
-  if (g.ships < desired && g.cash >= 70 && net >= 5) {
-    g.cash -= 70; g.ships++;
-    g.decision = `Commissioned a ship for 70 cr to reach a patrol force of ${desired}.`;
-  } else if (target && g.cash >= COLONY_COST) {
-    g.cash -= COLONY_COST; g.population[target.id] = 2;
-    g.decision = `Settled ${target.name}, the nearest empty claim, for ${COLONY_COST} cr.`;
+  const desired = O.patrol + (g.policy === 'arm' || g.relations < WARY_BELOW ? ARM_SHIPS : 0);
+  const keep = g.policy === 'expand' ? 0 : O.reserve;
+  if (g.ships < desired && g.cash >= O.ship && net >= 5) {
+    g.cash -= O.ship; g.ships++;
+    g.decision = `Commissioned a warship for ${O.ship} cr, toward the ${desired} it wants.`;
+  } else if (target && g.policy !== 'hoard' && g.cash >= O.colony + keep) {
+    g.cash -= O.colony; g.population[target.id] = 2;
+    g.decision = `Settled ${target.name}, the nearest empty claim, for ${O.colony} cr.`;
     note(S, `${EMPIRES[g.id].short} settled ${target.name}.`);
+  } else if (!target) {
+    g.decision = 'Holding reserves. All its claims are settled.';
+  } else if (g.policy === 'hoard') {
+    g.decision = `Saving. Its thrift policy settles nothing, not even ${target.name}.`;
   } else {
-    g.decision = target ? `Saving for ${target.name}, the nearest empty claim.` : 'Holding reserves. All claims are settled.';
+    g.decision = `Saving for ${target.name}, the nearest empty claim: ${O.colony} cr${keep ? ` plus ${keep} cr it keeps back` : ''}.`;
   }
   g.decision += ` Taxes ${tax} cr, trade ${g.treaty ? tradeIncome(g) : 0} cr, net ${net} cr before investment.`;
 }
@@ -57,7 +125,8 @@ function invest(S: G, g: Government) {
 export function foreignYear(S: G) {
   for (const id of RIVALS) {
     const g = S.neighbours[id];
-    if (S.war?.enemy !== id) g.relations = clamp(g.relations + tariffEffect(S) + (g.treaty ? 1 : 0), 0, 100);
+    if (S.day >= g.review) review(S, g);
+    g.relations = clamp(g.relations + relPress(S, g).reduce((a, p) => a + p.v, 0), 0, 100);
     if (g.treaty && g.relations < 40) {
       g.treaty = false;
       note(S, `${EMPIRES[id].name} left the treaty as relations fell below 40.`, 'bad');

@@ -5,7 +5,7 @@ import { neighbours } from './neighbours';
 import { YEAR, FOUNDING, newGame } from './data';
 import type { GameState, Lane, Sys } from './types';
 
-export const SAVE_VERSION = 19;
+export const SAVE_VERSION = 20;
 
 type Raw = Record<string, unknown> & { v: number };
 
@@ -37,6 +37,8 @@ const MIGRATIONS: Record<number, (s: Raw) => void> = {
   16: (s) => { Object.assign(s.fleet as object, { stores: YEAR, wear: 0 }); Object.assign(s.pir as object, { refuge: null, until: 0 }); },
   17: (s) => { s.neighbours = neighbours(); },
   18: (s) => { s.war = null; },
+  // v20 gave each foreign government a policy it reviews every few years. The first review comes at the next year's end.
+  19: (s) => { for (const g of Object.values(s.neighbours as Record<string, Record<string, unknown>>)) Object.assign(g, { policy: 'hoard', review: 0 }); },
 };
 
 /** The oldest save version that can still be loaded. */
