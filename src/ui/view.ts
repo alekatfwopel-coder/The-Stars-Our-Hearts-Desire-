@@ -6,6 +6,7 @@ import {
   levyStr, mercStr, militia, negChance, pirPress, pirateBase, patrolReport, pressures, rate, restoreOdds, sumP, sys, yearOf, PETITIONS,
   FOUNDER, COLONISTS, COLONY_COST, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, voyage, BOND_BLOCK, BOND_YEARS, OST_LOAN, OST_YEARS, bondCost, bondRate, bondRoom, creditPress, debtService, instalment, ostCost, ostRate, ostRefusal, totalDebt,
   EMPIRES, HOME, REALM, midName, REALM_LANES, DARK_LANES, REGION_BOX, realmWorld, worldsOf, foreignColonies, foreignWorld, currentWorld, canTrade, tradeIncome, dispatchCost, outlook, relPress, POLICY,
+  groupName, groupSize, mood,
   cargoCost, gateBlock, gateBound, nearestGate, trunkWakes, shipPos, GATE_COST, GATE_OUTFIT, KIT_COST, KIT_POP, KIT_SUPPORT_YEARS, OWNER_NAME, fleetRoute,
   type ProgKey, type CoId, type EmpId, type Econ, type EventType, type GameState, type IndKey, type Obl, type Pressure, type RealmWorld, type Sys,
 } from '../sim';
@@ -497,7 +498,7 @@ function system(S: GameState, ui: UI, E: Econ) {
   if (s.k === 'cap') {
     const a = armsTerms(S);
     return `<div class="card"><div class="who"><span>Capital</span></div><h2>${esc(s.name)}</h2><p>${esc(s.desc)}</p>
-      <div class="row"><span>Population</span><span>${r1(s.pop)}m</span></div><div class="row"><span>Output</span><span>${r0(E.out[0])}</span></div>
+      <div class="row"><span>Population</span><span>${r1(s.pop)}m</span></div>${peoples(S, s)}<div class="row"><span>Output</span><span>${r0(E.out[0])}</span></div>
       <div class="row"><span>Trade through Hearth</span><span>${r0(E.tv[0])}</span></div><div class="btns">${laneBtn}${fleetBtn}</div></div>
     <div class="card"><h3>The navy</h3><div class="big" data-tip="fleet"><b>${r1(fleetStr(S))}</b><span class="dim">strength</span></div>
       <div class="row"><span>Warships (${F.ships.length})</span><span>${r1(hullStr(S))}</span></div>
@@ -556,7 +557,7 @@ function system(S: GameState, ui: UI, E: Econ) {
     return `<div class="obl"><div><b class="tt" data-tip="t:${o}">${OBL[o]}</b> <span class="chip${inC ? ' ok' : ''}">${inC ? 'In compact' : 'Not in compact'}</span><div class="s">${imp ? (inC ? 'Imposed, accepted' : 'Imposed, resented') : 'Not imposed'}${o === 'duty' && c.free ? ' · free port' : ''}. ${OBL_DESC[o]}</div></div><div>${ctl}</div></div>`;
   }).join('');
   return `<div class="card"><div class="who"><span>${c.sec ? 'Independent since rebellion' : c.min ? 'Colony · Antari' : 'Colony'}${c.by && c.by !== 'state' ? ` · founded by ${FOUNDER[c.by]}` : ''}</span></div><h2>${esc(c.name)}</h2><p>${lk(c.desc)}</p>
-    <div class="row"><span>Population · output</span><span>${r1(c.pop)}m · ${r0(E.out[c.id])}</span></div>
+    <div class="row"><span>Population · output</span><span>${r1(c.pop)}m · ${r0(E.out[c.id])}</span></div>${peoples(S, c)}
     <div class="row"><span>Trade</span><span>${r0(E.tv[c.id])}</span></div>
     <div class="row"><span class="tt" data-tip="t:remits">Remits to you</span><span>${r0(E.rm[c.id] || 0)} cr a year</span></div>
     ${remits(c, E)}
@@ -571,6 +572,15 @@ function system(S: GameState, ui: UI, E: Econ) {
     ${c.gov.known && c.gov.skimming ? `<div class="row"><span>Skimming</span><span class="neg">${r0(E.sk[c.id] || 0)} cr a year</span></div>` : ''}
     <div class="btns"><button data-a="audit" data-id="${c.id}"${dis(c.gov.known || avail(S) < 25 || S.auth < AUTH_COST.audit || c.sec)}>${c.gov.known ? 'Audited' : `Audit (25 cr, ${AUTH_COST.audit} authority)`}</button><button data-a="recall" data-id="${c.id}"${dis(S.auth < AUTH_COST.recall || c.sec)}>Recall (${AUTH_COST.recall} authority)</button></div></div>
   <div class="card ledger"><h3>What ${esc(c.name)} remembers</h3>${c.ledger.length ? c.ledger.map((e) => `<p><span class="dim">Y${Math.floor(e.day / YEAR) + 1}</span> · ${esc(e.t)} <span class="${e.v >= 0 ? 'pos' : 'neg'}">${sg(e.v)}</span></p>`).join('') : '<p class="dim">Nothing yet.</p>'}</div>`;
+}
+
+/** Who lives on a world, largest people first, each with its mood. */
+function peoples(S: GameState, s: Sys) {
+  const L = s.groups.map((x, i) => ({ x, i })).sort((a, b) => b.x.share - a.x.share);
+  return L.length ? `<div class="sub-rows">${L.map(({ x, i }) => {
+    const m = mood(S, s, x);
+    return `<div class="row tt" data-tip="grp:${s.id}-${i}"><span>${esc(groupName(x))}</span><span>${r1(groupSize(s, x))}m · mood <b class="${m >= 55 ? 'pos' : m < 30 ? 'neg' : ''}">${m}</b></span></div>`;
+  }).join('')}</div>` : '';
 }
 
 const AUTO_LABEL: Record<EventType, string> = { petition: 'A petition arrives', raid: 'Pirates raid', unrest: 'A colony falls into unrest', secession: 'A colony declares independence', year: 'A new year (budget) begins', info: 'Fleet arrivals and minor news' };

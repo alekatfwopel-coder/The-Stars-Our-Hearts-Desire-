@@ -5,6 +5,7 @@ import type { Overflow } from './overflow';
 import type { Voyage } from './gateways';
 import type { Government, Rival } from './neighbours';
 import type { LoggedCommand } from './commands';
+import type { Group } from './peoples';
 
 export type Obl = 'duty' | 'head' | 'levy' | 'mono';
 export type IndKey = 'ships' | 'lanes' | 'arms' | 'colonies';
@@ -35,6 +36,7 @@ export interface Sys {
   y: number;
   desc: string;
   pop: number;          // millions (cap, col)
+  groups: Group[];      // who those people are: peoples as shares of pop (peoples.ts); empty where no one lives
   prod: number;         // output per million (cap, col)
   base: number;         // output per million (prod) when the game began or the colony was founded; colonies expect more as they grow richer per head
   found: number;        // day a colony was founded, or its colonists will land (wild); -1 for the original colonies and untouched worlds
@@ -118,7 +120,7 @@ export interface Loan { id: number; left: number; rate: number; pay: number; day
 export interface Bond { id: number; amt: number; rate: number; due: number; day: number }
 
 export interface GameState {
-  v: 22;
+  v: 23;
   voyages: Voyage[];         // ships in flight: colonists, materials and gateways
   overflow: Overflow;        // where unspent budget goes when the year closes
   navyFund: number;          // cr saved toward the next warship

@@ -209,7 +209,7 @@ At full scale:
 
 **Goodwill and consent are separate** (#25). Goodwill is how a colony feels about you; **consent** is what its assembly will agree to. Consent drifts toward the colony's traditions and falls when you overstep the compact, and an autonomist governor resists new powers. A colony offers to add an obligation to its compact only at 70 goodwill *and* 60 consent. **Emergency relief** (40 cr, once every two years) lifts goodwill toward 50 but never buys consent. Lifting an obligation stops its pressure but earns no thanks unless the colony asked for it (#23), so goodwill can't be farmed by imposing and lifting taxes.
 
-*Today: compacts with four obligations, goodwill and consent with causes, a ledger, one minority homeworld, rising expectations, emergency relief, and a local aid request on every frontier world (#24). Groups and new obligations: phase 2 and phase 4.*
+*Today: compacts with four obligations, goodwill and consent with causes, a ledger, one minority homeworld, rising expectations, emergency relief, and a local aid request on every frontier world (#24). Population groups (#37): every world's people are made of groups (race, variants, share), and each group's mood shows the world's goodwill with a lean of its own (the Antar resent head taxes and levies and watch the Throne; the Voidborn mind tolls). Moods don't move goodwill yet; that, migration and new obligations are phase 4.*
 
 ### 5.5 Governors and subject states
 
@@ -354,7 +354,7 @@ Each phase ends with a complete, balanced, playable game. Phases are in order, b
 **Goal:** change the data model once, now, so phases 3–10 don't each need a rewrite. Mostly invisible to the player.
 - `GameState` holds a list of **empires**; systems have an owner. The player is one empire among them.
 - Every action becomes a **command**, a plain object like `{ day, empire, type, args }` applied by the simulation. The player, bots and later AI empires all issue commands. This gives replays and save debugging for free, and multiplayer later. *Done (#6), without the `empire` field until there are empires.*
-- **Population groups** (race, variants, size, mood) replace the single population number.
+- **Population groups** (race, variants, size, mood) replace the single population number. *Done (#37): each world's people are groups with a race, variants and a share of its population; moods are computed with their causes and shown, and start to drive goodwill in phase 4.*
 - Content (races, variants, empires, maps) moves into data files.
 - A map that zooms and pans, ready for 60+ systems. *Done (#20): the map of the whole region, with the other empires drawn but not yet acting.*
 - Saves migrate between versions instead of breaking. *Done (#6).*

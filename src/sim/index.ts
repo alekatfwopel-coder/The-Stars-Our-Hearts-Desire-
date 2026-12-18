@@ -15,4 +15,5 @@ export * from './commands';
 export * from './save';
 export * from './overflow';
 export * from './gateways';
+export * from './peoples';
 export { rand } from './rng';

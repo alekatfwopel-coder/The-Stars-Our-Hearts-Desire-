@@ -4,8 +4,9 @@
 import { neighbours } from './neighbours';
 import { YEAR, FOUNDING, newGame } from './data';
 import type { GameState, Lane, Sys } from './types';
+import { FOUNDING_GROUPS, START_GROUPS, groupsFor } from './peoples';
 
-export const SAVE_VERSION = 22;
+export const SAVE_VERSION = 23;
 
 type Raw = Record<string, unknown> & { v: number };
 
@@ -46,6 +47,8 @@ const MIGRATIONS: Record<number, (s: Raw) => void> = {
     for (const x of L) x.gate = x.k === 'cap' || (s.lanes as Lane[]).some((l) => l.a === x.id || l.b === x.id);
     s.voyages = L.filter((x) => x.k === 'wild' && x.found >= 0).map((x, i) => ({ id: 1e6 + i, by: x.by ?? 'state', from: 0, to: x.id, cargo: { col: true, kit: false, gate: true }, leave: s.day, arrive: x.found, path: [x.id] }));
   },
+  // v23 says who lives on each world: population groups. The original worlds get their starting peoples, founded colonies their founders'.
+  22: (s) => { for (const x of s.sys as Sys[]) x.groups = groupsFor(x.k !== 'col' && x.k !== 'cap' ? [] : x.by ? FOUNDING_GROUPS[x.by] : START_GROUPS[x.id] ?? [{ race: 'human', vars: [], share: 1 }]); },
   20: (s) => { s.overflow = 'relief'; s.navyFund = 0; },
   19: (s) => { for (const g of Object.values(s.neighbours as Record<string, Record<string, unknown>>)) Object.assign(g, { policy: 'hoard', review: 0 }); },
 };
