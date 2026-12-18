@@ -3,7 +3,7 @@
 // the current state each time, so they always show live numbers.
 import { AID_REASON, BOND_YEARS, CHARTER_YEARS, CO, COS, IND, OBL, PETITION_DAYS, YEAR } from './data';
 import { avail, coOp, coPower, emit, fleetAt, fleetEta, holder, lev, led, live, negChance, note, rateAt, rival, sys } from './core';
-import { award, bid, borrow, changeBlock, changeCost, charterIndustry, moveFleet, renewFee, settleCharter } from './actions';
+import { award, bid, borrow, changeBlock, changeCost, charterIndustry, grantExemption, moveFleet, renewFee, settleCharter } from './actions';
 import { bondRate, defaultOn, redeem, rollOver } from './credit';
 import { rand, pickIndex } from './rng';
 import type { CoId, GameState as G, IndKey, Obl, PetitionParams } from './types';
@@ -97,7 +97,7 @@ export const PETITIONS: Record<string, (S: G, p: PetitionParams) => PetitionView
       who: c.name, k: 'col', title: `${c.name} wants out of the ${n}`,
       text: `${c.name} petitions to be released from the ${n}, which its compact never granted you.`,
       opts: [
-        { l: 'Release them', h: 'Goodwill +5 · lose that revenue', f: () => { if (o === 'head' || o === 'levy') c.imp[o] = false; led(S, c, `Released from the ${n}`, 5); } },
+        { l: 'Release them', h: 'Goodwill +5 · lose that revenue', f: () => grantExemption(S, c, o) },
         { l: 'Offer 40 cr to write it into the compact', h: `${pct(ch)}% chance · if refused, goodwill −4`, ok: avail(S) >= 40, f: () => {
           if (rand(S) < ch) { S.spent += 40; c.compact[o] = true; led(S, c, `Accepted the ${n} for 40 cr`, 2); note(S, `${c.name} wrote the ${n} into its compact.`, 'good'); }
           else { led(S, c, `Rejected terms on the ${n}`, -4); note(S, `${c.name} rejected your terms on the ${n}.`, 'bad'); }

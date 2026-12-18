@@ -235,10 +235,20 @@ export function grant(S: G, id: number): Msg {
   led(S, c, grantText, v);
   return undefined;
 }
+export function grantExemption(S: G, c: Sys, o: Obl) {
+  if (o !== 'head' && o !== 'levy') return;
+  c.imp[o] = false;
+  led(S, c, `Released from the ${OBL[o].toLowerCase()}`, 5);
+}
 export function toggleImposition(S: G, id: number, o: 'head' | 'levy'): Msg {
   const c = sys(S, id);
-  c.imp[o] = !c.imp[o];
-  if (!c.imp[o]) led(S, c, `The ${OBL[o].toLowerCase()} was lifted`, 2);
+  if (c.k !== 'col' || c.sec) return undefined;
+  // Lifting a burden stops its daily pressure. Only a requested exemption earns a favour.
+  const request = S.pets.find((p) => p.type === 'exempt' && p.p.c === id && p.p.o === o);
+  if (c.imp[o] && request) {
+    grantExemption(S, c, o);
+    S.pets = S.pets.filter((p) => p !== request);
+  } else c.imp[o] = !c.imp[o];
   return undefined;
 }
 export function negotiate(S: G, id: number, o: Obl): Msg {
