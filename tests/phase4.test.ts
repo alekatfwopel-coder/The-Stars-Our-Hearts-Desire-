@@ -1,5 +1,6 @@
 // Phase 4 is done when two government types play noticeably differently, and a colony can move up and down the
 // ladder of autonomy for reasons the player understood (docs/GRAND_DESIGN.md, roadmap).
+import { setImmediate } from 'node:timers/promises';
 import { describe, expect, it } from 'vitest';
 import { BOTS } from '../scripts/bots';
 import { addPetition, advance, answer, live, newGame, pressures, run, type GameState, type Rung } from '../src/sim';
@@ -20,10 +21,18 @@ function play(bot: string, seed: number, assembly: boolean) {
 const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
 
 describe('phase 4: politics at home', () => {
-  it('plays noticeably differently under the crown and under an assembly', () => {
+  it('plays noticeably differently under the crown and under an assembly', async () => {
     const seeds = [11, 22, 33, 44, 55, 66]; // monarchs change only when one dies, so a few games are not enough
-    const run4 = (bot: string, asm: boolean) => seeds.map((s) => play(bot, s, asm));
-    const stM = run4('statist', false), stA = run4('statist', true), exM = run4('expander', false), exA = run4('expander', true);
+    const run4 = async (bot: string, asm: boolean) => {
+      const results = [];
+      for (const seed of seeds) {
+        results.push(play(bot, seed, asm));
+        await setImmediate(); // Let Vitest report progress between campaigns on slower runners.
+      }
+      return results;
+    };
+    const stM = await run4('statist', false), stA = await run4('statist', true);
+    const exM = await run4('expander', false), exA = await run4('expander', true);
     // The crown's blocs back a state-run economy; the assembly's back an open one. The same policy earns opposite authority.
     expect(mean(stM.map((r) => r.auth)) - mean(stA.map((r) => r.auth))).toBeGreaterThan(20);
     expect(mean(exA.map((r) => r.auth)) - mean(exM.map((r) => r.auth))).toBeGreaterThan(15);
