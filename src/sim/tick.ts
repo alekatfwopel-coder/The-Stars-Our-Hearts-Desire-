@@ -3,7 +3,7 @@
 // and petitions act monthly; the budget rolls over yearly.
 import { BOND_YEARS, CO, CO_COLONY_CASH, FOUNDING, CO_COLONY_COST, COS, FLEET_SPEED, SETTLER_CHANCE, FRONTIER, FRONTIER_POP, PETITION_DAYS, PROG_CREEP, RENEW_NOTICE, YEAR, AUTH_MAX } from './data';
 import {
-  atMaw, pirateBase, raidsPerYear, armsFactor, authPress, clamp, coOp, coPress, consentPress, cols, dist, econ, emit, fleetAt, fleetStr, holder, innov, laneOf, led, lev,
+  addLane, atMaw, pirateBase, raidsPerYear, armsFactor, authPress, clamp, coOp, coPress, consentPress, cols, dist, econ, emit, fleetAt, fleetStr, holder, innov, laneOf, led, lev,
   militia, note, pirPress, pressures, progE, score, sumP, sys, voyage, yearOf,
 } from './core';
 import { expirePetitions, addPetition, maybePetition } from './petitions';
@@ -14,6 +14,7 @@ import { overflow, settleSpending } from './overflow';
 import { arrivals, bestGate, gateBlock, GATE_COST, launch, mayLight } from './gateways';
 import { RIVALS, pactThreshold } from './neighbours';
 import { localProjects } from './governors';
+import { bestRelight, laneYear, RELIGHT_COST } from './lanes';
 import { creditFrozen, land } from './actions';
 import { pickIndex, rand } from './rng';
 import type { Econ, GameState as G, IndKey } from './types';
@@ -184,7 +185,11 @@ function monthly(S: G, E: Econ) {
       // A colonization charter holder saves for its next expedition once it is halfway there; until then it keeps building.
       const need = CO_COLONY_CASH - (co === 'ost' ? 300 : 200);
       const saving = holder(S, 'colonies') === co && S.sys.some(s => s.k === 'wild' && s.found < 0) && C.cash >= need / 2;
-      if (c && !saving && C.cash >= GATE_COST + 30) {
+      const r = !saving && C.cash >= RELIGHT_COST + 30 ? bestRelight(S, co, E) : null;
+      if (r) {
+        C.cash -= RELIGHT_COST; addLane(S, { a: r.a, b: r.b, o: co });
+        note(S, `${CO[co].short} relit the dark lane between ${sys(S, r.a).name} and ${sys(S, r.b).name}.`);
+      } else if (c && !saving && C.cash >= GATE_COST + 30) {
         C.cash -= GATE_COST; launch(S, co, CO[co].home, c.id, { col: false, kit: false, gate: true }, 30);
         note(S, `${CO[co].short} sent a gateway ship to ${sys(S, c.id).name}, to link it to ${sys(S, c.to).name}.`);
       }
@@ -209,8 +214,9 @@ function monthly(S: G, E: Econ) {
     addPetition(S, 'tollhike');
   }
   if (S.ind.lanes === 'open' && rand(S) < 0.5 / 12) {
-    const c = bestGate(S, 'ind', E);
-    if (c && !S.voyages.some((v) => v.by === 'ind' && v.cargo.gate)) { launch(S, 'ind', c.to, c.id, { col: false, kit: false, gate: true }, 30); note(S, `Independent haulers sent a gateway ship to ${sys(S, c.id).name}.`); }
+ const r = bestRelight(S, 'ind', E), c = bestGate(S, 'ind', E);
+    if (r) { addLane(S, { a: r.a, b: r.b, o: 'ind' }); note(S, `Independent haulers relit the dark lane between ${sys(S, r.a).name} and ${sys(S, r.b).name}.`); }
+    else if (c && !S.voyages.some((v) => v.by === 'ind' && v.cargo.gate)) { launch(S, 'ind', c.to, c.id, { col: false, kit: false, gate: true }, 30); note(S, `Independent haulers sent a gateway ship to ${sys(S, c.id).name}.`); }
   }
   maybePetition(S);
 }
@@ -246,12 +252,14 @@ function yearEnd(S: G) {
     if (nb < 0) {
       const rate = bondRate(S) + 0.05;
       S.bonds.push({ id: S.pid++, amt: -nb, day: S.day, due: S.day + BOND_YEARS * YEAR, rate });
+      S.flags.unpaid = Math.floor(S.day / YEAR); // the lane crews went unpaid too
       note(S, `Meridian could not cover the deficit. Suppliers took ${Math.round(-nb)} cr of emergency bonds at ${(100 * rate).toFixed(1)}% (market rate plus 5 points).`, 'bad');
       nb = 0;
     }
   }
   note(S, `Year ${yearOf(S) - 1} closed. Revenue ${Math.round(S.acc.rev)} cr, costs ${Math.round(S.acc.cost)} cr. New budget: ${Math.round(nb)} cr.`);
   S.budget = Math.round(nb); S.spent = 0; S.adv = 0; S.acc = { rev: 0, cost: 0 };
+  laneYear(S);
   S.hist.push(score(S).score);
   checkOver(S);
   emit(S, 'year', `Year ${yearOf(S)} begins. Budget: ${S.budget} cr.`);

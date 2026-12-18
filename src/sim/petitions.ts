@@ -9,6 +9,7 @@ import { avail, coOp, coPower, emit, fleetAt, fleetEta, holder, lev, led, live, 
 import { award, bid, borrow, changeBlock, changeCost, charterIndustry, grantExemption, creditFrozen, networkPrice, moveFleet, renewFee, settleCharter } from './actions';
 import { bondRate, defaultOn, redeem, rollOver } from './credit';
 import { rand, pickIndex } from './rng';
+import { TAKEOVER, takeOver } from './lanes';
 import type { CoId, GameState as G, IndKey, Obl, PetitionParams } from './types';
 
 export interface Option { l: string; h: string; ok?: boolean; f: () => void }
@@ -121,6 +122,18 @@ export const PETITIONS: Record<string, (S: G, p: PetitionParams) => PetitionView
       opts: [
         { l: 'Send 45 cr', h: '−45 cr · goodwill +12', ok: avail(S) >= 45, f: () => { S.spent += 45; led(S, c, `The centre helped with ${why}`, 12); } },
         { l: 'Refuse', h: 'Goodwill −6', f: () => led(S, c, `Refused help with ${why}`, -6) },
+      ], d: 1,
+    };
+  },
+  lane: (S, p) => {
+    const c = sys(S, p.c!), o = sys(S, p.b!), l = S.lanes.find((x) => (x.a === c.id && x.b === o.id) || (x.a === o.id && x.b === c.id));
+    const who = !l ? 'Its owner' : l.o === 'ind' ? 'Independent haulers' : l.o === 'state' ? 'The state' : CO[l.o as CoId].short;
+    return {
+      who: c.name, k: 'col', title: `${c.name} fears for its lane`,
+      text: `${who} ${l && l.o === 'ind' ? 'are' : 'is'} letting the lane between ${c.name} and ${o.name} decay. ${l ? `It goes dark in ${Math.ceil(l.cond / 34)} years. ` : ''}${c.name} asks the state to take it over and keep it lit.`,
+      opts: [
+        { l: `Take it over (${TAKEOVER} cr)`, h: `−${TAKEOVER} cr · it becomes a state lane, part of your network upkeep · goodwill +4`, ok: !!l && l.o !== 'state' && avail(S) >= TAKEOVER, f: () => takeOver(S, c.id, o.id) },
+        { l: 'Let it go', h: 'Goodwill −5 · the lane goes dark unless someone pays for it', f: () => led(S, c, 'The centre let our lane go dark', -5) },
       ], d: 1,
     };
   },

@@ -7,7 +7,7 @@ import type { GameState, Lane, Sys } from './types';
 import { FOUNDING_GROUPS, START_GROUPS, groupsFor, worldGroups } from './peoples';
 import { HOME, REALM } from './region';
 
-export const SAVE_VERSION = 24;
+export const SAVE_VERSION = 25;
 
 type Raw = Record<string, unknown> & { v: number };
 
@@ -64,6 +64,8 @@ const MIGRATIONS: Record<number, (s: Raw) => void> = {
     for (const g of Object.values(N)) delete g.population;
     for (const c of s.cmds as Record<string, unknown>[]) c.empire = HOME;
   },
+  // v25 gives lanes a condition: unpaid lanes decay and go dark. Every lane starts in good repair.
+  24: (s) => { for (const l of s.lanes as Lane[]) l.cond = 100; },
   20: (s) => { s.overflow = 'relief'; s.navyFund = 0; },
   19: (s) => { for (const g of Object.values(s.neighbours as Record<string, Record<string, unknown>>)) Object.assign(g, { policy: 'hoard', review: 0 }); },
 };
