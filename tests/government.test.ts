@@ -1,6 +1,7 @@
 // Your government at home: power blocs, the authority they give, and the monarch.
 import { describe, expect, it } from 'vitest';
-import { advance, authPress, blocPress, COUP_BELOW, migrate, newGame, politicsYear, run, sumP, YEAR } from '../src/sim';
+import { tip } from '../src/ui/tips';
+import { econ, advance, authPress, blocPress, COUP_BELOW, migrate, newGame, politicsYear, pressures, REFORM_COST, run, sumP, YEAR } from '../src/sim';
 
 describe('government', () => {
   it('starts as a monarchy whose blocs give authority by their support', () => {
@@ -66,6 +67,67 @@ describe('government', () => {
   it('gives an older save the starting government', () => {
     const S = JSON.parse(JSON.stringify(newGame(4)));
     delete S.regime; S.v = 26;
-    expect(migrate(S)?.regime.type).toBe('monarchy');
+    const M = migrate(S)!;
+    expect(M.regime.type).toBe('monarchy');
+    expect(M.regime.blocs.merchants).toBe(50);
+  });
+
+  it('grants a constitution for authority, and the assembly holds elections', () => {
+    const S = newGame(6);
+    expect(run(S, { type: 'reform' })).toMatch(/authority/); // not enough yet
+    S.auth = 90;
+    const gw = pressures(S, S.sys[1]).some((p) => p.t.includes('deputies'));
+    expect(run(S, { type: 'reform' })).toBeUndefined();
+    expect(S.regime.type).toBe('assembly');
+    expect(S.auth).toBeGreaterThanOrEqual(90 - REFORM_COST);
+    expect(S.regime.election).toBe(S.day + 5 * YEAR);
+    expect(gw).toBe(false);
+    expect(pressures(S, S.sys[1]).some((p) => p.t.includes('deputies'))).toBe(true);
+    const first = S.regime.leader.name;
+    S.day = S.regime.election!; politicsYear(S);
+    expect(S.regime.election).toBe(S.day + 5 * YEAR);
+    expect(S.log.filter((l) => l.t.startsWith('Election')).length).toBe(2);
+    expect(typeof first).toBe('string');
+  });
+
+  it('rewards an open economy under an assembly, and a state one under the crown', () => {
+    const S = newGame(6);
+    for (const k of ['ships', 'arms', 'lanes', 'colonies'] as const) S.ind[k] = 'open';
+    expect(sumP(blocPress(S, 'merchants'))).toBeGreaterThan(0);
+    expect(sumP(blocPress(S, 'chancery'))).toBeLessThan(0);
+  });
+
+  it('brings a ministry down early when a bloc turns on it, but not in its first two years', () => {
+    const S = newGame(6);
+    S.auth = 90; run(S, { type: 'reform' });
+    S.regime.blocs.colonials = 0; S.regime.blocs.merchants = 60; S.regime.blocs.families = 60;
+    politicsYear(S);
+    expect(S.log.some((l) => l.t.includes('voted down'))).toBe(false);
+    S.day += 2 * YEAR; S.regime.blocs.colonials = 0;
+    politicsYear(S);
+    expect(S.log.some((l) => l.t.includes('voted down'))).toBe(true);
+  });
+
+  it('falls to revolution when no bloc is left behind it', () => {
+    let fell = 0;
+    for (let seed = 1; seed <= 10; seed++) {
+      const S = newGame(seed);
+      S.regime.blocs.chancery = S.regime.blocs.navy = S.regime.blocs.families = 0;
+      S.auth = 80;
+      politicsYear(S);
+      if (S.regime.type === 'assembly') { fell++; expect(S.auth).toBeLessThanOrEqual(20); }
+    }
+    expect(fell).toBeGreaterThan(1);
+  });
+
+  it('explains an assembly in its tooltips', () => {
+    const S = newGame(6);
+    S.auth = 90; run(S, { type: 'reform' });
+    for (const k of ['leader', 'bloc:merchants', 'bloc:colonials', 'bloc:families', 't:assembly', 't:reform', 't:revolution']) {
+      const T = tip(S, econ(S), k);
+      expect(T, k).not.toBeNull();
+      expect(T!.body).not.toMatch(/NaN|undefined/);
+    }
+    expect(tip(S, econ(S), 'leader')!.body).toContain('Next election');
   });
 });

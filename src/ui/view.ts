@@ -6,7 +6,7 @@ import {
   levyStr, mercStr, militia, negChance, pirPress, pirateBase, patrolReport, pressures, rate, restoreOdds, sumP, sys, yearOf, PETITIONS,
   FOUNDER, COLONISTS, COLONY_COST, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, voyage, BOND_BLOCK, BOND_YEARS, OST_LOAN, OST_YEARS, bondCost, bondRate, bondRoom, creditPress, debtService, instalment, ostCost, ostRate, ostRefusal, totalDebt,
   EMPIRES, HOME, REALM, midName, REALM_LANES, DARK_LANES, REGION_BOX, realmWorld, worldsOf, foreignColonies, foreignWorld, currentWorld, canTrade, tradeIncome, dispatchCost, outlook, relPress, POLICY,
-  BLOCS, GOV_TYPES, age, blocPress, reignYears,
+  BLOCS, GOV_TYPES, REFORM_COST, age, blocPress, reformBlock, reignYears,
   claimBlock, claimProd, isClaim, nearestHeld, CLAIM_ANGER, REACH,
   groupName, groupSize, mood, local, upkeep, laneKey, laneTolls, relightBlock, yearsLeft, RELIGHT_COST, DARK_LANES as TRUNK_LANES,
   cargoCost, gateBlock, gateBound, nearestGate, trunkWakes, shipPos, GATE_COST, GATE_OUTFIT, KIT_COST, KIT_POP, KIT_SUPPORT_YEARS, OWNER_NAME, fleetRoute,
@@ -345,13 +345,15 @@ const SPEND: [string, string][] = [
   ['Negotiating a clause into a colony\'s compact', `${AUTH_COST.negotiate}`], ['Recalling a governor', `${AUTH_COST.recall}`], ['Auditing a governor', `${AUTH_COST.audit} and 25 cr`],
   ['Changing who runs an industry', '0 to 80'], ['Overriding some petitions', '10 or 20'],
 ];
-/** Your government: its type, its leader and the power blocs behind it. */
+/** Your government: its type, its leader and the power blocs behind it, and the reform that would change it. */
 function government(S: GameState) {
-  const R = S.regime, T = GOV_TYPES[R.type], L = R.leader;
-  return `<div class="row" style="margin-top:8px"><span class="tt" data-tip="t:${R.type}"><b>${T.name}</b></span><span class="tt" data-tip="leader">${T.leader} ${esc(L.name)}, ${age(S, L)}</span></div>
-    <div class="row"><span class="dim">Reigning ${reignYears(S)} years</span><span class="dim">favours ${BLOCS[L.lean].short}</span></div>
+  const R = S.regime, T = GOV_TYPES[R.type], L = R.leader, mon = R.type === 'monarchy', no = reformBlock(S);
+  const term = mon ? `Reigning ${reignYears(S)} years` : `In office ${reignYears(S)} years · election in ${Math.max(0, Math.ceil((R.election! - S.day) / YEAR))} years`;
+  return `<div class="row" style="margin-top:8px"><span class="tt" data-tip="t:${R.type}"><b>${T.name}</b></span><span class="tt" data-tip="leader">${T.leader} ${esc(L.name)}${mon ? `, ${age(S, L)}` : ''}</span></div>
+    <div class="row"><span class="dim">${term}</span><span class="dim">${mon ? 'favours' : 'from'} ${BLOCS[L.lean].short}</span></div>
     ${T.blocs.map((b) => { const v = Math.round(R.blocs[b]), d = sumP(blocPress(S, b)); return `<div class="row"><span class="tt" data-tip="bloc:${b}">${BLOCS[b].name}</span><span>support ${v} <span class="${d >= 0 ? 'pos' : 'neg'}">${sg(Math.round(d))}</span></span></div>
-    <div class="bar"><i style="width:${v}%;background:${v < 25 ? 'var(--bad, #c55)' : 'var(--st)'}"></i></div>`; }).join('')}`;
+    <div class="bar"><i style="width:${v}%;background:${v < 25 ? 'var(--bad, #c55)' : 'var(--st)'}"></i></div>`; }).join('')}
+    <button data-a="reform" data-tip="t:reform"${dis(!!no)} style="margin-top:8px">${mon ? 'Grant a constitution' : 'Restore the crown'} (${REFORM_COST} authority)</button>${no ? `<p class="small dim">${esc(no)}</p>` : ''}`;
 }
 function authority(S: GameState) {
   const L = authPress(S), d = sumP(L);

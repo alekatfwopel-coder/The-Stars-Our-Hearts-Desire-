@@ -67,8 +67,14 @@ export const BOTS: Record<string, Bot> = {
     }
   },
 
-  /** Opens every market as soon as it has the authority, keeps them open (declines charter offers), and otherwise answers yes. */
-  liberal: (S) => opener(S, ['ships', 'arms', 'lanes', 'colonies']),
+  /**
+   * Opens every market as soon as it has the authority, keeps them open (declines charter offers), and otherwise answers
+   * yes. Once every market is open, grants a constitution: the merchants and the colonies' deputies back an open realm.
+   */
+  liberal: (S) => {
+    opener(S, ['ships', 'arms', 'lanes', 'colonies']);
+    if (S.regime.type === 'monarchy' && Object.values(S.ind).every((m) => m === 'open') && S.auth >= 60) run(S, { type: 'reform' });
+  },
 
   /** Opens the trade markets like the liberal, keeps colonization in state hands, and borrows to found two colonies as early as it can. */
   settler: (S) => {

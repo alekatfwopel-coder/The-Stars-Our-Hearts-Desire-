@@ -15,6 +15,7 @@ import { newGame } from './data';
 import { answer, seekAccession } from './petitions';
 import { advance } from './tick';
 import { maintain, relight } from './lanes';
+import { reform } from './government';
 import type { EmpId } from './region';
 import type { CoId, GameState as G, IndKey, Mode, Obl, ProgKey } from './types';
 
@@ -48,6 +49,7 @@ const HANDLERS = {
   gateway: (S: G, a: { id: number }) => sendGateway(S, a.id),
   maintain: (S: G, a: { a: number; b: number; keep: boolean }) => maintain(S, a.a, a.b, a.keep),
   relight: (S: G, a: { a: number; b: number }) => relight(S, a.a, a.b),
+  reform: (S: G) => reform(S),
   ostLoan: (S: G) => borrowOst(S),
   bonds: (S: G) => issueBonds(S),
   redeem: (S: G, a: { b: number }) => redeem(S, a.b),

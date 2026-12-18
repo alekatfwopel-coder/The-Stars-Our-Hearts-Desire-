@@ -279,6 +279,7 @@ const A: Record<string, (d: Data) => string | undefined | void> = {
   gateway: (d) => cmd({ type: 'gateway', id: +d.id! }),
   maintain: (d) => cmd({ type: 'maintain', a: +d.x!, b: +d.y!, keep: d.keep === 'true' }),
   relight: (d) => cmd({ type: 'relight', a: +d.x!, b: +d.y! }),
+  reform: () => cmd({ type: 'reform' }),
   bonds: () => cmd({ type: 'bonds' }),
   redeem: (d) => cmd({ type: 'redeem', b: Number(d.b) }),
   establish: (d) => cmd({ type: 'establish', p: d.p as ProgKey }),

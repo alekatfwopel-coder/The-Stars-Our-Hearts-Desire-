@@ -9,7 +9,7 @@ import { HOME, REALM } from './region';
 import { claimProd } from './claims';
 import { startRegime } from './government';
 
-export const SAVE_VERSION = 27;
+export const SAVE_VERSION = 28;
 
 type Raw = Record<string, unknown> & { v: number };
 
@@ -72,6 +72,8 @@ const MIGRATIONS: Record<number, (s: Raw) => void> = {
   25: (s) => { for (const x of s.sys as Sys[]) if (x.k === 'foreign') { x.prod = claimProd(x.id); x.base = x.prod; } },
   // v27 gives you a government of your own: a monarch and the power blocs your authority comes from.
   26: (s) => { s.regime = startRegime(); },
+  // v28 adds a second kind of government, the constitutional assembly, with blocs of its own.
+  27: (s) => { Object.assign((s.regime as { blocs: object }).blocs, { merchants: 50, colonials: 50 }); },
   20: (s) => { s.overflow = 'relief'; s.navyFund = 0; },
   19: (s) => { for (const g of Object.values(s.neighbours as Record<string, Record<string, unknown>>)) Object.assign(g, { policy: 'hoard', review: 0 }); },
 };

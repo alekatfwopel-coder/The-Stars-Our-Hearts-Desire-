@@ -128,7 +128,7 @@ export interface Loan { id: number; left: number; rate: number; pay: number; day
 export interface Bond { id: number; amt: number; rate: number; due: number; day: number }
 
 export interface GameState {
-  v: 27;
+  v: 28;
   player: EmpId;
   regime: Regime;            // your government: its type, its power blocs and its leader (government.ts)             // the empire the player governs; the others are run by the simulation
   voyages: Voyage[];         // ships in flight: colonists, materials and gateways

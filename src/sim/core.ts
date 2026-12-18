@@ -276,6 +276,7 @@ export function pressures(S: G, c: Sys, E?: Econ): Pressure[] {
     if (ns + nc) push(`Monopolies never agreed to (${ns} state, ${nc} charter)`, -(ns + nc * 0.5) * m);
   }
   if (S.war) push('War weariness', -1);
+  if (S.regime.type === 'assembly') push('Its deputies sit in your assembly', 2);
   if (c.gov.patron) push(`Governor allied with ${CO[c.gov.patron].short}`, (S.co[c.gov.patron].op - 50) / 50);
   if (c.by === 'mer' || c.by === 'ost') {
     const co = c.by;
