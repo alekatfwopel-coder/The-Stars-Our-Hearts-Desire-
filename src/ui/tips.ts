@@ -8,14 +8,14 @@ import {
   AUTH_COST, AUTH_MAX, CHARTER_YEARS, PROG, PROG_CREEP, abolishCost, fundingAt, progE, progFunding, progMaturity, CO, IND, IND_INFO, LOCK_YEARS, MODE_LABEL, OBL, PETITION_DAYS, TRAIT, armsTerms, authPress,
   avail, changeCost, coPress, consentPress, eff, patrolReport, fleetStr, hullStr, imposed, lev, levyStr, mercStr, militia, negChance, negPress, pirPress,
   powerPress, pressures, rate, score, standing, ratePress, sumP, sys, FOUNDER, BOND_BLOCK, BOND_YEARS, COLONISTS, COLONY_COST, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, voyage, DEFAULT_YEARS, OST_LOAN, OST_MIN_OP, OST_YEARS, bondRate, creditPress, debtService, ostRate, totalDebt,
-  EMPIRES, midName, foreignColonies, foreignWorld,
-  type CoId, type EmpId, type Econ, type GameState, type IndKey, type Pressure, type ProgKey,
+  EMPIRES, midName, foreignColonies, foreignWorld, outlook, relPress, POLICY, YEAR,
+  type CoId, type EmpId, type Econ, type GameState, type IndKey, type Pressure, type ProgKey, type Rival,
 } from '../sim';
 import { esc } from './view';
 
 /** Glossary: title, then text. Terms in the text are linked automatically (see lk). */
 const TERMS: Record<string, [string, string]> = {
-  war: ['Border war', 'At 15 relations or less, a neighbour with four ships and 60 cr can mobilise. The nearest member port faces battle in a year, then every 180 days. Your share of combined strength is your chance of victory. Two wins or destruction of their fleet earns up to 150 cr. Defeat costs 40 cr a year for three years. Peace lasts five years.'],
+  war: ['Border war', 'At 15 relations or less, a neighbour with four ships and 60 cr can mobilise (the Khlalomn Choirs never start a war). The nearest member port faces battle in a year, then every 180 days. Your share of combined strength is your chance of victory. Two wins or destruction of their fleet earns up to 150 cr. Defeat costs 40 cr a year for three years. Peace lasts five years.'],
   relief: ['Emergency relief', 'A colony below 50 goodwill can receive up to 10 points of relief once every two years for 40 cr. This cannot raise goodwill above 50 or buy assembly consent.'],
   goodwill: ['Goodwill', 'How willing a colony is to go along with your government, from 0 to 100. It drifts back toward 50 on its own, and moves with everything in the colony\'s breakdown: obligations it never agreed to, monopolies, prosperity from trade, the navy. One-off events, like grants, raids and broken promises, are remembered and change it once. Below 30, rebels start to arm. At 10 or less, with rebels stronger than the fleet there, the colony breaks away. Colonies with high goodwill also grow faster.'],
   compact: ['Compact', 'The obligations a colony accepts that it owes you: any of trade duties, head tax, military levy and crown monopolies. You can impose obligations outside the compact, but the colony resents each one every year and pays only half of it (90% while the fleet is there). Negotiating can add an obligation to the compact for good, if the colony agrees; a colony may also vote to strike one out.'],
@@ -93,6 +93,8 @@ export function lk(text: string, skip?: string): string {
 }
 
 const r0 = Math.round, r1 = (v: number) => Math.round(v * 10) / 10, pct = (v: number) => Math.round(v * 100);
+/** Millions of people: tenths for a small world, whole millions for a big one. */
+const mil = (v: number) => (v < 10 ? Math.round(v * 10) / 10 : Math.round(v));
 const sg = (v: number, f: (v: number) => number | string = r1) => (v < 0 ? '−' : '+') + f(Math.abs(v));
 const row = (l: string, v: string, c = '') => `<div class="tr"><span>${l}</span><span class="${c}">${v}</span></div>`;
 const rows = (L: Pressure[], f: (v: number) => string = (v) => sg(v) + ' a year') => L.map((x) => row(lk(x.t), f(x.v), x.v >= 0 ? 'pos' : 'neg')).join('');
@@ -258,13 +260,24 @@ const COST: Record<string, [string, string]> = {
 };
 
 /** Another empire, as far as you know it. */
+/** A foreign government's view of you, why it moves, its policy and its outlook. */
+function relBody(S: GameState, e: Rival) {
+  const g = S.neighbours[e], rp = relPress(S, g), P = POLICY[g.policy];
+  return row('Relations with you', `${Math.round(g.relations)} of 100`)
+    + (rp.length ? rows(rp) : '<p>Frozen while you are at war with it.</p>')
+    + row('Total', sg(sumP(rp)) + ' a year', sumP(rp) >= 0 ? 'pos' : 'neg')
+    + (g.review > S.day ? `<p>Policy until year ${Math.floor(g.review / YEAR) + 1}: <b>${P.name}</b>. It ${P.does}.</p>` : '')
+    + outlook(e).traits.map((t) => `<p>${lk(t)}</p>`).join('')
+    + '<p>An embassy (60 cr, once every two years) adds 15. Tariffs up to 12% add one a year, up to 20% cost one, higher rates cost three, before each government weighs them. A trade treaty needs 55 and ends below 40.</p>';
+}
+
 function empTip(S: GameState, e: EmpId): Tip | null {
   const I = EMPIRES[e];
   if (!I) return null;
   const W = foreignColonies(S, e);
   return {
     title: I.name,
-    body: (e === 'hearth' ? '' : '<p>Send an embassy once every two years. Tariffs up to 12% add one relation a year, up to 20% cost one, higher rates cost three. Trade adds one and ends below 40 relations.</p>') + row('Government', esc(I.gov)) + row('Peoples', esc(I.peoples)) + (W.length ? row('Worlds settled', `${W.length}, about ${W.reduce((a, r) => a + r.pop, 0)} million people`) : '')
+    body: (e === 'hearth' ? '' : relBody(S, e as Rival)) + row('Government', esc(I.gov)) + row('Peoples', esc(I.peoples)) + (W.length ? row('Worlds settled', `${W.length}, about ${mil(W.reduce((a, r) => a + r.pop, 0))} million people`) : '')
       + (['ships', 'lanes', 'arms'] as const).map((k) => row(IND[k], MODE_LABEL[I.ind[k]])).join('') + `<p>${lk(I.desc)}</p>`,
   };
 }
@@ -273,10 +286,10 @@ function sysTip(S: GameState, E: Econ, id: number): Tip | null {
   if (!S.sys[id]) {
     const r = foreignWorld(S, id);
     if (!r) return null;
-    if (!r.emp) return { title: `${r.name}, a free world`, body: row('Population', `about ${r.pop} million`) + `<p>${lk(r.desc ?? '')}</p>` };
+    if (!r.emp) return { title: `${r.name}, a free world`, body: row('Population', `about ${mil(r.pop)} million`) + `<p>${lk(r.desc ?? '')}</p>` };
     const I = EMPIRES[r.emp];
     if (!r.pop) return { title: `${r.name}: unsettled`, body: `<p>${lk(`Claimed by ${midName(r.emp)}, which has not settled it. Most of the region emptied in the Sundering.`)}</p><p class="tmore"><span class="tt" data-tip="emp:${r.emp}">About ${esc(midName(r.emp))}</span></p>` };
-    return { title: `${r.name}, ${r.cap ? 'capital' : 'a world'} of ${midName(r.emp)}`, body: row('Population', `about ${r.pop} million`) + row('Government', esc(I.gov)) + (r.desc ? `<p>${lk(r.desc)}</p>` : '') + `<p class="tmore"><span class="tt" data-tip="emp:${r.emp}">About ${esc(midName(r.emp))}</span></p>` };
+    return { title: `${r.name}, ${r.cap ? 'capital' : 'a world'} of ${midName(r.emp)}`, body: row('Population', `about ${mil(r.pop)} million`) + row('Government', esc(I.gov)) + (r.desc ? `<p>${lk(r.desc)}</p>` : '') + `<p class="tmore"><span class="tt" data-tip="emp:${r.emp}">About ${esc(midName(r.emp))}</span></p>` };
   }
   const s = sys(S, id);
   if (s.k === 'cap') return { title: `${s.name}, the capital`, body: row('Population', `${r1(s.pop)}m`) + row('Output', r0(E.out[0]).toString()) + row(lk('The navy'), r1(fleetStr(S)).toString()) + `<p>${lk(s.desc)}</p>` };

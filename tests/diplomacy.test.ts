@@ -20,6 +20,7 @@ it('lets neighbours settle without changing another campaign', () => {
   const S = newGame(9), T = newGame(9);
   S.neighbours.houses.cash = 1000;
   S.neighbours.houses.ships = 6;
+  Object.assign(S.neighbours.houses, { policy: 'expand', review: YEAR });
   foreignYear(S);
   expect(foreignColonies(S, 'houses').length).toBeGreaterThan(foreignColonies(T, 'houses').length);
   expect(S.neighbours.houses.cash).toBeLessThan(1000);

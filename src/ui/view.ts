@@ -5,7 +5,7 @@ import {
   score, forces, declarationBlock, frontier, ambition, constituency, creditFrozen, chartersOf, coPower, coPress, cols, dayOfYear, eff, fleetAt, fleetEta, fleetStr, grantLabel, grantVal, holder, hostile, hullStr, imposed, laneCheck, lev,
   levyStr, mercStr, militia, negChance, pirPress, pirateBase, patrolReport, pressures, rate, restoreOdds, sumP, sys, yearOf, PETITIONS,
   FOUNDER, COLONISTS, COLONY_COST, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, voyage, BOND_BLOCK, BOND_YEARS, OST_LOAN, OST_YEARS, bondCost, bondRate, bondRoom, creditPress, debtService, instalment, ostCost, ostRate, ostRefusal, totalDebt,
-  EMPIRES, HOME, REALM, midName, REALM_LANES, DARK_LANES, darkOf, REGION_BOX, realmWorld, worldsOf, foreignColonies, foreignWorld, currentWorld, canTrade, tradeIncome, tariffEffect, dispatchCost,
+  EMPIRES, HOME, REALM, midName, REALM_LANES, DARK_LANES, darkOf, REGION_BOX, realmWorld, worldsOf, foreignColonies, foreignWorld, currentWorld, canTrade, tradeIncome, dispatchCost, outlook, relPress, POLICY,
   type ProgKey, type CoId, type EmpId, type Econ, type EventType, type GameState, type IndKey, type Obl, type Pressure, type RealmWorld, type Sys,
 } from '../sim';
 import { nextHint } from './guide';
@@ -33,6 +33,8 @@ export const HOME_VIEW = { x: 0, y: 0, w: 1000 };
 
 const r0 = Math.round, r1 = (v: number) => Math.round(v * 10) / 10, pct = (v: number) => Math.round(v * 100);
 export const esc = (s: unknown) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+/** Millions of people: tenths for a small world, whole millions for a big one. */
+const mil = (v: number) => (v < 10 ? Math.round(v * 10) / 10 : Math.round(v));
 const sg = (v: number) => (v < 0 ? '−' : '+') + Math.abs(r1(v));
 const days = (n: number) => (n === 1 ? '1 day' : `${n} days`);
 const rows = (L: Pressure[]) => L.map((x) => `<div class="row"><span>${esc(x.t)}</span><span class="${x.v >= 0 ? 'pos' : 'neg'}">${sg(x.v)}/yr</span></div>`).join('');
@@ -448,22 +450,28 @@ function realmPanel(S: GameState, r: RealmWorld) {
   const row = (a: string, b: string) => `<div class="row"><span>${a}</span><span>${b}</span></div>`;
 
   if (!r.emp || r.emp === 'hearth') return `<div class="card"><div class="who"><span>Free world</span></div><h2>${esc(r.name)}</h2><p>${esc(r.desc ?? '')}</p>
-    ${row('Population', `about ${r.pop} million`)}${row('Belongs to', 'no empire')}</div>`;
+    ${row('Population', `about ${mil(r.pop)} million`)}${row('Belongs to', 'no empire')}</div>`;
   const g = S.neighbours[r.emp];
   const block = declarationBlock(S, g.id);
   const dispute = block ? esc(block) : `<button data-a="declare" data-e="${g.id}">Challenge at ${esc(frontier(S, g.id).name)} (20 authority, 60 cr)</button>`;
-  const later = `<h3 data-tip="emp:${g.id}">Relations ${g.relations}/100 · ${sg(tariffEffect(S))} a year from tariffs${g.treaty ? ' · +1 for trade' : ''}</h3>
-    <p>${g.ships} ships · ${r0(g.cash)} cr held. ${esc(g.decision)}</p>
+  const rp = relPress(S, g), P = POLICY[g.policy];
+  const policy = g.review > S.day ? `<p data-tip="emp:${g.id}"><b>${P.name}</b> until year ${Math.floor(g.review / YEAR) + 1}: it ${P.does}.</p>`
+    : '<p>Its government chooses its policy when this year\'s budget closes.</p>';
+  const later = `<h3 data-tip="emp:${g.id}">Relations ${r0(g.relations)}/100 · ${sg(sumP(rp))} a year</h3>
+    ${rp.length ? `<div class="sub-rows">${rows(rp)}</div>` : '<p class="small">Frozen while you are at war with it.</p>'}
+    ${policy}
+    <p>${g.ships} warships · ${r0(g.cash)} cr held. ${esc(g.decision)}</p>
     <div class="btns"><button data-a="diplomacy" data-e="${g.id}" data-order="mission"${dis(S.war?.enemy === g.id || S.day < g.missionReady || avail(S) < dispatchCost)}>Embassy (60 cr, +15 relations)</button>
     ${g.treaty ? `<button data-a="diplomacy" data-e="${g.id}" data-order="withdraw">Leave treaty (−20 relations, lose ${tradeIncome(g)} cr a year)</button>`
       : `<button data-a="diplomacy" data-e="${g.id}" data-order="trade"${dis(!canTrade(S,g))}>Trade (55 relations, 10 authority, +${tradeIncome(g)} cr a year)</button>`}</div>
     <p data-tip="t:war">Border war · ${dispute}</p>`;
   const I = EMPIRES[r.emp], W = foreignColonies(S, r.emp), pop = W.reduce((a, x) => a + x.pop, 0), claims = worldsOf(r.emp).length - W.length;
   return `<div class="card"><div class="who"><span style="color:${I.color}">${!r.pop ? `Unsettled world claimed by ${esc(midName(r.emp))}` : `${r.cap ? 'Capital' : 'World'} of ${esc(midName(r.emp))}`}</span></div><h2>${esc(r.name)}</h2>${r.desc ? `<p>${esc(r.desc)}</p>` : ''}
-    ${r.pop ? row('Population', `about ${r.pop} million`) : `<p>${lk(`No one lives here. ${I.name} claims it as part of the old Hegemony's territory, but has not settled it.`)}</p>`}</div>
+    ${r.pop ? row('Population', `about ${mil(r.pop)} million`) : `<p>${lk(`No one lives here. ${I.name} claims it as part of the old Hegemony's territory, but has not settled it.`)}</p>`}</div>
     <div class="card"><h2 style="color:${I.color}" data-tip="emp:${r.emp}">${esc(I.name)}</h2><p>${lk(I.desc)}</p>
-    ${row('Government', esc(I.gov))}${row('Peoples', esc(I.peoples))}${row('Worlds settled', `${W.length}, about ${pop} million people`)}${row('Unsettled worlds it claims', `${claims}`)}
-    ${(['ships', 'lanes', 'arms'] as const).map((k) => row(IND[k], MODE_LABEL[I.ind[k]])).join('')}${later}</div>`;
+    ${row('Government', esc(I.gov))}${row('Peoples', esc(I.peoples))}${row('Worlds settled', `${W.length}, about ${mil(pop)} million people`)}${row('Unsettled worlds it claims', `${claims}`)}
+    ${(['ships', 'lanes', 'arms'] as const).map((k) => row(IND[k], MODE_LABEL[I.ind[k]])).join('')}
+    ${outlook(g.id).traits.map((t) => `<p class="small">${lk(t)}</p>`).join('')}${later}</div>`;
 }
 
 function system(S: GameState, ui: UI, E: Econ) {
