@@ -89,7 +89,7 @@ export const foreignWorld = (S: G, id: number) => {
   const w = REALM.find(r => r.id === id);
   return w && currentWorld(S, w);
 };
-export const foreignColonies = (S: G, id: EmpId) => worldsOf(id).map(w => currentWorld(S, w)).filter(w => w.pop > 0);
+export const foreignColonies = (S: G, id: EmpId) => worldsOf(id).filter((w) => S.sys[w.id]?.owner === id && S.sys[w.id].k === 'foreign').map(w => currentWorld(S, w)).filter(w => w.pop > 0);
 export const openness = (g: Government) => EMPIRES[g.id].ind.ships === 'open' ? 1.15 : EMPIRES[g.id].ind.ships === 'state' ? 0.75 : 0.95;
 export const tradeIncome = (g: Government) => Math.round(openness(g) * (6 + g.relations / 10));
 export const customs = (S: G) => RIVALS.reduce((a, id) => a + (S.neighbours[id].treaty ? tradeIncome(S.neighbours[id]) : 0), 0);

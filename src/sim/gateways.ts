@@ -4,6 +4,7 @@
 import { CO, COLONY_COST, COLONY_OUTFIT, FLEET_SPEED, YEAR } from './data';
 import { addLane, dist, fleetRoute, holder, laneOf, note, sys } from './core';
 import type { CoId, Econ, GameState as G, Owner, Sys } from './types';
+import { isClaim } from './claims';
 
 /** A gateway, ready to light. */
 export const GATE_COST = 120;
@@ -41,7 +42,7 @@ export const gateBound = (S: G, id: number) => S.voyages.find((v) => v.to === id
 /** Why a gateway can't be sent to this world by this builder, or undefined if it can. */
 export function gateBlock(S: G, id: number, by: Owner = 'state'): string | undefined {
   const s = S.sys[id];
-  if (!s) return 'That world belongs to another realm.';
+  if (!s || (s.k === 'foreign' && !isClaim(s))) return 'That world belongs to another realm.';
   if (s.k === 'haven') return 'No one will light a gateway at the Maw.';
   if (s.gate) return 'A gateway already burns here.';
   if (gateBound(S, id)) return 'A gateway is already on its way here.';
@@ -85,7 +86,7 @@ export function arrivals(S: G, land: (S: G, s: Sys, kit: boolean) => void) {
   for (const v of S.voyages.filter((x) => x.arrive <= S.day)) {
     S.voyages = S.voyages.filter((x) => x !== v);
     const s = sys(S, v.to);
-    if (v.cargo.col && s.k === 'wild') land(S, s, v.cargo.kit);
+    if (v.cargo.col && (s.k === 'wild' || isClaim(s))) land(S, s, v.cargo.kit);
     if (v.cargo.gate && !s.gate && mayLight(S, v.by)) lightGate(S, v.to, v.by);
   }
 }

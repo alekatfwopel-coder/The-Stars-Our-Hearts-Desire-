@@ -6,8 +6,9 @@ import { YEAR, FOUNDING, newGame } from './data';
 import type { GameState, Lane, Sys } from './types';
 import { FOUNDING_GROUPS, START_GROUPS, groupsFor, worldGroups } from './peoples';
 import { HOME, REALM } from './region';
+import { claimProd } from './claims';
 
-export const SAVE_VERSION = 25;
+export const SAVE_VERSION = 26;
 
 type Raw = Record<string, unknown> & { v: number };
 
@@ -66,6 +67,8 @@ const MIGRATIONS: Record<number, (s: Raw) => void> = {
   },
   // v25 gives lanes a condition: unpaid lanes decay and go dark. Every lane starts in good repair.
   24: (s) => { for (const l of s.lanes as Lane[]) l.cond = 100; },
+  // v26 lets colonists settle other empires' empty claims. Each claim knows how productive its people would be.
+  25: (s) => { for (const x of s.sys as Sys[]) if (x.k === 'foreign') { x.prod = claimProd(x.id); x.base = x.prod; } },
   20: (s) => { s.overflow = 'relief'; s.navyFund = 0; },
   19: (s) => { for (const g of Object.values(s.neighbours as Record<string, Record<string, unknown>>)) Object.assign(g, { policy: 'hoard', review: 0 }); },
 };

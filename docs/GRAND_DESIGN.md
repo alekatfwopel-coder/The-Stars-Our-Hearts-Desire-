@@ -242,6 +242,8 @@ The owner's original idea:
 
 **Lane upkeep and decay (#39).** Every lane has a condition. The state pays for its lanes as network upkeep, unless you stop maintaining one or the treasury can't pay its suppliers at the year's close. A company pays 6 cr a year a lane from its cash and lets a lane go when its tolls don't cover that; independent haulers keep a lane up only while it carries enough trade. An unpaid lane loses a third of its condition a year and goes dark; a colony whose lane a company is letting go asks you to take it over. A dark lane between two lit gateways can be relit for 60 cr by whoever may light gateways, and companies and haulers relight the ones that pay.
 
+**Other empires' empty claims (#40).** Every empire claims far more than it has settled. A colony ship (yours, a company's or free settlers') may settle an unsettled claim within 400 of a world you hold; none is in reach at the start, so the frontier comes first, and each new colony brings more claims within reach. The claimant loses 15 relations with you, whoever's colonists landed, and neighbours stay off a claim your colonists are flying to. A settled claim joins your realm like any colony: trade, lanes, the navy. With the frontier and the claims it opens, a realm can grow past twenty worlds.
+
 ### 5.8 Military
 
 Who commands depends on whose ships they are:
