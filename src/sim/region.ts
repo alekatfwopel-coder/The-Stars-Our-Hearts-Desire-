@@ -11,7 +11,7 @@ export interface EmpireInfo {
   peoples: string;
   gov: string;
   /** How it runs the three industries every empire has today. */
-  ind: Record<'ships' | 'lanes' | 'arms', Mode>;
+  ind: Record<'ships' | 'lanes' | 'arms' | 'mint', Mode>;
   desc: string;
   /** Where its name goes on the map, in empty space at the edge of its territory. */
   label: [number, number];
@@ -24,56 +24,56 @@ export const EMPIRES: Record<EmpId, EmpireInfo> = {
   hearth: {
     name: 'The Hearth Restoration', short: 'Restoration', color: '#f1e6cc',
     peoples: 'Humans, with Antari and Adapted minorities', gov: 'A bureaucratic monarchy, run by the Chancery',
-    ind: { ships: 'state', lanes: 'state', arms: 'state' },
+    ind: { ships: 'state', lanes: 'state', arms: 'state', mint: 'charter' },
     desc: 'Your realm. The old capital of the Hegemony, the largest and proudest of its heirs. It claims everything the Hegemony ruled, and inherited its debts and its brittle compacts.',
     label: [520, -40],
   },
   throne: {
     name: 'The Throne of Antar', short: 'Throne', color: '#b48cd8',
     peoples: 'Antar only', gov: 'An ancient monarchy with a council of elders',
-    ind: { ships: 'charter', lanes: 'state', arms: 'state' },
+    ind: { ships: 'charter', lanes: 'state', arms: 'state', mint: 'state' },
     desc: 'The last fragment of the Antari realm that ruled this sector before humans came, a client kingdom under the Hegemony and free again. Small, poor and ancient. Every Antari in the sector looks to it.',
     label: [-760, 1350],
   },
   houses: {
     name: 'The Antari Houses', short: 'Houses', color: '#d58ab0',
     peoples: 'Antar, housed and unhoused, with human minorities', gov: 'A council of great houses that elects a speaker',
-    ind: { ships: 'charter', lanes: 'charter', arms: 'charter' },
+    ind: { ships: 'charter', lanes: 'charter', arms: 'charter', mint: 'charter' },
     desc: 'Former Hegemony provinces where the great Antari houses took over when Hearth fell. Rich, patient and practical. It reveres the Throne and has no wish to obey it.',
     label: [-760, -790],
   },
   ports: {
     name: 'The Kessa Free Ports', short: 'Free Ports', color: '#4fc0b0',
     peoples: 'Voidborn humans and Antari, with Haskari traders', gov: 'A merchant republic: an elected council of trading houses',
-    ind: { ships: 'open', lanes: 'open', arms: 'open' },
+    ind: { ships: 'open', lanes: 'open', arms: 'open', mint: 'open' },
     desc: 'A small territory with enormous trade. Rich, poorly defended and full of smugglers.',
     label: [1640, 740],
   },
   integrate: {
     name: 'The Integrate', short: 'Integrate', color: '#7fa7d9',
     peoples: 'Integrated humans and Antari: cyborgs', gov: 'A technocracy: a council of engineers',
-    ind: { ships: 'state', lanes: 'charter', arms: 'state' },
+    ind: { ships: 'state', lanes: 'charter', arms: 'state', mint: 'state' },
     desc: 'Defined by a way of life, not a race. It makes the parts every cyborg in the sector depends on. Disciplined and short of people.',
     label: [480, -340],
   },
   vantor: {
     name: 'The Vantor Concession', short: 'Vantor', color: '#d9b45a',
     peoples: 'Humans, Voidborn and Antar', gov: 'A corporate board answering to shareholders',
-    ind: { ships: 'open', lanes: 'state', arms: 'charter' },
+    ind: { ships: 'open', lanes: 'state', arms: 'charter', mint: 'charter' },
     desc: 'The provinces the Vantor Bank seized as collateral when the Hegemony defaulted. Efficient and rich. Its colonies owe it what their contracts say, and not a credit more.',
     label: [1650, -930],
   },
   choirs: {
     name: 'The Khlalomn Choirs', short: 'Choirs', color: '#8fcf6a',
     peoples: 'Khlalomn only', gov: 'A league of choirs; its centre is a choir of envoys',
-    ind: { ships: 'state', lanes: 'state', arms: 'state' },
+    ind: { ships: 'state', lanes: 'state', arms: 'state', mint: 'state' },
     desc: 'Outside the old Hegemony. Each Khlalomn world is one choir, a single slow mind that is unshakeable at home. The league as a whole is slow to agree, and every new colony may become a choir of its own.',
     label: [1750, 1430],
   },
   marches: {
     name: 'The Haskari Marches', short: 'Marches', color: '#d27a4f',
     peoples: 'Haskari, unhoused Antar and human outcasts', gov: 'A confederation of oaths with a weak centre',
-    ind: { ships: 'open', lanes: 'open', arms: 'open' },
+    ind: { ships: 'open', lanes: 'open', arms: 'open', mint: 'open' },
     desc: 'Loose and warlike: a haven for mercenaries and for those who fled the others. A Haskari keeps an oath to the death and owes nothing they did not swear.',
     label: [600, 1430],
   },

@@ -11,6 +11,7 @@ import { groupsFor, worldGroups } from './peoples';
 import { isClaim } from './claims';
 import type { GameState as G, Pressure } from './types';
 import { companyVoice } from './abroad';
+import { AI_PRINT_MAX, BANK_LINE, BANK_RATE, BANKS_TAX, INFL_KEEP, INFL_PER_CR } from './mint';
 import { partners, rivalsOf, tie, tieTrade, tiesYear } from './ties';
 
 /** The seat of the Antar in your realm, which the Throne of Antar watches. */
@@ -135,20 +136,32 @@ function invest(S: G, g: Government) {
     const s = S.sys[w.id];
     if (s.pop) s.pop = Math.round(100 * s.pop * (s.pop < 10 ? 1.08 : 1.01)) / 100;
   }
-  const tax = Math.round(2 * openness(g) * worlds.reduce((a, w) => a + S.sys[w.id].pop, 0));
-  const trade = (g.treaty ? tradeIncome(S, g) : 0) + (g.lanes ? 3 : 0) + tieTrade(S, g.id), duties = dutiesOf(S, g), net = tax + duties + trade - 5 * g.ships;
-  g.cash = Math.max(0, g.cash + net);
+  const M = EMPIRES[g.id].ind.mint, floor = M === 'charter' ? -BANK_LINE : 0;
+  const tax = Math.round(2 * openness(g) * worlds.reduce((a, w) => a + S.sys[w.id].pop, 0) * (M === 'open' ? 1 + BANKS_TAX : 1) * (1 - g.infl / 100));
+  const interest = g.cash < 0 ? Math.round(-g.cash * BANK_RATE) : 0;
+  const trade = (g.treaty ? tradeIncome(S, g) : 0) + (g.lanes ? 3 : 0) + tieTrade(S, g.id), duties = dutiesOf(S, g), net = tax + duties + trade - 5 * g.ships - interest;
+  g.cash = Math.max(floor, g.cash + net);
+  g.infl = Math.round(g.infl * INFL_KEEP * 10) / 10;
   const target = worlds.filter(w => !S.sys[w.id].pop && S.sys[w.id].found < 0).sort((a,b) =>
     Math.hypot(a.x - capital.x, a.y - capital.y) - Math.hypot(b.x - capital.x, b.y - capital.y))[0];
   const foes = rivalsOf(S, g.id), desired = O.patrol + (g.policy === 'arm' || distrustsYou(g) || foes.length ? ARM_SHIPS : 0);
   const why = g.policy === 'arm' ? ', as it is rearming' : distrustsYou(g) ? ', as it distrusts you' : foes.length ? `, as it distrusts ${foes.map((f) => EMPIRES[f].short).join(' and ')} next door` : '';
   const keep = g.policy === 'expand' ? 0 : O.reserve;
-  if (g.ships < desired && g.cash >= O.ship && net >= 5) {
+  // A state mint prints what a needed warship costs; a chartered bank lends; private banks do neither.
+  let printed = 0;
+  if (M === 'state' && g.ships < desired && g.cash < O.ship && net >= 5) {
+    printed = Math.min(AI_PRINT_MAX, O.ship - g.cash);
+    g.cash += printed; g.infl += printed * INFL_PER_CR;
+  }
+  const credit = (cost: number) => (g.cash - cost < 0 ? ' on credit from its bank' : '');
+  if (g.ships < desired && g.cash - O.ship >= floor && net >= 5) {
+    const how = printed ? `, ${printed} cr of it newly printed` : credit(O.ship);
     g.cash -= O.ship; g.ships++;
-    g.decision = `Commissioned a warship for ${O.ship} cr, toward the ${desired} it wants${why}.`;
-  } else if (target && g.policy !== 'hoard' && g.cash >= O.colony + keep) {
+    g.decision = `Commissioned a warship for ${O.ship} cr${how}, toward the ${desired} it wants${why}.`;
+  } else if (target && g.policy !== 'hoard' && g.cash - O.colony - keep >= floor) {
+    const how = credit(O.colony);
     g.cash -= O.colony; Object.assign(S.sys[target.id], { pop: 2, groups: groupsFor(worldGroups(g.id, target.id)) });
-    g.decision = `Settled ${target.name}, the nearest empty claim, for ${O.colony} cr.`;
+    g.decision = `Settled ${target.name}, the nearest empty claim, for ${O.colony} cr${how}.`;
     note(S, `${EMPIRES[g.id].short} settled ${target.name}.`);
   } else if (!target) {
     g.decision = 'Holding reserves. All its claims are settled.';
@@ -157,7 +170,8 @@ function invest(S: G, g: Government) {
   } else {
     g.decision = `Saving for ${target.name}, the nearest empty claim: ${O.colony} cr${keep ? ` plus ${keep} cr it keeps back` : ''}.`;
   }
-  g.decision += ` Taxes ${tax} cr, duties ${duties} cr from its ${foreignTariff(g)}% tariff, trade ${trade} cr, net ${net} cr before investment.`;
+  if (printed && !g.decision.includes('printed')) g.decision = `Printed ${printed} cr toward a warship. ${g.decision}`;
+  g.decision += ` Taxes ${tax} cr${g.infl >= 0.5 ? ` (inflation ${g.infl}%)` : ''}, duties ${duties} cr from its ${foreignTariff(g)}% tariff, trade ${trade} cr${interest ? `, interest ${interest} cr` : ''}, net ${net} cr before investment.`;
 }
 
 export function foreignYear(S: G) {

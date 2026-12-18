@@ -9,6 +9,7 @@ import type { CoId, CoIncome, CostKey, Econ, EventType, GameState as G, IndKey, 
 import { RUNGS } from './autonomy';
 import { peoplePress } from './migration';
 import { COMMS } from './comms';
+import { inflPress, mintRate } from './mint';
 
 export const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 export const sys = (S: G, i: number): Sys => S.sys[i];
@@ -24,7 +25,7 @@ export const budgetLeft = (S: G) => S.budget - S.spent;
 export const yearOf = (S: G) => Math.floor(S.day / YEAR) + 1;
 export const dayOfYear = (S: G) => S.day % YEAR;
 export const lev = (S: G) => S.debt / Math.max(60, S.lastRev);
-export const rateAt = (S: G, d: number) => (d > 0 ? 0.06 + (0.03 * d) / Math.max(60, S.lastRev) + S.co.mer.prem : 0);
+export const rateAt = (S: G, d: number) => (d > 0 ? 0.06 + (0.03 * d) / Math.max(60, S.lastRev) + S.co.mer.prem + mintRate(S).reduce((a, p) => a + p.v, 0) : 0);
 export const rate = (S: G) => rateAt(S, S.debt);
 export const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
 export const laneOf = (S: G, a: number, b: number) => S.lanes.find((l) => (l.a === a && l.b === b) || (l.a === b && l.b === a));
@@ -288,6 +289,7 @@ export function pressures(S: G, c: Sys, E?: Econ): Pressure[] {
   if (S.regime.type === 'assembly') push('Its deputies sit in your assembly', 1);
   for (const p of peoplePress(S, c)) push(p.t, p.v);
   if (COMMS[S.comms].gw) push(COMMS[S.comms].why, COMMS[S.comms].gw);
+  for (const p of inflPress(S)) push(p.t, p.v);
   if (RUNGS[c.rung].gw) push(`${RUNGS[c.rung].why} (${RUNGS[c.rung].name.toLowerCase()})`, RUNGS[c.rung].gw);
   if (c.gov.patron) push(`Governor allied with ${CO[c.gov.patron].short}`, (S.co[c.gov.patron].op - 50) / 50);
   if (c.by === 'mer' || c.by === 'ost') {
@@ -334,6 +336,7 @@ export function coPress(S: G, co: CoId): Pressure[] {
   if (ns) push('State monopolies shutting it out', -ns * I.care);
   if (holder(S, 'lanes') === co) { const n = RIVALS.filter((id) => S.neighbours[id].lanes).length; if (n) push(`Foreign traders pay tolls on its lanes (${n} ${n === 1 ? 'empire' : 'empires'})`, 0.5 * n); }
   for (const p of abroadPress(S, co)) push(p.t, p.v);
+  if (co === 'mer' && S.mint !== 'charter') push(S.mint === 'state' ? 'The state mint competes with its notes' : 'Private banks compete with it', S.mint === 'state' ? -0.5 : -1);
   if (co === 'mer' && S.debt > 0) push('You are a good client', 0.5);
   if (co === 'ost' && S.loans.length) push('You owe it money', 0.5);
   if (co === 'mer' && S.flags.council) push('Its seat on your council', 1);

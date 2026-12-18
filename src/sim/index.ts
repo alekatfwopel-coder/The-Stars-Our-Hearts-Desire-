@@ -25,4 +25,5 @@ export * from './obligations';
 export * from './comms';
 export * from './ties';
 export * from './abroad';
+export * from './mint';
 export { rand } from './rng';
