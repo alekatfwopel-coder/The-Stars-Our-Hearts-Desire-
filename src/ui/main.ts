@@ -1,6 +1,7 @@
 // Entry point: game loop, input handling and saving. Rendering lives in view.ts.
 import './style.css';
 import './hearth.css';
+import './atlas.css';
 import { seals } from './insignia';
 document.getElementById('crest')!.innerHTML = seals[0];
 import * as sim from '../sim';
@@ -25,7 +26,7 @@ function load(): GameState {
 function save() {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); for (const k of OLD_SAVE_KEYS) localStorage.removeItem(k); } catch { /* ignore */ }
 }
-function loadAuto(): Record<EventType, boolean> {
+function loadAuto(): V.UI['auto'] {
   const d: Record<EventType, boolean> = { petition: true, raid: true, unrest: true, secession: true, year: true, info: false };
   try { return { ...d, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') }; } catch { return d; }
 }
@@ -38,9 +39,8 @@ function saveGuide() { try { localStorage.setItem(GUIDE_KEY, JSON.stringify({ se
 let S = load();
 /** Every change to the game goes through a command, so it is recorded and the game can be replayed. */
 const cmd = (c: Command) => sim.run(S, c);
-const ui: V.UI = { tab: 'pet', sel: 0, cargo: { kit: false, gate: true }, bids: null, hideOver: false, ask: false, paused: true, speed: 1, auto: loadAuto(), ...loadGuide(), scrollTo: null, autoLock: localStorage.getItem(TIPS_KEY) === 'auto',
+const ui: V.UI = { tab: 'pet', open: false, sel: 0, cargo: { kit: false, gate: true }, bids: null, hideOver: false, ask: false, paused: true, speed: 1, auto: loadAuto(), ...loadGuide(), scrollTo: null, autoLock: localStorage.getItem(TIPS_KEY) === 'auto',
   attn: { pets: [], sys: [], year: false, flash: null }, view: { ...V.HOME_VIEW } };
-let nudged = false; // Resume was pressed once while a new petition was out of sight
 let panelDirty = true, pointerDown = false, lastPanel = 0, lastMap = 0, lastSave = S.day;
 
 let toastTimer = 0;
@@ -67,33 +67,46 @@ function renderTop() {
   put('stats', V.stats(S));
   put('map-bg', V.mapBg(S, ui));
   put('map-fg', V.map(S, ui, E));
-  put('hint', V.hint(S, ui));
-  put('glance', V.glance(S, ui));
-  $('pausedchip').hidden = !ui.paused || !!S.over;
+  put('alerts', V.alerts(S, ui));
+  $('map').dataset.layer = ui.layer ?? 'realm';
   const b = document.getElementById('books');
-  if (b && ui.tab === 'pol') b.innerHTML = V.books(E);
+  if (b && ui.open && ui.tab === 'pol' && ui.paper === 'books') b.innerHTML = V.books(E);
   return E;
 }
 function renderPanel(E = econ(S)) {
   ui.attn.pets = ui.attn.pets.filter((id) => S.pets.some((p) => p.id === id)); // answered ones stop glowing
-  $('panel').dataset.tab = ui.tab;
-  put('tabs', V.tabs(S, ui));
-  put('panel', V.panel(S, ui, E));
+  put('tabs', V.tabs(ui));
+  $('drawer').hidden = !ui.open;
+  if (ui.open) {
+    $('office').textContent = V.office(S, ui);
+    const pn = $('panel');
+    pn.dataset.tab = ui.tab;
+    put('panel', V.panel(S, ui, E));
+    if (ui.tab === 'pol') {
+      pn.querySelectorAll<HTMLElement>(':scope > [id]').forEach(child => { child.hidden = child.id !== ui.paper; });
+    }
+  }
   const md = $('modal');
   md.hidden = !(S.over && !ui.hideOver);
   if (!md.hidden) md.innerHTML = V.overModal(S);
   panelDirty = false;
   if (ui.scrollTo) { scrollPanel(ui.scrollTo); ui.scrollTo = null; }
 }
-/** Bring a card into view: inside the side panel when it scrolls on its own (wide screens), else the page. */
 function scrollPanel(id: string) {
   const el = document.getElementById(id), pn = $('panel');
-  if (id === 'top') { pn.scrollTop = 0;
-    if (matchMedia('(max-width:980px)').matches) $('tabs').scrollIntoView({ block: 'start' });
-    return; }
-  if (!el) return;
-  if (pn.scrollHeight > pn.clientHeight + 1) pn.scrollTo({ top: pn.scrollTop + el.getBoundingClientRect().top - pn.getBoundingClientRect().top - 8, behavior: 'smooth' });
-  else el.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  pn.scrollTop = el ? pn.scrollTop + el.getBoundingClientRect().top - pn.getBoundingClientRect().top - 8 : 0;
+}
+function openPanel(tab: V.Tab, target?: string) {
+  ui.open = true;
+  ui.tab = tab;
+  if (tab === 'pol') ui.paper = target ?? ui.paper ?? 'industries';
+  ui.scrollTo = tab === 'pol' ? 'top' : target ?? 'top';
+}
+function closePanel() {
+  ui.open = false;
+  ui.ask = false;
+  ui.scrollTo = null;
+  if ($('drawer').contains(document.activeElement)) $('map').focus();
 }
 function renderAll() { renderPanel(renderTop()); }
 
@@ -117,10 +130,15 @@ function frame(now: number) {
 }
 function drainEvents() {
   for (const e of S.events) {
+    // A quiet offer still waits in Council with its normal deadline and default outcome.
+    if (e.type === 'petition' && ui.auto.quietCharters && S.pets.some(p => p.id === e.ref && p.type === 'charter')) {
+      panelDirty = true;
+      continue;
+    }
     if (e.type !== 'info' || ui.auto.info) toast(e.t);
     if (ui.auto[e.type]) {
       ui.paused = true;
-      if (e.type === 'petition') { ui.tab = 'pet'; if (e.ref != null) ui.attn.pets.push(e.ref); }
+      if (e.type === 'petition' && e.ref != null) ui.attn.pets.push(e.ref);
       else if (e.type === 'year') ui.attn.year = true;
       else if (e.ref != null && e.type !== 'info') ui.attn.sys.push(e.ref);
     }
@@ -130,25 +148,9 @@ function drainEvents() {
 }
 
 /* ---------- pausing ---------- */
-/** Is this element at least partly visible, inside the side panel and the window? */
-function onScreen(el: Element | null) {
-  if (!el) return false;
-  const r = el.getBoundingClientRect(), p = $('panel').getBoundingClientRect();
-  return r.bottom > Math.max(0, p.top) && r.top < Math.min(innerHeight, p.bottom);
-}
-/**
- * Resume, unless a petition that paused the game hasn't been seen yet: then show it, glowing, and stay paused.
- * Pressing Resume again lets it wait on the desk.
- */
-function resume(): string | undefined {
-  const unseen = ui.attn.pets.filter((id) => !(ui.tab === 'pet' && onScreen(document.getElementById('pet-' + id))));
-  if (unseen.length && !nudged) {
-    nudged = true;
-    ui.tab = 'pet'; ui.attn.flash = unseen[0]; ui.scrollTo = 'pet-' + unseen[0];
-    return unseen.length > 1 ? `${unseen.length} new requests are waiting on your desk. Answer them, or press Resume again to let them wait.`
-      : 'A new request is waiting on your desk. Answer it, or press Resume again to let it wait.';
-  }
-  ui.paused = false; nudged = false;
+// Pending decisions keep their own notice until answered, even after resuming.
+function resume() {
+  ui.paused = false;
   ui.attn = { pets: [], sys: [], year: false, flash: null };
   return undefined;
 }
@@ -156,9 +158,6 @@ function togglePause() {
   if (!ui.paused) { ui.paused = true; return undefined; }
   return resume();
 }
-// Keep the side panel below the sticky top bar.
-new ResizeObserver(() => document.documentElement.style.setProperty('--toph', document.querySelector('header')!.offsetHeight + 'px')).observe(document.querySelector('header')!);
-
 /* ---------- the map's view: zoom and pan ---------- */
 const svg = $('map') as unknown as SVGSVGElement;
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -188,9 +187,17 @@ function zoomAt(f: number, mx: number, my: number) {
 function zoomCentre(f: number) { const v = ui.view; zoomAt(f, v.x + v.w / 2, v.y + (v.w * V.MAP_ASPECT) / 2); }
 /** Bring a world into view if it is off screen, keeping the zoom. */
 function reveal(id: number) {
-  const p = V.world(S, id), v = ui.view, h = v.w * V.MAP_ASPECT;
-  if (!p || (p.x > v.x + v.w * 0.08 && p.x < v.x + v.w * 0.92 && p.y > v.y + h * 0.08 && p.y < v.y + h * 0.92)) return;
-  v.x = p.x - v.w / 2; v.y = p.y - h / 2;
+  const p = V.world(S, id), v = ui.view, m = svg.getScreenCTM();
+  if (!p || !m) return;
+  const at = new DOMPoint(p.x, p.y).matrixTransform(m);
+  const frame = svg.getBoundingClientRect(), drawer = $('drawer').getBoundingClientRect();
+  const sheet = drawer.width >= frame.width - 24;
+  if (sheet && at.x > 0 && at.x < frame.right && at.y > frame.top && at.y < frame.bottom) return;
+  const right = sheet ? frame.right : drawer.left, bottom = sheet ? drawer.top : frame.bottom;
+  if (at.x > 110 && at.x < right - 60 && at.y > frame.top + 80 && at.y < bottom - 85) return;
+  // Pan only as much as needed to clear the inspector, without moving the other axis.
+  v.x += (at.x - clamp(at.x, sheet ? 60 : 140, right - 90)) / m.a;
+  v.y += (at.y - clamp(at.y, frame.top + 85, bottom - 85)) / m.d;
   setView();
 }
 svg.addEventListener('wheel', (e) => {
@@ -222,25 +229,24 @@ const A: Record<string, (d: Data) => string | undefined | void> = {
   speed: (d) => { ui.speed = +d.s!; return ui.paused ? resume() : undefined; },
   sel: (d) => {
     const i = +d.id!;
-    if (ui.sel !== i || ui.tab !== 'sys') ui.scrollTo = 'top';
     ui.attn.sys = ui.attn.sys.filter((x) => x !== i);
-    ui.sel = i; ui.tab = 'sys';
-    reveal(i);
+    ui.sel = i; openPanel('sys');
   },
   zoom: (d) => {
     if (d.z === 'in') zoomCentre(1 / 1.5);
     else if (d.z === 'out') zoomCentre(1.5);
     else { ui.view = d.z === 'home' ? { ...V.HOME_VIEW } : { x: REGION_BOX.x, y: REGION_BOX.y, w: REGION_BOX.w }; setView(); }
   },
-  atlas: () => { window.scrollTo({ top: 0 }); },
+  atlas: closePanel,
+  office: (d) => { if (ui.open && ui.tab === d.t) closePanel(); else openPanel(d.t as V.Tab); },
   layer: (d) => { ui.layer = d.layer as V.UI['layer']; },
   voice: (d) => { ui.voice = d.voice as V.UI['voice']; },
-  tab: (d) => { ui.tab = d.t as V.Tab; ui.scrollTo = d.f ?? 'top'; },
+  tab: (d) => { openPanel(d.t as V.Tab, d.f); },
   hintok: (d) => { ui.seen.push(d.h!); saveGuide(); },
   hintgo: (d) => {
     ui.seen.push(d.h!); saveGuide();
-    ui.tab = d.t as V.Tab; ui.scrollTo = d.f ?? 'top';
-    if (d.id) { ui.sel = +d.id; reveal(ui.sel); }
+    openPanel(d.t as V.Tab, d.f);
+    if (d.id) ui.sel = +d.id;
   },
   hintoff: () => { ui.hints = false; saveGuide(); return 'Hints are off. You can turn them back on under Journal.'; },
   hintsagain: () => { ui.seen = []; ui.hints = true; saveGuide(); return 'Hints will appear again as they become relevant.'; },
@@ -292,8 +298,10 @@ const A: Record<string, (d: Data) => string | undefined | void> = {
   abolish: (d) => cmd({ type: 'abolish', p: d.p as ProgKey }),
   ask: () => { ui.ask = true; },
   noreset: () => { ui.ask = false; },
-  reset: () => { S = freshGame(); ui.bids = null; ui.ask = false; ui.hideOver = false; ui.paused = true; ui.tab = 'pet'; ui.sel = 0; lastSave = 0; },
-  view: () => { ui.hideOver = true; },
+  reset: () => { S = freshGame(); ui.bids = null; ui.ask = false; ui.hideOver = false; ui.paused = true; closePanel(); ui.tab = 'pet'; ui.sel = 0; ui.paper = undefined;
+    ui.attn = { pets: [], sys: [], year: false, flash: null };
+    ui.view = { ...V.HOME_VIEW }; setView(); lastSave = 0; },
+  view: () => { ui.hideOver = true; closePanel(); },
 };
 function act(el: HTMLElement) {
   const fn = A[el.dataset.a!];
@@ -303,6 +311,8 @@ function act(el: HTMLElement) {
   save();
   panelDirty = true;
   renderAll();
+  if (ui.open && ui.tab === 'sys' && ['sel','hintgo'].includes(el.dataset.a!)) reveal(ui.sel);
+  if (el.matches('button') && el.matches(':focus') && !el.matches(':focus-visible')) el.blur();
 }
 document.addEventListener('pointerdown', () => { pointerDown = true; });
 document.addEventListener('pointerup', () => { pointerDown = false; });
@@ -312,12 +322,16 @@ document.addEventListener('click', (e) => {
   if (dragged) return;
   const t = (e.target as Element).closest<HTMLElement>('[data-a]');
   if (t && !(t as HTMLButtonElement).disabled) act(t);
+  else if (!t && ui.open && svg.contains(e.target as Node)) { closePanel(); renderAll(); }
 });
 document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && ui.open && !document.querySelector('.ttip.locked') && $('modal').hidden) {
+    closePanel(); renderAll(); return;
+  }
   const t = e.target as HTMLElement;
   if ((e.key === 'Enter' || e.key === ' ') && t.classList?.contains('sys')) { e.preventDefault(); act(t); return; }
   const inField = t instanceof HTMLInputElement || t instanceof HTMLButtonElement;
-  if (e.key === ' ' && !inField && !S.over) { e.preventDefault(); const m = togglePause(); if (m) toast(m); panelDirty = true; renderAll(); }
+  if (e.key === ' ' && !inField && !S.over) { e.preventDefault(); togglePause(); panelDirty = true; renderAll(); }
   if (['1', '2', '3'].includes(e.key) && !(t instanceof HTMLInputElement)) { ui.speed = [1, 2, 4][+e.key - 1]; renderAll(); }
 });
 document.addEventListener('input', (e) => {
@@ -341,7 +355,7 @@ document.addEventListener('change', (e) => {
   if (el.dataset?.tiplock) { ui.autoLock = el.checked; try { localStorage.setItem(TIPS_KEY, el.checked ? 'auto' : 'wheel'); } catch { /* ignore */ } }
   if (el.dataset?.guide) { ui.hints = el.checked; saveGuide(); panelDirty = true; }
   if (el.dataset?.auto) {
-    ui.auto[el.dataset.auto as EventType] = el.checked;
+    ui.auto[el.dataset.auto as keyof V.UI['auto']] = el.checked;
     try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(ui.auto)); } catch { /* ignore */ }
   }
 });

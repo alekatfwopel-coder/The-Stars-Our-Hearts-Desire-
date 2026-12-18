@@ -122,7 +122,7 @@ describe('simulation', () => {
       const r = playGame(BOTS[name], 99);
       expect(r.result).toBeTruthy();
       expect(Number.isFinite(r.score)).toBe(true);
-    });
+    }, 30_000); // A 30-year campaign can take more than five seconds on CI.
   }
 
   it('charters go to the company you choose and pay you its share', () => {
