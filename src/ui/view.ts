@@ -6,7 +6,7 @@ import {
   levyStr, mercStr, militia, negChance, pirPress, pirateBase, patrolReport, pressures, rate, restoreOdds, sumP, sys, yearOf, PETITIONS,
   FOUNDER, COLONISTS, COLONY_COST, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, voyage, BOND_BLOCK, BOND_YEARS, OST_LOAN, OST_YEARS, bondCost, bondRate, bondRoom, creditPress, debtService, instalment, ostCost, ostRate, ostRefusal, totalDebt,
   EMPIRES, HOME, REALM, midName, REALM_LANES, DARK_LANES, REGION_BOX, realmWorld, worldsOf, foreignColonies, foreignWorld, currentWorld, canTrade, tradeIncome, dispatchCost, outlook, relPress, POLICY, others, tie, borders, foreignTariff, tariffOnYou, BRANCHES, abroadIncome, tradesIn, canNap, canOpenLanes, transit, LANES_AT, NAP_AT, NAP_COST,
-  COMMS, COMMS_LIST, COMMS_COST, COMMS_LOCK, commsBlock,
+  COMMS, COMMS_LIST, COMMS_COST, COMMS_LOCK, commsBlock, FUEL, FUEL_LIST, FUEL_COST, FUEL_LOCK, fuelBlock,
   MINT, MINT_LIST, MINT_COST, MINT_LOCK, PRINT_STEP, PRINT_MAX, INFL_PER_CR, mintBlock, printBlock, printed,
   OBLS, IMPOSABLE, EMIG, EMIGS, EMIG_COST, EMIG_LOCK, emigBlock,
   RUNGS, INTEGRATE_COST, appointsGov, art, integrateBlock, looser, mayImpose, tighter,
@@ -338,7 +338,7 @@ function desk(S: GameState, ui: UI) {
 }
 
 const RL: Record<string, string> = { customs: 'Treaty receipts', core: 'Core taxes at Hearth', duty: 'Trade duties', head: 'Head tax', mono: 'Shipyard monopoly fees', arms: 'State arms sales', tolls: 'State lane tolls', fees_mer: 'Charter fees from Meridian', fees_ost: 'Charter fees from House Ostrevan', outposts: 'State outposts', tribute: 'Tribute from conquered worlds' };
-const CL: Record<string, string> = { campaign: 'Campaign', indemnity: 'Indemnities', infrastructure: 'Frontier and port upkeep', fleet: 'Fleet upkeep', supply: 'Blockade supply', lanes: 'Lane administration', yards: 'Running state shipyards', arsenal: 'Running state arsenals', interest: 'Interest to Meridian', advance: 'Repaying advances (at year end)', programs: 'Programs', ostrevan: 'Ostrevan loans', bonds: 'Bond interest', settlers: 'Colony support', garrison: 'Garrisons on conquered worlds' };
+const CL: Record<string, string> = { campaign: 'Campaign', indemnity: 'Indemnities', infrastructure: 'Frontier and port upkeep', fleet: 'Fleet upkeep', supply: 'Blockade supply', lanes: 'Lane administration', yards: 'Running state shipyards', arsenal: 'Running state arsenals', interest: 'Interest to Meridian', advance: 'Repaying advances (at year end)', programs: 'Programs', ostrevan: 'Ostrevan loans', bonds: 'Bond interest', settlers: 'Colony support', garrison: 'Garrisons on conquered worlds', depots: 'Running state fuel depots' };
 export function books(E: Econ) {
   const rv = Object.entries(E.rev).filter((x) => x[1] >= 0.5), cs = Object.entries(E.cost).filter((x) => x[1] >= 0.5);
   const mx = Math.max(1, ...rv.map((x) => x[1]), ...cs.map((x) => x[1]));
@@ -468,7 +468,7 @@ function policy(S: GameState, ui: UI, E: Econ) {
       }).join('')}</div>
       <p class="small">${lk(IND_INFO[k][S.ind[k]])}</p>${held}${ui.bids === k ? bids(S, k) : ''}</div>`;
   }).join('');
-  return `<div class="card" id="industries"><h3>Who runs what</h3><p class="small" style="margin-top:0">Monopolies are hard to change. Making an open market a monopoly takes great political effort; giving up a state monopoly is cheaper, but winning it back is hard. After a change, an industry stays as it is for ${LOCK_YEARS} years. Charters run ${CHARTER_YEARS} years; when one runs out you can renew it, give it to the other company or open the market without spending authority.</p>${ind}${emigration(S)}${relays(S)}${mint(S)}</div>
+  return `<div class="card" id="industries"><h3>Who runs what</h3><p class="small" style="margin-top:0">Monopolies are hard to change. Making an open market a monopoly takes great political effort; giving up a state monopoly is cheaper, but winning it back is hard. After a change, an industry stays as it is for ${LOCK_YEARS} years. Charters run ${CHARTER_YEARS} years; when one runs out you can renew it, give it to the other company or open the market without spending authority.</p>${ind}${emigration(S)}${relays(S)}${depots(S)}${mint(S)}</div>
   <div class="card" id="rates"><h3>Rates</h3>
     <div class="rl"><label for="tariff" class="tt" data-tip="t:tariff">Tariff on trade</label><b id="tariffV">${S.tariff}%</b></div><input type="range" id="tariff" data-in="tariff" min="0" max="${tariffCap(S)}" step="1" value="${S.tariff}">${tariffCap(S) < 30 ? `<p class="small">A lost war's terms cap your tariff at ${tariffCap(S)}% until year ${Math.floor(S.flags.tariffCapUntil / YEAR) + 1}.</p>` : ''}
     <div class="rl"><label for="toll" class="tt" data-tip="t:toll">Toll on state lanes</label><b id="tollV">${S.toll}%</b></div><input type="range" id="toll" data-in="toll" min="0" max="30" step="1" value="${S.toll}">
@@ -488,6 +488,14 @@ function mint(S: GameState) {
     <p class="small">${lk(MINT[S.mint].desc)} After a change it stays for ${MINT_LOCK} years.</p>
     ${S.mint === 'state' ? `<div class="btns"><button data-a="print" data-tip="t:inflation"${dis(!!pb)}${pb ? ` title="${esc(pb)}"` : ''}>Print ${PRINT_STEP} cr (+${r1(PRINT_STEP * INFL_PER_CR)}% inflation)</button><span class="small">${printed(S)} of ${PRINT_MAX} cr printed this year</span></div>` : ''}
     ${S.infl >= 0.1 ? `<p class="small tt" data-tip="t:inflation">Inflation ${r1(S.infl)}%: half of it will be gone next year.</p>` : ''}</div>`;
+}
+
+/** The fuel sector: who runs the depots that fuel warships. */
+function depots(S: GameState) {
+  const cd = (S.flags.fuelNext ?? 0) - S.day;
+  return `<div class="ind"><div class="h"><b class="tt" data-tip="t:fuel">Fuel</b><span class="small" style="margin:0">${cd > 0 ? `Can change again in ${cd > YEAR ? `${Math.ceil(cd / YEAR)} years` : days(cd)}` : ''}</span></div>
+    <div class="seg" role="group" aria-label="Fuel">${FUEL_LIST.map((m) => `<button data-a="fuel" data-to="${m}" data-tip="t:fuel_${m}" aria-pressed="${S.fuel === m}"${dis(S.fuel !== m && !!fuelBlock(S, m))}>${FUEL[m].name}${S.fuel === m ? '' : `<small>${FUEL_COST} authority</small>`}</button>`).join('')}</div>
+    <p class="small">${lk(FUEL[S.fuel].desc)} After a change it stays for ${FUEL_LOCK} years.</p></div>`;
 }
 
 /** The communications sector: who runs the news relays. */

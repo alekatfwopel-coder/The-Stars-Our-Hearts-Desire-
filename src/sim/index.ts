@@ -28,4 +28,5 @@ export * from './abroad';
 export * from './mint';
 export * from './antar';
 export * from './conquest';
+export * from './fuel';
 export { rand } from './rng';

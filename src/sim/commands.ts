@@ -10,6 +10,7 @@ import { borrowOst, issueBonds, redeem } from './credit';
 import { OVERFLOWS, settleSpending, type Overflow } from './overflow';
 import { concede, declare, hireEscort, offerPeace } from './war';
 import { setGarrison } from './conquest';
+import { setFuel, type Fuel } from './fuel';
 import { diplomacy, type DiplomaticOrder } from './diplomacy';
 import type { Rival } from './neighbours';
 import { newGame } from './data';
@@ -29,6 +30,7 @@ const HANDLERS = {
   concede: (S: G) => concede(S),
   peace: (S: G) => offerPeace(S),
   garrison: (S: G, a: { id: number }) => setGarrison(S, a.id),
+  fuel: (S: G, a: { to: Fuel }) => setFuel(S, a.to),
   escort: (S: G, a: { co: CoId }) => hireEscort(S, a.co),
   diplomacy: (S: G, a: { id: Rival; order: DiplomaticOrder }) => diplomacy(S, a.id, a.order),
   industry: (S: G, a: { k: IndKey; mode: Mode }) => setIndustry(S, a.k, a.mode),

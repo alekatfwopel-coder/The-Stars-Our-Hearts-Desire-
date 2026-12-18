@@ -12,6 +12,7 @@ import type { Regime } from './government';
 import type { Rung } from './autonomy';
 import type { Emig } from './migration';
 import type { Comms } from './comms';
+import type { Fuel } from './fuel';
 
 export type Obl = 'duty' | 'head' | 'levy' | 'mono' | 'creed' | 'aid' | 'courts' | 'appoint';
 /** Obligations you impose colony by colony (the rest follow your realm-wide policy, or the compact alone). */
@@ -137,9 +138,10 @@ export interface Loan { id: number; left: number; rate: number; pay: number; day
 export interface Bond { id: number; amt: number; rate: number; due: number; day: number }
 
 export interface GameState {
-  v: 38;
+  v: 39;
   player: EmpId;
   comms: Comms;
+  fuel: Fuel;                // who runs the fuel depots (fuel.ts)
   mint: Mode;                // who issues money and lends it: a state mint, a chartered bank (Meridian) or private banks (mint.ts)
   infl: number;              // inflation, percent a year, from printing money              // who runs the news relays (comms.ts)
   emig: Emig;                // emigration policy: who may leave, and where they go (migration.ts)
@@ -212,5 +214,5 @@ export interface Econ {
 }
 export type CoIncome = Record<'base' | 'ships' | 'arms' | 'tolls' | 'works' | 'colonies' | 'abroad', number>;
 export type RevKey = 'customs' | 'core' | 'duty' | 'head' | 'mono' | 'arms' | 'tolls' | 'fees_mer' | 'fees_ost' | 'outposts' | 'tribute';
-export type CostKey = 'campaign' | 'indemnity' | 'infrastructure' | 'supply' | 'fleet' | 'lanes' | 'yards' | 'arsenal' | 'interest' | 'advance' | 'programs' | 'ostrevan' | 'bonds' | 'settlers' | 'garrison';
+export type CostKey = 'campaign' | 'indemnity' | 'infrastructure' | 'supply' | 'fleet' | 'lanes' | 'yards' | 'arsenal' | 'interest' | 'advance' | 'programs' | 'ostrevan' | 'bonds' | 'settlers' | 'garrison' | 'depots';
 export interface Pressure { t: string; v: number }

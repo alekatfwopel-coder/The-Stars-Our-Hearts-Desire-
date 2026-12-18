@@ -10,7 +10,7 @@ import { claimProd } from './claims';
 import { startRegime } from './government';
 import { startTies } from './ties';
 
-export const SAVE_VERSION = 38;
+export const SAVE_VERSION = 39;
 
 type Raw = Record<string, unknown> & { v: number };
 
@@ -83,6 +83,8 @@ const MIGRATIONS: Record<number, (s: Raw) => void> = {
   // v36: forces with their own commanders. A war in progress has hired no company fleets and fought no battle yet on record.
   // v37: governments remember the wrongs they go to war over; wars record their cause and the loser's terms.
   // v38: occupation and conquest. No world has been taken in war yet, and no war holds any.
+  // v39: the fuel sector (Meridian has always run the depots) and war weariness, which counts from the day a war began.
+  38: (s) => { s.fuel = 'company'; if (s.war) (s.war as { since: number }).since = s.day as number; },
   37: (s) => {
     for (const x of s.sys as Sys[]) Object.assign(x, { taken: -1, garrison: false });
     if (s.war) (s.war as { held: number[] }).held = [];

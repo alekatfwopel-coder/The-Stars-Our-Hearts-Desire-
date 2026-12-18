@@ -24,6 +24,7 @@ import { CREED_REBELS, courtsYear, emergencyAid } from './obligations';
 import { mintYear } from './mint';
 import { beaconLit, breed } from './antar';
 import { COMMS } from './comms';
+import { FUEL } from './fuel';
 import { pickIndex, rand } from './rng';
 import type { Econ, GameState as G, IndKey } from './types';
 
@@ -73,7 +74,7 @@ function colonyStep(S: G, E: Econ, dt: number) {
     const d = sumP(pressures(S, c, E));
     c.trend = d;
     c.gw = clamp(c.gw + d * dt, 0, 100);
-    if (c.gw < 30) c.rebels += ((30 - c.gw) / 10) * rebF * (c.rung === 'puppet' ? 0.5 : 1) * (imposed(S, c, 'creed') ? CREED_REBELS : 1) * COMMS[S.comms].rebels * dt;
+    if (c.gw < 30) c.rebels += ((30 - c.gw) / 10) * rebF * (c.rung === 'puppet' ? 0.5 : 1) * (imposed(S, c, 'creed') ? CREED_REBELS : 1) * COMMS[S.comms].rebels * FUEL[S.fuel].rebels * dt;
     else c.rebels = Math.max(0, c.rebels - 0.5 * dt);
     const guard = (fleetAt(S) === c.id ? fleetStr(S) : 0) + garrisonAt(c);
     if (c.gw <= 10 && c.rebels + militia(S, c) * 0.5 > guard + 3) {
