@@ -2,7 +2,7 @@
 // month of game time. They are deliberately simple: the point is to catch a
 // single strategy becoming dominant, not to play well. Like the player, they act only through commands (run).
 import {
-  avail, bid, gateBlock, GATE_COST, BOND_BLOCK, bondRoom, chartersOf, COLONY_COST, OST_LOAN, ostRefusal, PROG, voyage, newGame, advance, rival, run, score, YEAR, type CoId, type GameState, type IndKey, type Petition,
+  avail, bid, openWorld, totalDebt, gateBlock, GATE_COST, BOND_BLOCK, bondRoom, chartersOf, COLONY_COST, OST_LOAN, ostRefusal, PROG, voyage, newGame, advance, rival, run, score, YEAR, type CoId, type GameState, type IndKey, type Petition,
 } from '../src/sim';
 
 export type Bot = (S: GameState) => void;
@@ -13,10 +13,10 @@ const program = (S: GameState, p: 'welfare' | 'industry') => { if (!S.progs[p] &
  * Found colonies on unsettled worlds, up to `max`, one expedition at a time. Raises the money from the reserve,
  * then treasury bonds, then House Ostrevan, then Meridian.
  */
-const settle = (S: GameState, max: number) => {
-  const wild = S.sys.filter((s) => s.k === 'wild'), founded = S.sys.filter((s) => s.found >= 0).length;
-  if (founded >= max || wild.some((s) => s.found >= 0)) return;
-  const to = wild.sort((a, b) => voyage(S, a.id) - voyage(S, b.id))[0];
+const settle = (S: GameState, max: number, claims = false) => {
+  const founded = S.sys.filter((s) => s.found >= 0 && s.by === 'state').length;
+  if (founded >= max || S.voyages.some((v) => v.by === 'state' && v.cargo.col)) return;
+  const to = S.sys.filter((s) => (claims ? openWorld(S, s) : s.k === 'wild' && s.found < 0)).sort((a, b) => voyage(S, a.id) - voyage(S, b.id))[0];
   if (!to) return;
   const need = () => COLONY_COST + GATE_COST - avail(S);
   if (Math.floor(S.reserve) + bondRoom(S) + (ostRefusal(S) ? 0 : OST_LOAN) + 300 < need()) return;
@@ -77,6 +77,21 @@ export const BOTS: Record<string, Bot> = {
   },
 
   /**
+   * Grows as fast as it can: opens every market, colonization too, so companies and free settlers found colonies
+   * alongside its own; founds colonies on the frontier and then on other empires' claims within reach, while its debts
+   * stay below a year's revenue; puts unspent budget toward debt; and invites free settlements to join.
+   */
+  expander: (S) => {
+    opener(S, ['ships', 'arms', 'lanes', 'colonies']);
+    if (S.overflow !== 'debt') run(S, { type: 'overflow', to: 'debt' });
+    if (totalDebt(S) < S.lastRev) settle(S, 99, true);
+    const free = S.sys.find((s) => s.unaligned && !s.sec); // and invites free settlements to join
+    if (free && !S.pets.some((p) => p.type === 'accession')) run(S, { type: 'accession', id: free.id });
+    const low = lowest(S);
+    if (low && low.gw < 40 && avail(S) >= 40) run(S, { type: 'grant', id: low.id });
+  },
+
+  /**
    * Plays the two companies against each other: splits the charters between them, gives a charter that comes up
    * for renewal to the rival when the holder has more than its share, and refuses Meridian's political demands.
    */
@@ -114,5 +129,5 @@ export function playGame(bot: Bot, seed: number) {
     advance(S, 30);
     S.events.length = 0;
   }
-  return { result: S.over!.t, ...score(S), years: Math.round(S.day / YEAR) };
+  return { result: S.over!.t, ...score(S), years: Math.round(S.day / YEAR), worlds: S.sys.filter((s) => s.owner === S.player).length, colonies: S.ind.colonies };
 }

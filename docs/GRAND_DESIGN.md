@@ -324,7 +324,7 @@ Each phase ends with a complete, balanced, playable game. Phases are in order, b
 | 0 | Prototype | **Done.** One cluster, one empire, one company, three industries, pirates, 30 years. |
 | 1 | Prove the core | **Built; waiting on playtests.** The same slice, fun and readable for a new player, with two companies bidding for charters. New interface (#32). |
 | 2 | Foundations for scale | **Built** (#6, #20, #37, #38). The same game on a data model that can hold many empires, races and a big map. |
-| 3 | Expansion and the lane network | **Started** (frontier worlds, the Old Trunk, colonization as a sector, free settlers, colony ships and gateways). Lane decay; a game grows from a few worlds to twenty or more. |
+| 3 | Expansion and the lane network | **Built** (#20–#22, #27, #36, #39–#41). Frontier worlds, the Old Trunk, colonization as a sector, free settlers, colony ships and gateways, lane upkeep and decay, other empires' claims; a game grows from a few worlds to twenty or more. |
 | 4 | Politics at home | **Started** (assembly consent, governors' projects and patrons, Meridian's bargaining). Government types, power blocs, leaders, more obligations, the ladder of autonomy. |
 | 5 | Neighbours | **Started** (neighbours that grow and settle, embassies, trade treaties). Rival AI empires in peace: borders, trade, treaties, companies crossing borders. The Antar as a full race. |
 | 6 | War | **Started** (supply at the Maw, limited border wars). Fleets by ownership, supply, battles, occupation, peace treaties, conquered compacts. |
@@ -368,7 +368,7 @@ Each phase ends with a complete, balanced, playable game. Phases are in order, b
 
 ### Phase 3: expansion and the lane network
 Colony ships with cargo slots and gateways (built, #36); founding colonies; lane upkeep, decay and dark lanes (built, #39); colonization as a monopolisable sector; founding compacts that depend on who founded the colony.
-**Done when:** a game grows from a few worlds to twenty or more, and state, charter and open colonization are all viable in the balance check.
+**Done when:** a game grows from a few worlds to twenty or more, and state, charter and open colonization are all viable in the balance check. *Met (2026-12-18, #41): the balance check now reports the worlds each strategy holds and how it ran colonization, and fails unless each of state, charter and open colonization has a viable strategy and the new expander bot grows a realm of twenty worlds. The expander holds 20 to 21 worlds after 30 years, from 8 at the start. Twenty worlds in 30 years takes everything: open colonization, the companies and free settlers, and claims; longer games (phase 7) will leave more room.*
 *Started early (#20–#22, #27):* seven unsettled frontier worlds between your realm and your neighbours, so colonization is valued on a map that looks like the final one; a lightly settled start with few lit lanes and one dark highway; free settlers who must be negotiated with and company expeditions with private backers; colony ships with slots, and lanes grown from gateways (#36).
 
 ### Phase 4: politics at home
@@ -443,6 +443,8 @@ What comes:
 | 2026-12-18 | Colonization costs an absurd amount; debt and credit are built to pay for it | Forces the player into the system of debt and credit, so whom you owe becomes a political choice. |
 | 2026-12-18 | Rising expectations for colonies and companies | Playtests showed the game getting easier with time. |
 | 2026-12-18 | Population groups store shares of a world's population; moods are computed, not stored (#37) | Growth code stays as it was, and moods can never drift from their causes. Moods drive goodwill from phase 4. |
+| 2026-12-18 | Lanes need upkeep; unpaid lanes decay and go dark (#39) | The owner's rule from the founding conversation; makes who owns the network matter after it is built. |
+| 2026-12-18 | Colonists may settle other empires' empty claims within 400 of a world you hold (#40) | The map held only 19 worlds you could ever own; reach that grows with the realm keeps the frontier first. |
 | 2026-12-18 | The whole region is one list of systems with owners; foreign worlds keep the regional model for now (#38) | Phase 2 asks for the data model, not new rules. Phase 5 moves the other empires onto the colony rules and commands. |
 | 2026-12-18 | No dark-lane network; one dark highway only (the Old Trunk) | Empires should build their own paths, like railroads. A full network of old lanes would just be retraced every game. |
 | 2026-12-18 | The region starts lightly settled and short of lanes: your realm has three colonies, each empire a capital and a few worlds, and most claimed worlds lie empty since the Sundering | The owner's call, so that colonization plays a bigger role. |

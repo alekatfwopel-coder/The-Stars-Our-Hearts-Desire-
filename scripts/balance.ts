@@ -4,7 +4,7 @@
 import { BOTS, playGame } from './bots';
 
 const SEEDS = [11, 22, 33, 44, 55, 66];
-const rows: { bot: string; mean: number; min: number; max: number; survived: number; results: string[] }[] = [];
+const rows: { bot: string; mean: number; min: number; max: number; survived: number; worlds: number; most: number; modes: string[]; results: string[] }[] = [];
 
 for (const [name, bot] of Object.entries(BOTS)) {
   const games = SEEDS.map((s) => playGame(bot, s));
@@ -15,22 +15,29 @@ for (const [name, bot] of Object.entries(BOTS)) {
     min: Math.min(...scores),
     max: Math.max(...scores),
     survived: games.filter((g) => !/breaks apart|Company/.test(g.result)).length,
+    worlds: Math.round(games.reduce((a, g) => a + g.worlds, 0) / games.length),
+    most: Math.max(...games.map((g) => g.worlds)),
+    modes: [...new Set(games.map((g) => g.colonies))],
     results: games.map((g) => `${g.result} (yr ${g.years})`),
   });
 }
 
 console.log('\nBalance report (mean score over', SEEDS.length, 'seeds)\n');
-console.log('bot'.padEnd(12), 'mean'.padStart(6), 'min'.padStart(6), 'max'.padStart(6), ' survived');
-for (const r of rows) console.log(r.bot.padEnd(12), String(r.mean).padStart(6), String(r.min).padStart(6), String(r.max).padStart(6), `  ${r.survived}/${SEEDS.length}`);
+// worlds: the worlds your realm holds at the end (capital, colonies, outposts), on average and at most. colonization: how it ended up run.
+console.log('bot'.padEnd(12), 'mean'.padStart(6), 'min'.padStart(6), 'max'.padStart(6), ' survived', ' worlds', ' colonization');
+for (const r of rows) console.log(r.bot.padEnd(12), String(r.mean).padStart(6), String(r.min).padStart(6), String(r.max).padStart(6), `  ${r.survived}/${SEEDS.length}    `, `${r.worlds}–${r.most}`.padEnd(6), r.modes.join(', '));
 
 const by = Object.fromEntries(rows.map((r) => [r.bot, r]));
-const VIABLE = ['charterer', 'statist', 'liberal', 'broker', 'settler'];
+const VIABLE = ['charterer', 'statist', 'liberal', 'broker', 'settler', 'expander'];
 const viable = VIABLE.map((b) => by[b].mean).sort((a, b) => b - a);
 const problems: string[] = [];
 if (viable[0] > viable[1] * 1.35) problems.push(`One viable strategy dominates: best ${viable[0]} vs next ${viable[1]} (limit 1.35x).`);
 for (const b of VIABLE) if (by[b].survived < 4) problems.push(`The ${b} strategy should be viable, but it survived only ${by[b].survived} of ${SEEDS.length} games.`);
 if (by.passive.survived > 1) problems.push('Doing nothing should lose, but the passive bot survived.');
 if (by.greedy.mean > viable[viable.length - 1]) problems.push('Squeezing everyone should not beat a viable strategy.');
+// Phase 3: state, charter and open colonization must each be viable, and a realm must be able to grow past twenty worlds.
+for (const m of ['state', 'charter', 'open']) if (!VIABLE.some((b) => by[b].survived >= 4 && by[b].modes.every((x) => x === m))) problems.push(`No viable strategy runs colonization as ${m}.`);
+if (by.expander.most < 20) problems.push(`The expander should grow a realm of twenty worlds, but reached only ${by.expander.most}.`);
 
 if (problems.length) {
   console.error('\nBALANCE PROBLEMS:\n- ' + problems.join('\n- '));
