@@ -268,7 +268,7 @@ export const PETITIONS: Record<string, (S: G, p: PetitionParams) => PetitionView
       who: CO.mer.name, k: 'mer', title: 'A seat at the table',
       text: 'Meridian now carries much of the cluster on its books. It asks for a permanent seat on your governing council.',
       opts: [
-        { l: 'Give Meridian a seat', h: 'Meridian opinion +20 · you gain 10 less authority a year · taking an industry from a company costs 20 more', f: () => { S.flags.council = 1; coOp(S, 'mer', 20); note(S, 'Meridian now sits on your governing council.', 'bad'); } },
+        { l: 'Give Meridian a seat', h: 'Meridian opinion +20 · the Chancery turns against you (support −5 a year) · taking an industry from a company costs 20 more', f: () => { S.flags.council = 1; coOp(S, 'mer', 20); note(S, 'Meridian now sits on your governing council.', 'bad'); } },
         { l: 'Refuse', h: strong ? 'Meridian −15 · every colony −3' : 'Meridian opinion −15', f: () => {
           S.flags.hearing = S.day + YEAR;
           S.flags.councilNext = S.day + 8 * YEAR;

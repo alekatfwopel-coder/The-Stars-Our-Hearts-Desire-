@@ -363,19 +363,6 @@ export function pirPress(S: G, E: Econ): Pressure[] {
   return L;
 }
 
-/** How your authority will change at the end of this year, and why. */
-export function authPress(S: G): Pressure[] {
-  const lv = live(S), avg = lv.reduce((a, c) => a + c.gw, 0) / Math.max(1, lv.length), L: Pressure[] = [{ t: 'The ordinary business of government', v: 10 }];
-  if (avg >= 60) L.push({ t: 'Colonies are content (average goodwill 60 or more)', v: 10 });
-  const low = lv.filter((c) => c.gw < 25);
-  if (low.length) L.push({ t: `Unrest in ${low.map((c) => c.name).join(', ')}`, v: -10 });
-  if (S.day < S.flags.observerUntil) L.push({ t: 'Meridian council observer', v: -5 });
-  if (S.flags.council) L.push({ t: "Meridian's seat on your council", v: -10 });
-  const pr = Math.round(10 * progE(S, 'propaganda'));
-  if (pr) L.push({ t: 'The Public information office', v: pr });
-  return L;
-}
-
 /** The interest rate on your debt, broken down (fractions per year). */
 export function ratePress(S: G): Pressure[] {
   if (S.debt <= 0) return [];

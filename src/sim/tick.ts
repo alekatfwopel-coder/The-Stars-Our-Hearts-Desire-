@@ -3,7 +3,7 @@
 // and petitions act monthly; the budget rolls over yearly.
 import { BOND_YEARS, CO, CO_COLONY_CASH, FOUNDING, CO_COLONY_COST, COS, FLEET_SPEED, SETTLER_CHANCE, FRONTIER, FRONTIER_POP, PETITION_DAYS, PROG_CREEP, RENEW_NOTICE, YEAR, AUTH_MAX } from './data';
 import {
-  addLane, atMaw, pirateBase, raidsPerYear, armsFactor, authPress, clamp, coOp, coPress, consentPress, cols, dist, econ, emit, fleetAt, fleetStr, holder, innov, laneOf, led, lev,
+  addLane, atMaw, pirateBase, raidsPerYear, armsFactor, clamp, coOp, coPress, consentPress, cols, dist, econ, emit, fleetAt, fleetStr, holder, innov, laneOf, led, lev,
   militia, note, pirPress, pressures, progE, score, sumP, sys, voyage, yearOf,
 } from './core';
 import { expirePetitions, addPetition, maybePetition } from './petitions';
@@ -17,6 +17,7 @@ import { localProjects } from './governors';
 import { openWorld } from './claims';
 import { bestRelight, laneYear, RELIGHT_COST } from './lanes';
 import { creditFrozen, land } from './actions';
+import { authPress, politicsYear } from './government';
 import { pickIndex, rand } from './rng';
 import type { Econ, GameState as G, IndKey } from './types';
 
@@ -235,6 +236,7 @@ function yearEnd(S: G) {
   }
   localProjects(S);
   S.auth = clamp(S.auth + sumP(authPress(S)), 0, AUTH_MAX);
+  politicsYear(S);
   for (const P of Object.values(S.progs)) P!.over *= 1 + PROG_CREEP; // bureaucratic creep
   settleSpending(S);
   for (const P of Object.values(S.progs)) delete P!.bonus; // last year's extra funding is spent

@@ -327,6 +327,7 @@ export function assault(S: G): Msg {
   const before = S.pir.str, win = rand(S) < assaultOdds(S), F = S.fleet;
   if (win) {
     S.pir.str = 1;
+    S.flags.navyWon = S.day + YEAR;
     const lost = Math.floor(F.ships.length * 0.15);
     F.ships.splice(0, lost);
     const v = Math.round(Math.min(8, before));
@@ -337,6 +338,7 @@ export function assault(S: G): Msg {
   const lost = Math.min(F.ships.length, Math.max(1, Math.round(F.ships.length * 0.4)));
   F.ships.splice(0, lost);
   S.pir.str *= 0.8;
+  S.flags.navyLost = S.day + YEAR;
   note(S, `The assault on the Maw failed. ${lost} warship${lost > 1 ? 's' : ''} lost.`, 'bad');
   return 'The assault failed.';
 }
