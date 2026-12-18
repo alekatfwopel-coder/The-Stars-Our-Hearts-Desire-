@@ -178,8 +178,11 @@ function grow(W: RealmWorld[], e: EmpId) {
 }
 const byCapital = (W: RealmWorld[]) => [...W.filter((r) => r.cap), ...W.filter((r) => !r.cap)];
 const EMP_IDS = Object.keys(EMPIRES) as EmpId[];
-/** How many lanes each empire still keeps lit, nearest its capital first. The Sundering left everyone short of lanes. */
-const LIT: Record<EmpId, number> = { hearth: 0, throne: 1, houses: 2, ports: 2, integrate: 2, vantor: 3, choirs: 2, marches: 1 };
+/**
+ * How many lanes each empire still keeps lit, nearest its capital first: none to two. The Sundering left everyone short of
+ * lanes. Hearth's one working lane is in GameState (data.ts), so it is 0 here.
+ */
+const LIT: Record<EmpId, number> = { hearth: 0, throne: 1, houses: 2, ports: 2, integrate: 1, vantor: 2, choirs: 1, marches: 0 };
 /** The lanes other empires keep lit, between worlds they have settled. */
 export const REALM_LANES = EMP_IDS.flatMap((e) => grow(byCapital(settledOf(e)), e).slice(0, LIT[e]));
 

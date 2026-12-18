@@ -2,6 +2,7 @@
 // JSON-serialisable object (GameState) so it can be saved, loaded and tested.
 import type { War } from './war';
 import type { Overflow } from './overflow';
+import type { Voyage } from './gateways';
 import type { Government, Rival } from './neighbours';
 import type { LoggedCommand } from './commands';
 
@@ -37,6 +38,8 @@ export interface Sys {
   prod: number;         // output per million (cap, col)
   base: number;         // output per million (prod) when the game began or the colony was founded; colonies expect more as they grow richer per head
   found: number;        // day a colony was founded, or its colonists will land (wild); -1 for the original colonies and untouched worlds
+  gate: boolean;        // a lit hyperlane gateway: new gateways link to the nearest one
+  kit?: boolean;        // founded with construction materials: needs support for fewer years
   by: Owner | null;     // who founded it (or is on the way to): the state, a company or independent settlers; null if no one
   raided: number;       // current output loss from a raid, 0..0.4, decays
   lastRaid: number;     // day of the last successful raid, -1 if never
@@ -115,7 +118,8 @@ export interface Loan { id: number; left: number; rate: number; pay: number; day
 export interface Bond { id: number; amt: number; rate: number; due: number; day: number }
 
 export interface GameState {
-  v: 21;
+  v: 22;
+  voyages: Voyage[];         // ships in flight: colonists, materials and gateways
   overflow: Overflow;        // where unspent budget goes when the year closes
   navyFund: number;          // cr saved toward the next warship
   war: War | null;

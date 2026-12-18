@@ -28,9 +28,9 @@ export const IND_INFO: Record<IndKey, Record<Mode, string>> = {
     open: 'Anyone may build. Trade runs at 115%, the economy grows fastest, and you earn nothing directly. Rebels find ships far more easily.',
   },
   lanes: {
-    state: 'Only you build lanes, and you set the toll. Each lane you run costs more to administer than the last.',
-    charter: 'Only the charter holder builds lanes, toward whatever pays it. It sets its own tolls and pays you a share of them.',
-    open: 'Anyone may build: you, both companies and independent haulers. Private lanes charge their own tolls.',
+    state: 'Only you light gateways, and you set the toll. Each lane you run costs more to administer than the last.',
+    charter: 'Only the charter holder lights gateways, wherever a link pays it. It sets its own tolls and pays you a share of them.',
+    open: 'Anyone may light gateways: you, both companies and independent haulers. Private lanes charge their own tolls.',
   },
   arms: {
     state: 'Warships cost 70 at full quality. Arms sales are yours, minus the cost of running the arsenals. Pirates and rebels struggle to arm.',
@@ -150,7 +150,7 @@ export const CO: Record<CoId, CoInfo> = {
     laneEvery: 90, settle: 0.1, care: 1,
     run: {
       ships: 'Trade runs at 95%. It takes a tenth of all trade in yard fees.',
-      lanes: 'Builds a lane every three months toward whatever pays, at its own tolls, and raises them when it can.',
+      lanes: 'Sends a gateway ship every three months to wherever a link pays, at its own tolls, and raises them when it can.',
       arms: 'Sells you warships at 50 cr, built to its margin (80% quality), and lobbies for more. Some of its arms reach the pirates.',
       colonies: 'Founds company towns as soon as it has the cash, run for profit by its own men: mercantile, middling goodwill.',
     },
@@ -162,7 +162,7 @@ export const CO: Record<CoId, CoInfo> = {
     laneEvery: 180, settle: 0.05, care: 0.5,
     run: {
       ships: 'Trade runs at 90%: the house builds sturdy hulls the old way, and the economy innovates a little more slowly.',
-      lanes: 'Builds a lane twice a year, favouring routes near Velan Reach, at low tolls it never raises.',
+      lanes: 'Sends a gateway ship twice a year, favouring Velan Reach, at low tolls it never raises.',
       arms: 'Sells you warships at 62 cr at 95% quality, and keeps its arms out of pirate hands.',
       colonies: 'Founds colonies slowly, settled by Antari families loyal to the house. They are content, but they are Antari: they feel impositions half again as strongly.',
     },
@@ -180,7 +180,7 @@ function makeSystem(p: Partial<Sys> & Pick<Sys, 'id' | 'name' | 'k' | 'x' | 'y'>
     desc: '', pop: 0, prod: 0, raided: 0, lastRaid: -1,
     gw: 50, unaligned: false, consent: 50, grantReady: 0, trend: 0, compact: noCompact(), imp: { head: false, levy: false },
     gov: { ...office(0), name: '', trait: 'loyalist', known: true }, min: false, rebels: 0, sec: false, warned: false, free: false, ledger: [],
-    res: '', dev: null,
+    res: '', dev: null, gate: false,
     ...p,
     base: p.prod ?? 0,
     found: -1,
@@ -218,8 +218,9 @@ export const WILD = [
   { id: 18, name: 'Weatherly', x: 990, y: -300, prod: 0.9, desc: 'A stormy world past Aubade, on the road to the Vantor Concession.' },
   { id: 19, name: 'Harrowgate', x: -60, y: -440, prod: 1.2, desc: 'A rich world in the dark between the Antari Houses and the Integrate. Far away, and worth it.' },
 ];
-/** Founding a colony costs this much up front: ships, colonists, supplies. Far more than a year's budget, on purpose. */
-export const COLONY_COST = 800;
+/** Colonists for a new colony cost this much up front: the ship, the people, their supplies. Far more than a year's budget, on purpose.
+ * Construction materials and a gateway are extra (gateways.ts). */
+export const COLONY_COST = 650;
 /** How a new colony starts, by who founded it. */
 // pop: colonists who land (millions). grow: how much of the frontier growth rate (FRONTIER) it gets: the state backs its
 // colonies for years; companies less; free settlers are on their own.
@@ -253,12 +254,12 @@ export const SYSTEMS = 10 + WILD.length;
 
 /** A new game. The seed decides everything random in it; the UI picks one, the sim never reads the clock. */
 export function newGame(seed: number): GameState {
-  return {
-    v: 21, overflow: 'relief', navyFund: 0, war: null, neighbours: neighbours(), seed: seed | 0, cmds: [], rng: seed | 0, day: 0, frac: 0, years: 30,
+  const S: GameState = {
+    v: 22, voyages: [], overflow: 'relief', navyFund: 0, war: null, neighbours: neighbours(), seed: seed | 0, cmds: [], rng: seed | 0, day: 0, frac: 0, years: 30,
     budget: 160, spent: 0, reserve: 0, debt: 0, loans: [], bonds: [], hist: [], defaulted: -1, adv: 0, auth: 30, tariff: 10, toll: 10,
     ind: { ships: 'state', lanes: 'state', arms: 'state', colonies: 'state' }, charters: {}, progs: {}, cooldown: {}, foughtUntil: 0, flags: {},
     sys: [
-      makeSystem({ id: 0, name: 'Hearth', k: 'cap', x: 500, y: 330, pop: 40, prod: 1, desc: 'Your capital. Its core taxes are always yours, and the navy is based here.' }),
+      makeSystem({ id: 0, name: 'Hearth', k: 'cap', gate: true, x: 500, y: 330, pop: 40, prod: 1, desc: 'Your capital. Its core taxes are always yours, and the navy is based here.' }),
       colony(1, 'Tarrow', 300, 215, 18, 0.9, 65, C(true, false, true, true), 'Ilse Varn', 'loyalist', false, 'Grain world settled by the first wave, proud of its loyalty.'),
       colony(2, 'Kessa Ring', 690, 195, 14, 1.2, 55, C(true, true, false, false), 'Oran Duque', 'mercantile', false, 'Mining habitat run by its merchant houses.'),
       colony(3, 'Velan Reach', 330, 470, 12, 1, 45, C(true, false, false, false), 'Sava Hen', 'autonomist', true, 'An ancient Antari seat. The Antar ruled this sector before humans came; now they are a minority across the cluster and the majority only here.'),
@@ -270,7 +271,7 @@ export function newGame(seed: number): GameState {
       makeSystem({ id: 9, name: 'The Maw', k: 'haven', x: 915, y: 560, desc: 'A pirate haven in the dust at the edge of the cluster.' }),
       ...WILD.map((w) => makeSystem({ ...w, k: 'wild' })),
     ],
-    lanes: [{ a: 0, b: 1, o: 'state' }, { a: 0, b: 2, o: 'state' }],
+    lanes: [{ a: 0, b: 1, o: 'state' }], // Hearth's one working lane; both ends have gateways
     dark: DARK_LANES.filter(([a, b]) => a < SYSTEMS && b < SYSTEMS).map(([a, b]) => ({ a, b })),
     fleet: { stores: YEAR, wear: 0, at: 0, path: [], x: 500, y: 330, ships: [1, 1, 1] },
     mercs: { str: 0, until: 0 },
@@ -285,4 +286,6 @@ export function newGame(seed: number): GameState {
     ],
     pid: 3, log: [], events: [], acc: { rev: 0, cost: 0 }, lastRev: 190, over: null,
   };
+  for (const l of S.lanes) S.sys[l.a].gate = S.sys[l.b].gate = true; // the gateways at either end of each working lane
+  return S;
 }

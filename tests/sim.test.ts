@@ -1,7 +1,7 @@
 // Invariants for the simulation. Run with `npm test`.
 import { describe, expect, it } from 'vitest';
 import {
-  advance, answer, authPress, score, standing, BOND_YEARS, COLONISTS, COLONY_COST, COLONY_SUPPORT, voyage, coPress, creditPress, OST_LOAN, OST_YEARS, ostRefusal, pressures, changeCost, charterIndustry, CHARTER_YEARS, econ, LOCK_YEARS, migrate, newGame, rate, ratePress, RENEW_NOTICE, replay, run, SAVE_VERSION, setIndustry, sumP, YEAR, REALM, REALM_LANES, laneCheck, laneCost, EMPIRES, type GameState,
+  advance, answer, authPress, score, standing, BOND_YEARS, COLONISTS, COLONY_COST, COLONY_SUPPORT, voyage, coPress, creditPress, OST_LOAN, OST_YEARS, ostRefusal, pressures, changeCost, charterIndustry, CHARTER_YEARS, econ, LOCK_YEARS, migrate, newGame, rate, ratePress, RENEW_NOTICE, replay, run, SAVE_VERSION, setIndustry, sumP, YEAR, REALM, REALM_LANES, laneCheck, laneOf, EMPIRES, type GameState,
 } from '../src/sim';
 import { BOTS, playGame } from '../scripts/bots';
 
@@ -62,22 +62,26 @@ describe('simulation', () => {
     expect(S.fleet.path).toEqual([]);
   });
 
-  it('starts every empire with few lit lanes, and relights the Old Trunk at half price, however long', () => {
-    for (const e of Object.keys(EMPIRES)) expect(REALM_LANES.filter((l) => l.emp === e).length).toBeLessThanOrEqual(3);
+  it('starts every empire with few lit lanes, and wakes the Old Trunk when gateways burn at both ends', () => {
+    for (const e of Object.keys(EMPIRES)) expect(REALM_LANES.filter((l) => l.emp === e).length).toBeLessThanOrEqual(2);
     const S = newGame(6);
-    expect(S.lanes.length).toBe(2);
+    expect(S.lanes.length).toBe(1); // Hearth – Tarrow
+    expect(S.sys.filter((x) => x.gate).map((x) => x.name)).toEqual(['Hearth', 'Tarrow']);
     expect(S.sys.filter((x) => x.k === 'col').length).toBe(3); // a lightly settled realm, so colonization matters
     expect(S.sys.filter((x) => x.k === 'wild').length).toBeGreaterThan(10);
     expect(REALM.filter((r) => r.emp && r.pop > 0).length).toBeLessThan(REALM.filter((r) => r.emp && !r.pop).length); // most claimed worlds are empty
     expect(S.dark.length).toBe(3); // the only dark lane is the Old Trunk: three stretches of it in your realm
     S.budget = 1000;
-    const before = laneCost(S, 0, 4);
-    expect(S.dark.some((d) => d.a === 0 && d.b === 4)).toBe(true);
-    expect(run(S, { type: 'lane', a: 0, b: 4 })).toBeUndefined();
+    expect(run(S, { type: 'lane', a: 0, b: 4 })).toMatch(/gateway/); // lanes are no longer drawn directly
+    expect(run(S, { type: 'gateway', id: 4 })).toMatch(/link to Hearth/);
+    advance(S, S.voyages[0].arrive);
+    expect(laneOf(S, 0, 4)).toBeTruthy(); // Dunmore's gateway links to Hearth, along the Old Trunk
     expect(S.dark.some((d) => d.a === 0 && d.b === 4)).toBe(false);
-    expect(Math.abs(laneCost(S, 0, 4) - 2 * before)).toBeLessThanOrEqual(1); // lit now: no longer half price
-    expect(laneCheck(S, 4, 15).ok).toBe(true); // Dunmore to Ember: longer than any new lane, but the Old Trunk runs there
-    expect(laneCheck(S, 10, 18).ok).toBe(false);
+    S.sys[14].gate = true; // a gateway at Selk, nearer Ember than Dunmore is
+    run(S, { type: 'gateway', id: 15 });
+    advance(S, S.voyages[0].arrive - S.day);
+    expect(laneOf(S, 15, 14)).toBeTruthy(); // the nearest gateway
+    expect(laneOf(S, 4, 15)).toBeTruthy(); // and the Old Trunk, woken because Dunmore has a gateway
   });
 
   it('migrates an old save so it can be played on', () => {

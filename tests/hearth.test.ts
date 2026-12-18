@@ -3,7 +3,7 @@ import { econ, newGame } from '../src/sim';
 import { HOME_VIEW, panel, map, type UI } from '../src/ui/view';
 
 const ui = (): UI => ({
-  tab: 'pet', sel: 0, view: {...HOME_VIEW}, pick: null, pickTo: null, bids: null,
+  tab: 'pet', sel: 0, view: {...HOME_VIEW}, cargo: { kit: false, gate: true }, bids: null,
   paused: true, speed: 1, hideOver: false, ask: false, hints: false, seen: [], autoLock: false,
   auto: { secession: true, petition: true, raid: true, unrest: true, year: true, info: false },
   attn: { pets: [], sys: [], year: false, flash: null }, scrollTo: null,

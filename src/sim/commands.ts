@@ -4,7 +4,7 @@
 // seed and its command log (see replay). Later, AI empires and other players issue the same commands.
 import {
   abolish, assault, colonize, audit, establish, fundProgram, buildLane, charterIndustry, commission, develop, drawReserve, grant, hireMercs, moveFleet, negotiate, recall,
-  repay, requestLoan, restore, setIndustry, setRate, takeAdvance, toggleImposition, type Msg,
+  repay, requestLoan, restore, sendGateway, setIndustry, setRate, takeAdvance, toggleImposition, type Msg,
 } from './actions';
 import { borrowOst, issueBonds, redeem } from './credit';
 import { OVERFLOWS, settleSpending, type Overflow } from './overflow';
@@ -42,7 +42,8 @@ const HANDLERS = {
   loan: (S: G) => requestLoan(S),
   repay: (S: G) => repay(S),
   accession: (S: G, a: { id: number }) => seekAccession(S, a.id),
-  colonize: (S: G, a: { id: number }) => colonize(S, a.id),
+  colonize: (S: G, a: { id: number; kit?: boolean; gate?: boolean }) => colonize(S, a.id, a.kit ?? false, a.gate ?? true),
+  gateway: (S: G, a: { id: number }) => sendGateway(S, a.id),
   ostLoan: (S: G) => borrowOst(S),
   bonds: (S: G) => issueBonds(S),
   redeem: (S: G, a: { b: number }) => redeem(S, a.b),

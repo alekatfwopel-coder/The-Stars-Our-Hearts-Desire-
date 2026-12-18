@@ -3,7 +3,7 @@
 // and petitions act monthly; the budget rolls over yearly.
 import { BOND_YEARS, CO, CO_COLONY_CASH, FOUNDING, CO_COLONY_COST, COS, FLEET_SPEED, SETTLER_CHANCE, FRONTIER, FRONTIER_POP, PETITION_DAYS, PROG_CREEP, RENEW_NOTICE, YEAR, AUTH_MAX } from './data';
 import {
-  atMaw, pirateBase, raidsPerYear, armsFactor, authPress, bestLane, addLane, clamp, coOp, coPress, consentPress, cols, dist, econ, emit, fleetAt, fleetStr, holder, innov, laneOf, led, lev,
+  atMaw, pirateBase, raidsPerYear, armsFactor, authPress, clamp, coOp, coPress, consentPress, cols, dist, econ, emit, fleetAt, fleetStr, holder, innov, laneOf, led, lev,
   militia, note, pirPress, pressures, progE, score, sumP, sys, voyage, yearOf,
 } from './core';
 import { expirePetitions, addPetition, maybePetition } from './petitions';
@@ -11,6 +11,7 @@ import { bondRate, creditDaily, rollOver } from './credit';
 import { battleStep, borderThreat } from './war';
 import { foreignYear } from './diplomacy';
 import { overflow, settleSpending } from './overflow';
+import { arrivals, bestGate, gateBlock, GATE_COST, launch, mayLight } from './gateways';
 import { RIVALS, pactThreshold } from './neighbours';
 import { localProjects } from './governors';
 import { creditFrozen, land } from './actions';
@@ -33,10 +34,7 @@ export function dailyStep(S: G) {
   S.acc.rev += E.revT * dt;
   S.acc.cost += (E.costT - E.cost.advance) * dt;
   creditDaily(S, dt);
-  for (const s of S.sys) if (s.k === 'wild' && s.found >= 0 && S.day >= s.found) {
-    land(S, s);
-    if (s.unaligned) addPetition(S, 'accession', { c: s.id });
-  }
+  arrivals(S, (S, s, kit) => { land(S, s, kit); if (s.unaligned) addPetition(S, 'accession', { c: s.id }); });
   for (const co of COS) {
     S.co[co].cash += (Object.values(E.ci[co]).reduce((a, b) => a + b, 0) - E.paid[co]) * dt;
     coOp(S, co, sumP(coPress(S, co)) * dt);
@@ -165,25 +163,31 @@ function foundings(S: G) {
     if (!may || C.cash < CO_COLONY_CASH - backing || S.sys.some((s) => s.k === 'wild' && s.by === co) || rand(S) > 0.3) continue;
     const w = free().sort((a, b) => voyage(S, a.id) - voyage(S, b.id))[0];
     if (!w) return;
-    C.cash -= CO_COLONY_COST - backing; w.found = S.day + voyage(S, w.id); w.by = co;
-    note(S, `${CO[co].name} is sending colonists to ${w.name} for ${CO_COLONY_COST - backing} cr${backing ? ` plus ${backing} cr from investors` : ''}.`);
+    const gate = !gateBlock(S, w.id, co); // a company that may light gateways sends one with its colonists
+    C.cash -= CO_COLONY_COST - backing; launch(S, co, CO[co].home, w.id, { col: true, kit: false, gate });
+    note(S, `${CO[co].name} is sending colonists${gate ? ' and a gateway' : ''} to ${w.name} for ${CO_COLONY_COST - backing} cr${backing ? ` plus ${backing} cr from investors` : ''}.`);
   }
   if (m === 'open' && S.day >= YEAR && free().length && rand(S) < SETTLER_CHANCE) {
     const f = free(), w = f[pickIndex(S, f.length)];
-    w.found = S.day + voyage(S, w.id); w.by = 'ind';
-    note(S, `Free settlers have set out for ${w.name}, on their own.`);
+    launch(S, 'ind', 0, w.id, { col: true, kit: false, gate: false });
+    note(S, `Free settlers have set out for ${w.name}, on their own, without a gateway.`);
   }
 }
 
 function monthly(S: G, E: Econ) {
   const m = S.co.mer;
-  // Companies build lanes when the market is open, or when they hold the lane charter.
+  // Companies light gateways when the market is open, or when they hold the lane charter: one ship at a time each.
   for (const co of COS) {
     const C = S.co[co];
-    if ((S.ind.lanes === 'open' || holder(S, 'lanes') === co) && S.day % CO[co].laneEvery === 0) {
-      const c = bestLane(S, co, E);
-      const saving = holder(S, 'colonies') === co && S.sys.some(s => s.k === 'wild' && s.found < 0);
-      if (c && !saving && C.cash >= c.cost + 30) { C.cash -= c.cost; addLane(S, { a: c.a, b: c.b, o: co }); note(S, `${CO[co].short} opened a lane: ${sys(S, c.a).name} – ${sys(S, c.b).name}.`); }
+    if (mayLight(S, co) && S.day % CO[co].laneEvery === 0 && !S.voyages.some((v) => v.by === co && v.cargo.gate && !v.cargo.col)) {
+      const c = bestGate(S, co, E);
+      // A colonization charter holder saves for its next expedition once it is halfway there; until then it keeps building.
+      const need = CO_COLONY_CASH - (co === 'ost' ? 300 : 200);
+      const saving = holder(S, 'colonies') === co && S.sys.some(s => s.k === 'wild' && s.found < 0) && C.cash >= need / 2;
+      if (c && !saving && C.cash >= GATE_COST + 30) {
+        C.cash -= GATE_COST; launch(S, co, CO[co].home, c.id, { col: false, kit: false, gate: true }, 30);
+        note(S, `${CO[co].short} sent a gateway ship to ${sys(S, c.id).name}, to link it to ${sys(S, c.to).name}.`);
+      }
     }
   }
   // A site reached by a lane gets developed: first by a company that owns a lane to it, otherwise by the richer one.
@@ -205,8 +209,8 @@ function monthly(S: G, E: Econ) {
     addPetition(S, 'tollhike');
   }
   if (S.ind.lanes === 'open' && rand(S) < 0.5 / 12) {
-    const c = bestLane(S, 'ind', E);
-    if (c) { addLane(S, { a: c.a, b: c.b, o: 'ind' }); note(S, `Independent haulers opened a lane: ${sys(S, c.a).name} – ${sys(S, c.b).name}.`); }
+    const c = bestGate(S, 'ind', E);
+    if (c && !S.voyages.some((v) => v.by === 'ind' && v.cargo.gate)) { launch(S, 'ind', c.to, c.id, { col: false, kit: false, gate: true }, 30); note(S, `Independent haulers sent a gateway ship to ${sys(S, c.id).name}.`); }
   }
   maybePetition(S);
 }
