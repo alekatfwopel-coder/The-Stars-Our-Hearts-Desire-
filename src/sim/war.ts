@@ -4,13 +4,27 @@
 import { BRANCHES } from './abroad';
 import { avail, coll, dist, emit, fleetAt, hullStr, led, live, mercStr, militia, note, sys } from './core';
 import { CO, YEAR } from './data';
-import { napNotice, RIVALS, type Rival } from './neighbours';
+import { relPress } from './diplomacy';
+import { addPetition } from './petitions';
+import { GRUDGE_YEARS, grudge, napNotice, RIVALS, tariffOnYou, type Government, type Rival } from './neighbours';
 import { EMPIRES, worldsOf } from './region';
 import { rand } from './rng';
 import type { CoId, GameState as G, Sys } from './types';
 
-/** hired: companies whose fleets are under contract for this war. report: the last battle, force by force. */
-export interface War { enemy: Rival; front: number; battle: number; wins: number; losses: number; hired: CoId[]; report: string[] }
+/**
+ * hired: companies whose fleets are under contract for this war. report: the last battle, force by force.
+ * cause: the grievances the war was declared over. demand: what the enemy will exact if you lose.
+ */
+export interface War { enemy: Rival; front: number; battle: number; wins: number; losses: number; hired: CoId[]; report: string[]; cause: string[]; demand: Demand }
+/** What a victorious enemy exacts: indemnities, or (if your tariff was its grievance) a cap on your tariff. */
+export type Demand = 'indemnity' | 'tariff';
+/** Indemnities: 40 cr a year for three years. A tariff cap: your tariff no higher than 10% for five years. */
+export const INDEMNITY = 40, INDEMNITY_YEARS = 3, PEACE_TARIFF = 10, PEACE_TARIFF_YEARS = 5;
+/** A victor's terms: reparations up to 150 cr, or its tariff on your goods waived for ten years, or a generous peace. */
+export const REPARATIONS = 150, WAIVER_YEARS = 10, GENEROUS_RELATIONS = 50;
+export const TRUCE_YEARS = 5;
+/** Neighbours go to war at 15 relations or less, with four warships and 60 cr; you are warned from 25. */
+export const WAR_AT = 15, WAR_WARN = 25, WAR_SHIPS = 4, WAR_CASH = 60;
 export type ForceKind = 'navy' | 'levy' | 'company' | 'mercs' | 'militia';
 /** One force at the front: who commands it, its strength, and why it fights (or doesn't). */
 export interface Force { k: ForceKind; t: string; v: number; why: string }
@@ -26,6 +40,35 @@ export const escortStr = (S: G, co: CoId) => Math.min(5, 2 + Math.max(0, S.co[co
 /** Mercenaries stay loyal while you can pay: with your treasury in arrears, they sell their swords to the enemy. */
 export const unpaid = (S: G) => avail(S) < 0;
 export const truceDays = (S: G, id: Rival) => Math.max(0, (S.flags['peace_' + id] ?? 0) - S.day);
+/** Your tariff may go no higher than this while a lost war's terms last. */
+export const tariffCap = (S: G) => (S.day < (S.flags.tariffCapUntil ?? 0) ? PEACE_TARIFF : 30);
+/** Its tariff on your goods is waived while a won war's terms last. */
+export const waived = (S: G, id: Rival) => S.day < (S.flags['waive_' + id] ?? 0);
+
+const minus = (v: number) => String(v).replace('-', '−');
+/**
+ * What a government holds against you, worst first: the standing causes that lower its relations every year
+ * (weighed as five years of them) and the wrongs it remembers from the last ten years. These are its reasons for war.
+ */
+export function grievances(S: G, g: Government) {
+  const L = [
+    ...relPress(S, g).filter(p => p.v < 0 && !p.t.startsWith('Drifts')).map(p => ({ t: `${p.t} (${minus(p.v)} a year)`, w: p.v * 5, tariff: p.t.includes('tariff') })),
+    ...g.grudges.filter(x => S.day - x.day < GRUDGE_YEARS * YEAR).map(x => ({ t: `${x.t} (${minus(x.v)}, year ${Math.floor(x.day / YEAR) + 1})`, w: x.v, tariff: false })),
+  ];
+  return L.sort((a, b) => a.w - b.w).slice(0, 3);
+}
+const causeOf = (S: G, g: Government) => { const L = grievances(S, g); return L.length ? L.map(x => x.t) : [`Its old distrust of you (relations ${Math.round(g.relations)})`]; };
+
+/** A warning while a government is near war with you: how close, what it needs, and what it would fight over. */
+export function warRisk(S: G, g: Government) {
+  if (g.id === 'choirs' || S.war?.enemy === g.id || g.relations > WAR_WARN || declarationBlock(S, g.id)) return;
+  const ready = g.ships >= WAR_SHIPS && g.cash >= WAR_CASH;
+  return `${g.relations <= WAR_AT ? 'Ready to go to war' : `Goes to war at ${WAR_AT} relations`}${ready ? '' : ` once it has ${WAR_SHIPS} warships and ${WAR_CASH} cr`}, over: ${causeOf(S, g).join('; ')}.`;
+}
+/** What the enemy will exact if you lose or concede. */
+export const demandText = (w: War) => w.demand === 'tariff'
+  ? `your tariff capped at ${PEACE_TARIFF}% for ${PEACE_TARIFF_YEARS} years`
+  : `${INDEMNITY} cr a year for ${INDEMNITY_YEARS} years`;
 
 export function frontier(S: G, id: Rival) {
   const capital = worldsOf(id).find(w => w.cap)!;
@@ -50,10 +93,12 @@ export function declare(S: G, id: Rival, incoming = false) {
     S.auth -= 20; S.spent += 60;
   }
   const g = S.neighbours[id], c = frontier(S, id);
+  const cause = incoming ? causeOf(S, g) : [`You challenged ${EMPIRES[id].short}`];
+  const demand: Demand = incoming && S.tariff > PEACE_TARIFF && grievances(S, g).some(x => x.tariff) ? 'tariff' : 'indemnity';
   g.relations = 0;
-  S.war = { enemy: id, front: c.id, battle: S.day + YEAR, wins: 0, losses: 0, hired: [], report: [] };
+  S.war = { enemy: id, front: c.id, battle: S.day + YEAR, wins: 0, losses: 0, hired: [], report: [], cause, demand };
   S.pets = S.pets.filter(p => p.p.realm !== id);
-  const msg = `${incoming ? EMPIRES[id].short + ' challenged your tariffs' : 'You challenged ' + EMPIRES[id].short} at ${c.name}. First battle in 360 days.`;
+  const msg = `${incoming ? `${EMPIRES[id].short} goes to war over ${cause[0].replace(/^Your /, 'your ').replace(/^Its /, 'its ')}` : 'You challenged ' + EMPIRES[id].short} at ${c.name}. First battle in 360 days.`;
   note(S, msg, 'bad'); emit(S, 'unrest', msg, c.id);
 }
 
@@ -100,31 +145,66 @@ export function forces(S: G, w: War) {
   return { parts, ours, enemy, turncoats, navy: navyHere, odds: theirs ? ours / (ours + theirs) : 1 };
 }
 
-function settle(S: G, w: War, victory: boolean) {
+/** The war ends: 'won' sends the enemy's plea for peace to your desk, 'lost' imposes its demand, 'white' ends it without terms. */
+function settle(S: G, w: War, end: 'won' | 'lost' | 'white') {
   const g = S.neighbours[w.enemy], name = EMPIRES[w.enemy].short;
-  if (victory) {
-    const paid = Math.max(0, Math.min(g.cash, 150));
-    g.cash -= paid; S.budget += paid;
-    note(S, `${name} paid ${Math.round(paid)} cr in reparations. Five years of peace.`, 'good');
-  } else {
-    S.flags.indemnityUntil = Math.max(S.day, S.flags.indemnityUntil ?? 0) + 3 * YEAR;
-    note(S, `Peace with ${name}. Three more years of indemnities at 40 cr a year. Five-year truce.`, 'bad');
-  }
   g.relations = 25;
-  S.flags['peace_' + w.enemy] = S.day + 5 * YEAR;
+  S.flags['peace_' + w.enemy] = S.day + TRUCE_YEARS * YEAR;
   S.war = null;
+  if (end === 'won') {
+    addPetition(S, 'peace', { realm: w.enemy });
+    note(S, `${name} sues for peace. Choose your terms. Five-year truce.`, 'good');
+  } else if (end === 'white') {
+    note(S, `Peace with ${name} without terms. Five-year truce.`);
+  } else if (w.demand === 'tariff') {
+    S.flags.tariffCapUntil = S.day + PEACE_TARIFF_YEARS * YEAR;
+    S.tariff = Math.min(S.tariff, PEACE_TARIFF);
+    note(S, `Peace with ${name} on its terms: your tariff may not exceed ${PEACE_TARIFF}% for ${PEACE_TARIFF_YEARS} years. Five-year truce.`, 'bad');
+  } else {
+    S.flags.indemnityUntil = Math.max(S.day, S.flags.indemnityUntil ?? 0) + INDEMNITY_YEARS * YEAR;
+    note(S, `Peace with ${name} on its terms: ${INDEMNITY} cr a year in indemnities for ${INDEMNITY_YEARS} more years. Five-year truce.`, 'bad');
+  }
+}
+
+/** The terms a beaten enemy offers: you choose one. */
+export function peaceTerms(S: G, id: Rival) {
+  const g = S.neighbours[id], paid = Math.max(0, Math.min(g.cash, REPARATIONS)), t = tariffOnYou(S, g);
+  return [
+    { l: 'Reparations', h: `${Math.round(paid)} cr now. It will remember paying.`, f: () => {
+      g.cash -= paid; S.budget += paid; grudge(S, g, 'Paid you reparations', -10);
+      note(S, `${EMPIRES[id].short} paid ${Math.round(paid)} cr in reparations.`, 'good'); } },
+    { l: 'Free trade', h: `Its ${t}% tariff on your goods waived for ${WAIVER_YEARS} years. It will remember giving it up.`, f: () => {
+      S.flags['waive_' + id] = S.day + WAIVER_YEARS * YEAR; grudge(S, g, 'Gave up its tariff on your goods', -10);
+      note(S, `${EMPIRES[id].short} waives its tariff on your goods for ${WAIVER_YEARS} years.`, 'good'); } },
+    { l: 'A generous peace', h: `No payment. Relations ${GENEROUS_RELATIONS} and a non-aggression pact.`, f: () => {
+      g.relations = GENEROUS_RELATIONS; g.nap = true; delete S.flags['napEnd_' + id];
+      note(S, `A generous peace with ${EMPIRES[id].short}: a non-aggression pact, and relations ${GENEROUS_RELATIONS}.`, 'good'); } },
+  ];
+}
+
+/** Why the enemy won't make peace without terms, if it won't: it must not be winning, nor favoured in the next battle. */
+export function peaceBlock(S: G) {
+  const w = S.war;
+  if (!w) return 'No active conflict.';
+  if (w.losses > w.wins) return `${EMPIRES[w.enemy].short} is winning, and wants its terms: ${demandText(w)}.`;
+  if (w.losses === w.wins && forces(S, w).odds < 0.5) return `${EMPIRES[w.enemy].short} expects to win the next battle, and wants its terms: ${demandText(w)}.`;
+}
+export function offerPeace(S: G) {
+  const why = peaceBlock(S);
+  if (why) return why;
+  settle(S, S.war!, 'white');
 }
 
 export function concede(S: G) {
   if (!S.war) return 'No active conflict.';
-  settle(S, S.war, false);
+  settle(S, S.war, 'lost');
 }
 
 export function battleStep(S: G) {
   const w = S.war;
   if (!w) return;
   const c = sys(S, w.front), g = S.neighbours[w.enemy];
-  if (c.sec) { settle(S, w, false); return; }
+  if (c.sec) { settle(S, w, 'lost'); return; }
   if (S.day < w.battle) return;
   const { parts, ours, navy, enemy, turncoats, odds } = forces(S, w);
   const won = rand(S) < odds;
@@ -153,12 +233,12 @@ export function battleStep(S: G) {
     `Ships lost: ${lost} ours, ${enemy - g.ships} theirs.`];
   const msg = `${c.name} ${won ? 'held' : 'fell'}. ${fought.length ? fought.join(', ') : 'No forces'} (${ours.toFixed(1)}) against ${enemy}${turncoats ? ` and ${turncoats} turncoat mercenaries` : ''}. Ships lost: ${lost} ours, ${enemy - g.ships} theirs.`;
   note(S, msg, won ? 'good' : 'bad'); emit(S, 'unrest', msg, c.id);
-  if (!g.ships || w.wins >= 2 || w.losses >= 2) settle(S, w, !g.ships || w.wins >= 2);
+  if (!g.ships || w.wins >= 2 || w.losses >= 2) settle(S, w, !g.ships || w.wins >= 2 ? 'won' : 'lost');
   else w.battle = S.day + 180;
 }
 
 export function borderThreat(S: G) {
   const rival = RIVALS.map(id => S.neighbours[id]).find(g => g.id !== 'choirs' &&
-    g.relations <= 15 && g.ships >= 4 && g.cash >= 60 && !declarationBlock(S, g.id));
-  if (rival && !declare(S, rival.id, true)) rival.cash -= 60;
+    g.relations <= WAR_AT && g.ships >= WAR_SHIPS && g.cash >= WAR_CASH && !declarationBlock(S, g.id));
+  if (rival && !declare(S, rival.id, true)) rival.cash -= WAR_CASH;
 }

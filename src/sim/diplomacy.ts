@@ -2,7 +2,7 @@ import { avail, clamp, fleetStr, note, sys, totalDebt } from './core';
 import { sinceDefault } from './credit';
 import { YEAR } from './data';
 import {
-  ARM_SHIPS, canNap, canOpenLanes, canTrade, distrustsYou, foreignTariff, LANES_AT, NAP_AT, NAP_BREAK, NAP_COST, transit, dispatchCost, openness, outlook, pactCost, POLICY, RIVALS, TEMPER, tariffEffect, tradeIncome, WARY_BELOW,
+  ARM_SHIPS, canNap, grudge, canOpenLanes, canTrade, distrustsYou, foreignTariff, LANES_AT, NAP_AT, NAP_BREAK, NAP_COST, transit, dispatchCost, openness, outlook, pactCost, POLICY, RIVALS, TEMPER, tariffEffect, tradeIncome, WARY_BELOW,
   type Government, type Policy, type Rival,
 } from './neighbours';
 import { EMPIRES, worldsOf } from './region';
@@ -105,6 +105,7 @@ export function diplomacy(S: G, id: Rival, order: DiplomaticOrder) {
   } else if (order === 'withdraw' && g.treaty) {
     g.treaty = false; g.lanes = false;
     g.relations = Math.max(0, g.relations - 20);
+    grudge(S, g, 'You left your trade treaty', -20);
     note(S, `You left the treaty with ${name}. Relations −20.`, 'bad');
   } else if (order === 'nap') {
     if (!canNap(S, g)) return `A non-aggression pact needs ${NAP_AT} relations and ${NAP_COST} authority.`;
@@ -115,6 +116,7 @@ export function diplomacy(S: G, id: Rival, order: DiplomaticOrder) {
   } else if (order === 'leave_nap' && g.nap) {
     g.nap = false;
     g.relations = Math.max(0, g.relations - 10);
+    grudge(S, g, 'You gave notice on your non-aggression pact', -10);
     S.flags['napEnd_' + id] = S.day + YEAR;
     note(S, `You gave notice on the pact with ${name}: it ends in a year. Relations −10.`, 'bad');
   } else if (order === 'lanes') {
@@ -124,6 +126,7 @@ export function diplomacy(S: G, id: Rival, order: DiplomaticOrder) {
   } else if (order === 'close_lanes' && g.lanes) {
     g.lanes = false;
     g.relations = Math.max(0, g.relations - 5);
+    grudge(S, g, 'You closed your lanes to its traders', -5);
     note(S, `You closed your lanes to ${name}'s traders. Relations −5.`, 'bad');
   }
   S.pets = S.pets.filter(p => p.type !== 'treaty' || p.p.realm !== id || !g.treaty);

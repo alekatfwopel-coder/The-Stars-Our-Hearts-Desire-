@@ -8,7 +8,7 @@ import {
 } from './actions';
 import { borrowOst, issueBonds, redeem } from './credit';
 import { OVERFLOWS, settleSpending, type Overflow } from './overflow';
-import { concede, declare, hireEscort } from './war';
+import { concede, declare, hireEscort, offerPeace } from './war';
 import { diplomacy, type DiplomaticOrder } from './diplomacy';
 import type { Rival } from './neighbours';
 import { newGame } from './data';
@@ -26,6 +26,7 @@ import type { CoId, GameState as G, Imposable, IndKey, Mode, Obl, ProgKey } from
 const HANDLERS = {
   declare: (S: G, a: { id: Rival }) => declare(S, a.id),
   concede: (S: G) => concede(S),
+  peace: (S: G) => offerPeace(S),
   escort: (S: G, a: { co: CoId }) => hireEscort(S, a.co),
   diplomacy: (S: G, a: { id: Rival; order: DiplomaticOrder }) => diplomacy(S, a.id, a.order),
   industry: (S: G, a: { k: IndKey; mode: Mode }) => setIndustry(S, a.k, a.mode),

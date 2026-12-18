@@ -5,6 +5,7 @@ import { EMPIRES } from './region';
 import { canTrade, tradeIncome } from './neighbours';
 import { diplomacy } from './diplomacy';
 import { tradesIn } from './abroad';
+import { peaceTerms } from './war';
 import { AID_REASON, BOND_YEARS, CHARTER_YEARS, CO, COS, IND, OBL, IMPOSABLE, PETITION_DAYS, YEAR } from './data';
 import { avail, coOp, coPower, emit, fleetAt, fleetEta, holder, lev, led, live, negChance, note, rateAt, rival, sys } from './core';
 import { award, bid, borrow, changeBlock, changeCost, charterIndustry, grantExemption, creditFrozen, networkPrice, moveFleet, renewFee, settleCharter } from './actions';
@@ -27,6 +28,14 @@ const lc = (o: Obl) => OBL[o].toLowerCase();
 const days = (n: number) => (n === 1 ? '1 day' : `${n} days`);
 
 export const PETITIONS: Record<string, (S: G, p: PetitionParams) => PetitionView> = {
+  peace: (S, p) => {
+    const id = p.realm!;
+    return {
+      who: EMPIRES[id].name, k: 'col', title: 'A plea for peace',
+      text: `Our fleet is beaten. We ask for peace, and will accept one of these terms. If you do not choose, we will pay what reparations we can.`,
+      opts: peaceTerms(S, id), d: 0,
+    };
+  },
   treaty: (S, p) => {
     const id = p.realm!, g = S.neighbours[id], there = COS.filter((co) => tradesIn(co, id));
     const urge = there.length ? ` ${there.map((co) => CO[co].short).join(' and ')}, which ${there.length > 1 ? 'trade' : 'trades'} with us, ${there.length > 1 ? 'urge' : 'urges'} you to sign.` : '';
