@@ -6,6 +6,7 @@ import {
   levyStr, mercStr, militia, negChance, pirPress, pirateBase, patrolReport, pressures, rate, restoreOdds, sumP, sys, yearOf, PETITIONS,
   FOUNDER, COLONISTS, COLONY_COST, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, voyage, BOND_BLOCK, BOND_YEARS, OST_LOAN, OST_YEARS, bondCost, bondRate, bondRoom, creditPress, debtService, instalment, ostCost, ostRate, ostRefusal, totalDebt,
   EMPIRES, HOME, REALM, midName, REALM_LANES, DARK_LANES, REGION_BOX, realmWorld, worldsOf, foreignColonies, foreignWorld, currentWorld, canTrade, tradeIncome, dispatchCost, outlook, relPress, POLICY,
+  COMMS, COMMS_LIST, COMMS_COST, COMMS_LOCK, commsBlock,
   OBLS, IMPOSABLE, EMIG, EMIGS, EMIG_COST, EMIG_LOCK, emigBlock,
   RUNGS, INTEGRATE_COST, appointsGov, art, integrateBlock, looser, mayImpose, tighter,
   BLOCS, GOV_TYPES, REFORM_COST, age, blocPress, reformBlock, reignYears,
@@ -415,7 +416,7 @@ function policy(S: GameState, ui: UI, E: Econ) {
       }).join('')}</div>
       <p class="small">${lk(IND_INFO[k][S.ind[k]])}</p>${held}${ui.bids === k ? bids(S, k) : ''}</div>`;
   }).join('');
-  return `<div class="card" id="industries"><h3>Who runs what</h3><p class="small" style="margin-top:0">Monopolies are hard to change. Making an open market a monopoly takes great political effort; giving up a state monopoly is cheaper, but winning it back is hard. After a change, an industry stays as it is for ${LOCK_YEARS} years. Charters run ${CHARTER_YEARS} years; when one runs out you can renew it, give it to the other company or open the market without spending authority.</p>${ind}${emigration(S)}</div>
+  return `<div class="card" id="industries"><h3>Who runs what</h3><p class="small" style="margin-top:0">Monopolies are hard to change. Making an open market a monopoly takes great political effort; giving up a state monopoly is cheaper, but winning it back is hard. After a change, an industry stays as it is for ${LOCK_YEARS} years. Charters run ${CHARTER_YEARS} years; when one runs out you can renew it, give it to the other company or open the market without spending authority.</p>${ind}${emigration(S)}${relays(S)}</div>
   <div class="card" id="rates"><h3>Rates</h3>
     <div class="rl"><label for="tariff" class="tt" data-tip="t:tariff">Tariff on trade</label><b id="tariffV">${S.tariff}%</b></div><input type="range" id="tariff" data-in="tariff" min="0" max="30" step="1" value="${S.tariff}">
     <div class="rl"><label for="toll" class="tt" data-tip="t:toll">Toll on state lanes</label><b id="tollV">${S.toll}%</b></div><input type="range" id="toll" data-in="toll" min="0" max="30" step="1" value="${S.toll}">
@@ -425,6 +426,14 @@ function policy(S: GameState, ui: UI, E: Econ) {
   <div class="card" id="books">${books(E)}</div>
   <div class="card" id="treasury">${treasury(S)}</div>
   ${COS.map((co) => `<div id="co-${co}">${company(S, co)}</div>`).join('')}`;
+}
+
+/** The communications sector: who runs the news relays. */
+function relays(S: GameState) {
+  const cd = (S.flags.commsNext ?? 0) - S.day;
+  return `<div class="ind"><div class="h"><b class="tt" data-tip="t:comms">Communications</b><span class="small" style="margin:0">${cd > 0 ? `Can change again in ${cd > YEAR ? `${Math.ceil(cd / YEAR)} years` : days(cd)}` : ''}</span></div>
+    <div class="seg" role="group" aria-label="Communications">${COMMS_LIST.map((m) => `<button data-a="comms" data-to="${m}" data-tip="t:comms_${m}" aria-pressed="${S.comms === m}"${dis(S.comms !== m && !!commsBlock(S, m))}>${COMMS[m].name}${S.comms === m ? '' : `<small>${COMMS_COST} authority</small>`}</button>`).join('')}</div>
+    <p class="small">${lk(COMMS[S.comms].desc)} After a change it stays for ${COMMS_LOCK} years.</p></div>`;
 }
 
 /** The emigration sector: who may leave, and where they go. */

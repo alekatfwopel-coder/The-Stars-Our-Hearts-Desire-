@@ -7,6 +7,7 @@
 import { clamp, live, note, progE, sumP, totalDebt } from './core';
 import { AUTH_MAX, YEAR } from './data';
 import { CREED_AUTH, CREED_AUTH_MAX, creedCount } from './obligations';
+import { COMMS } from './comms';
 import { rand, pickIndex } from './rng';
 import type { GameState as G, IndKey, Mode, Pressure } from './types';
 
@@ -57,6 +58,7 @@ export function blocPress(S: G, b: BlocId): Pressure[] {
     const unrest = live(S).filter((c) => c.gw < 25).length;
     if (unrest) push(`Unrest it must police (${unrest} colon${unrest > 1 ? 'ies' : 'y'})`, -Math.min(6, 2 * unrest));
     if (S.flags.council) push("Meridian's seat on your council", -5);
+    if (S.comms === 'censor') push('The state relays it runs', 1);
   }
   if (b === 'navy') {
     const n = S.fleet.ships.length;
@@ -80,6 +82,7 @@ export function blocPress(S: G, b: BlocId): Pressure[] {
     push(`Who runs the industries (${ks.filter((k) => S.ind[k] !== 'state').length} open or chartered)`, ks.reduce((a, k) => a - per(S.ind[k]), 0));
     if (S.tariff > 15) push(`Tariffs at ${S.tariff}%`, -(S.tariff - 15) / 5);
     if (S.defaulted >= 0 && S.day - S.defaulted < 5 * YEAR) push('A default on the treasury\'s debts', -5);
+    if (S.comms !== 'company') push(S.comms === 'free' ? 'News flows freely' : 'Censored relays', S.comms === 'free' ? 1 : -2);
   }
   if (b === 'colonials') {
     const lv = live(S), avg = lv.length ? lv.reduce((a, c) => a + c.gw, 0) / lv.length : 0;
@@ -99,6 +102,7 @@ export function authPress(S: G): Pressure[] {
   }
   const cr = creedCount(S);
   if (cr) L.push({ t: `The official creed taught in ${cr} colon${cr > 1 ? 'ies' : 'y'}`, v: Math.min(CREED_AUTH_MAX, cr * CREED_AUTH) });
+  if (COMMS[S.comms].auth) L.push({ t: 'Control of the news (state relays)', v: COMMS[S.comms].auth });
   if (S.day < S.flags.observerUntil) L.push({ t: 'Meridian council observer', v: -5 });
   const pr = Math.round(10 * progE(S, 'propaganda'));
   if (pr) L.push({ t: 'The Public information office', v: pr });

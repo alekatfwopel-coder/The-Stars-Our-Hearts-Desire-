@@ -9,7 +9,7 @@ import { HOME, REALM } from './region';
 import { claimProd } from './claims';
 import { startRegime } from './government';
 
-export const SAVE_VERSION = 31;
+export const SAVE_VERSION = 32;
 
 type Raw = Record<string, unknown> & { v: number };
 
@@ -76,6 +76,8 @@ const MIGRATIONS: Record<number, (s: Raw) => void> = {
   // v29 puts every colony on the ladder of autonomy. Colonies that joined under home rule govern themselves.
   // v30 lets peoples move: an emigration policy, and last year's migration.
   // v31 adds four obligations: the official creed, emergency aid, appeals to your courts and who appoints the governor.
+  // v32 adds the communications sector. Meridian has always run the relays.
+  31: (s) => { s.comms = 'company'; },
   30: (s) => {
     for (const x of s.sys as Sys[]) {
       Object.assign(x.compact, { creed: false, aid: false, courts: false, appoint: x.k === 'col' && x.rung !== 'autonomous' && x.rung !== 'protectorate' });
