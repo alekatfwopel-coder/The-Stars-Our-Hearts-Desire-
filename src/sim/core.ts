@@ -6,7 +6,7 @@ import { FUEL, fuelFactor } from './fuel';
 import { abroadIncome, abroadPress, BRANCHES } from './abroad';
 /** Years of support a colony founded with construction materials needs (gateways.ts). */
 const KIT_SUPPORT_YEARS = 5;
-import { OBL, OBLS, IMPOSABLE, OUTSIDE, ARMS, CO, COMPANY_TOWN_CUT, TRADE_INDS, COLONY_OUTFIT, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, COS, EXPECT_CO, EXPECT_COL, FLEET_SPEED, PROG, PROG_RAMP, CONTRACT_MARGIN, GRANT_EFF, GRANT_OVER, REVIEW_MEMORY, YEAR } from './data';
+import { OBL, OBLS, IMPOSABLE, OUTSIDE, ARMS, CO, COMPANY_TOWN_CUT, TRADE_INDS, COLONY_OUTFIT, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, COS, EXPECT_CO, EXPECT_COL, FLEET_SPEED, PROG, PROG_RAMP, CONTRACT_MARGIN, GRANT_EFF, GRANT_OVER, REVIEW_MEMORY, REVENUE_AVOID, REVENUE_COLLECT, REVENUE_SKIM, TRADE_EFF, SETTLE_CUT, SETTLE_SUPPORT, COLONY_COST, YEAR } from './data';
 import type { CoId, CoIncome, CostKey, Delivery, Econ, EventType, GameState as G, IndKey, Lane, Mode, Obl, Owner, Pressure, ProgKey, RevKey, Sys, Tone } from './types';
 import { RUNGS } from './autonomy';
 import { peoplePress } from './migration';
@@ -51,7 +51,7 @@ export const panicking = (S: G) => COS.some((co) => S.day < S.co[co].panicUntil)
 /** A value that depends on who runs an industry: the state, the charter holder, or the open market. */
 const byMode = (S: G, k: IndKey, state: number, open: number, charter: (co: CoId) => number) =>
   S.ind[k] === 'state' ? state : S.ind[k] === 'open' ? open : charter(holder(S, k)!);
-export const freight = (S: G) => byMode(S, 'ships', 0.75, 1.15, (co) => CO[co].freight) * (panicking(S) ? 0.85 : 1);
+export const freight = (S: G) => byMode(S, 'ships', 0.75, 1.15, (co) => CO[co].freight) * (panicking(S) ? 0.85 : 1) * (1 + TRADE_EFF * progE(S, 'trade'));
 /**
  * How strong a program is, from 0 (none) to 1 (full): diminishing returns on its work funding,
  * times how far it has grown since it was established. Bureaucracy costs money but does nothing.
@@ -87,7 +87,11 @@ export const debtService = (S: G) => S.debt * rate(S) + ostCost(S) + bondCost(S)
 /** Days until colonists sent now would land: outfitting, then the voyage from Hearth. */
 export const voyage = (S: G, id: number) => COLONY_OUTFIT + fleetRoute(S, 0, id).days;
 /** What the young colonies you founded cost a year to support. */
-export const settlerCost = (S: G) => cols(S).filter((c) => c.by === 'state' && c.found >= 0 && !c.sec && S.day - c.found < (c.kit ? KIT_SUPPORT_YEARS : COLONY_SUPPORT_YEARS) * YEAR).length * COLONY_SUPPORT;
+export const settlerCost = (S: G) => cols(S).filter((c) => c.by === 'state' && c.found >= 0 && !c.sec && S.day - c.found < (c.kit ? KIT_SUPPORT_YEARS : COLONY_SUPPORT_YEARS) * YEAR).length * COLONY_SUPPORT * (1 - SETTLE_SUPPORT * progE(S, 'settlement'));
+/** The average productivity of your live colonies: the development bank lends to those below it. */
+export const avgProd = (S: G) => { const L = live(S); return L.length ? L.reduce((a, c) => a + c.prod, 0) / L.length : 0; };
+/** What your colonists cost to send, before construction materials and a gateway: less with a settlement office. */
+export const colonyCost = (S: G) => Math.round(COLONY_COST * (1 - SETTLE_CUT * progE(S, 'settlement')));
 export const progCost = (S: G) => (Object.keys(S.progs) as ProgKey[]).reduce((a, k) => a + progOver(S, k) + S.progs[k]!.fund, 0);
 export const innov = (S: G) => byMode(S, 'ships', 0.6, 1.35, (co) => CO[co].innov) * (1 + 0.5 * progE(S, 'research'));
 export const armsFactor = (S: G) => byMode(S, 'arms', 1, 1.5, (co) => CO[co].leak);
@@ -120,7 +124,8 @@ export function coll(S: G, c: Sys, o: Obl): number {
   if (c.gov.trait === 'autonomist' && !here) v *= 0.6; // obeys but does not comply
   return v;
 }
-export const skim = (c: Sys) => (c.k === 'col' && c.gov.skimming ? 0.75 : 1);
+/** Share of a colony's remittances that reaches you: a skimming governor keeps a quarter, less what the revenue service claws back. */
+export const skim = (S: G, c: Sys) => (c.k === 'col' && c.gov.skimming ? 0.75 + REVENUE_SKIM * progE(S, 'revenue') : 1);
 export function imposed(S: G, c: Sys, o: Obl): boolean {
   if (c.k === 'col' && (c.rung === 'protectorate' || (c.rung === 'autonomous' && (o === 'head' || o === 'levy' || o === 'creed')))) return false;
   if (o === 'aid' || o === 'appoint') return c.compact[o]; // only by agreement
@@ -200,6 +205,8 @@ export function avoidPress(S: G, co: CoId): Pressure[] {
   const L: Pressure[] = [], w = coPower(S, co);
   if (w >= 1) L.push({ t: `Its weight (${Math.round(w)}): lawyers, and friends at court`, v: Math.min(0.4, w / 400) });
   if (S.co[co].op < 25) L.push({ t: `It distrusts you (opinion ${Math.round(S.co[co].op)})`, v: 0.2 });
+  const rv = REVENUE_AVOID * progE(S, 'revenue');
+  if (rv >= 0.005) L.push({ t: 'Your revenue service', v: -rv });
   return L;
 }
 export const avoided = (S: G, co: CoId) => clamp(sumP(avoidPress(S, co)), 0, 0.8);
@@ -251,21 +258,22 @@ export function econ(S: G): Econ {
       }
     }
   }
-  const rev = { customs: customs(S), core: out[0] * 1.2, duty: 0, head: 0, mono: 0, arms: 0, tolls: toll.state, ...Object.fromEntries(COS.map((co) => [`fees_${co}`, 0])), cotax: 0, outposts: 0, tribute: 0 } as Record<RevKey, number>;
+  const rx = 1 + REVENUE_COLLECT * progE(S, 'revenue'); // the revenue service collects more of what is owed
+  const rev = { customs: customs(S) * rx, core: out[0] * 1.2, duty: 0, head: 0, mono: 0, arms: 0, tolls: toll.state, ...Object.fromEntries(COS.map((co) => [`fees_${co}`, 0])), cotax: 0, outposts: 0, tribute: 0 } as Record<RevKey, number>;
   const rm: Record<number, number> = {}, sk: Record<number, number> = {}, rp: Econ['rp'] = {}, t = S.tariff / 100;
   for (const s of S.sys) {
     if (s.k === 'site') {
-      if (s.dev) { rev.duty += (tv[s.id] / 2) * t; if (S.ind.ships === 'state') rev.mono += (tv[s.id] / 2) * 0.12; }
+      if (s.dev) { rev.duty += (tv[s.id] / 2) * t * rx; if (S.ind.ships === 'state') rev.mono += (tv[s.id] / 2) * 0.12 * rx; }
       if (s.dev === 'state') rev.outposts += 12;
       continue;
     }
     if (s.k !== 'col' && s.k !== 'cap') continue;
     const half = tv[s.id] / 2;
-    const du = half * t * coll(S, s, 'duty');
-    const mo = S.ind.ships === 'state' ? half * 0.12 * coll(S, s, 'mono') : 0;
-    const ar = S.ind.arms === 'state' ? s.pop * 0.25 * coll(S, s, 'mono') : 0;
-    const hd = s.k === 'col' && s.imp.head ? s.pop * 1.2 * coll(S, s, 'head') : 0;
-    const f = skim(s), hx = hostile(S, 'mer') ? 0.85 : 1; // hostile Meridian runs contraband yards
+    const du = half * t * coll(S, s, 'duty') * rx;
+    const mo = S.ind.ships === 'state' ? half * 0.12 * coll(S, s, 'mono') * rx : 0;
+    const ar = S.ind.arms === 'state' ? s.pop * 0.25 * coll(S, s, 'mono') * rx : 0;
+    const hd = s.k === 'col' && s.imp.head ? s.pop * 1.2 * coll(S, s, 'head') * rx : 0;
+    const f = skim(S, s), hx = hostile(S, 'mer') ? 0.85 : 1; // hostile Meridian runs contraband yards
     const tr = tribute(s);
     rev.duty += du * f; rev.mono += mo * f * hx; rev.arms += ar * f * hx; rev.head += hd * f; rev.tribute += tr;
     if (s.k === 'col') {

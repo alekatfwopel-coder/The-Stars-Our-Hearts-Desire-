@@ -2,8 +2,8 @@
 // (goodwill, growth, pirate strength, money) change a little every day; Meridian
 // and petitions act monthly; the budget rolls over yearly.
 import { openOffices, investYear } from './companies';
-import { BOND_YEARS, CO, CO_COLONY_CASH, FOUNDING, CO_COLONY_COST, FLEET_SPEED, SETTLER_CHANCE, FRONTIER, FRONTIER_POP, PETITION_DAYS, PROG_CREEP, RENEW_NOTICE, YEAR, AUTH_MAX } from './data';
-import { addLane, atMaw, imposed, pirateBase, raidsPerYear, armsFactor, clamp, coOp, coPress, consentPress, cols, dist, econ, emit, fleetAt, fleetStr, holder, innov, laneOf, led, lev, militia, note, pirPress, pressures, progE, score, sumP, sys, voyage, yearOf, active } from './core';
+import { BANK_GROW, BOND_YEARS, CO, CO_COLONY_CASH, FOUNDING, CO_COLONY_COST, FLEET_SPEED, SETTLER_CHANCE, FRONTIER, FRONTIER_POP, PETITION_DAYS, PROG_CREEP, RENEW_NOTICE, YEAR, AUTH_MAX } from './data';
+import { addLane, avgProd, atMaw, imposed, pirateBase, raidsPerYear, armsFactor, clamp, coOp, coPress, consentPress, cols, dist, econ, emit, fleetAt, fleetStr, holder, innov, laneOf, led, lev, militia, note, pirPress, pressures, progE, score, sumP, sys, voyage, yearOf, active } from './core';
 import { expirePetitions, addPetition, maybePetition } from './petitions';
 import { bondRate, creditDaily, rollOver } from './credit';
 import { garrisonAt } from './conquest';
@@ -62,12 +62,13 @@ export function dailyStep(S: G) {
 }
 
 function colonyStep(S: G, E: Econ, dt: number) {
+  const bank = BANK_GROW * progE(S, 'bank'), mean = bank ? avgProd(S) : 0;
   const rebF = (S.ind.ships === 'open' ? 1.3 : 1) * (S.ind.arms === 'open' ? 1.4 : armsFactor(S)); // how easily rebels arm
   for (const c of S.sys) {
     if (c.k !== 'col') continue;
     const o = E.out[c.id] || 1;
     c.pop *= 1 + (0.01 + (c.sec ? 0 : (c.gw - 50) / 3000) + (c.found >= 0 ? FRONTIER * FOUNDING[c.by ?? 'state'].grow * Math.max(0, 1 - c.pop / FRONTIER_POP) : 0)) * breed(c) * dt; // young colonies grow fast; Antar breed slowly
-    c.prod += (Math.min(0.015, (E.tv[c.id] / o) * 0.0015) * innov(S) + 0.012 * progE(S, 'industry')) * dt;
+    c.prod += (Math.min(0.015, (E.tv[c.id] / o) * 0.0015) * innov(S) + 0.012 * progE(S, 'industry') + (bank && !c.sec && !c.unaligned && c.prod < mean ? bank : 0)) * dt;
     if (c.sec || c.unaligned) continue;
     c.consent = clamp(c.consent + sumP(consentPress(S, c)) * dt, 0, 100);
     const d = sumP(pressures(S, c, E));

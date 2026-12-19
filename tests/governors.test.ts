@@ -13,7 +13,7 @@ it('lets a governor fund local works, gain supporters and face a real audit', ()
   expect(c.gov.support).toBe(1);
   c.gov.skimming = true;
   expect(audit(S, 2)).toContain('skimming');
-  expect(skim(c)).toBe(0.75);
+  expect(skim(S, c)).toBe(0.75);
   const op = S.co.mer.op;
   recall(S, 2);
   expect(S.co.mer.op).toBe(op - 5);
