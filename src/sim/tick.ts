@@ -19,6 +19,7 @@ import { creditFrozen, land } from './actions';
 import { authPress, politicsYear } from './government';
 import { migrationYear } from './migration';
 import { CREED_REBELS, courtsYear, emergencyAid } from './obligations';
+import { fit, roomFactor } from './worlds';
 import { mintYear } from './mint';
 import { beaconLit, breed } from './antar';
 import { COMMS } from './comms';
@@ -49,7 +50,7 @@ export function dailyStep(S: G) {
     coOp(S, co, sumP(coPress(S, co)) * dt);
   }
   const cap = sys(S, 0);
-  cap.pop *= 1 + 0.008 * dt;
+  cap.pop *= 1 + 0.008 * roomFactor(cap) * dt;
   cap.prod += (0.005 * innov(S) + 0.006 * progE(S, 'industry')) * dt;
   colonyStep(S, E, dt);
   pirateStep(S, E, dt);
@@ -67,7 +68,8 @@ function colonyStep(S: G, E: Econ, dt: number) {
   for (const c of S.sys) {
     if (c.k !== 'col') continue;
     const o = E.out[c.id] || 1;
-    c.pop *= 1 + (0.01 + (c.sec ? 0 : (c.gw - 50) / 3000) + (c.found >= 0 ? FRONTIER * FOUNDING[c.by ?? 'state'].grow * Math.max(0, 1 - c.pop / FRONTIER_POP) : 0)) * breed(c) * dt; // young colonies grow fast; Antar breed slowly
+    const rf = roomFactor(c); // a world filling up grows more slowly, and one over its room shrinks
+    c.pop *= 1 + (rf < 0 ? 0.01 * rf : (0.01 + (c.sec ? 0 : (c.gw - 50) / 3000) + (c.found >= 0 ? FRONTIER * FOUNDING[c.by ?? 'state'].grow * Math.max(0, 1 - c.pop / FRONTIER_POP) : 0)) * breed(c) * fit(c) * rf) * dt; // young colonies grow fast; Antar breed slowly; harsh worlds slow all but the peoples made for them
     c.prod += (Math.min(0.015, (E.tv[c.id] / o) * 0.0015) * innov(S) + 0.012 * progE(S, 'industry') + (bank && !c.sec && !c.unaligned && c.prod < mean ? bank : 0)) * dt;
     if (c.sec || c.unaligned) continue;
     c.consent = clamp(c.consent + sumP(consentPress(S, c)) * dt, 0, 100);

@@ -8,6 +8,7 @@ import type { Tie } from './ties';
 import type { LoggedCommand } from './commands';
 import type { Group } from './peoples';
 import type { EmpId } from './region';
+import type { WorldType } from './worlds';
 import type { Regime } from './government';
 import type { Rung } from './autonomy';
 import type { Emig } from './migration';
@@ -53,6 +54,8 @@ export interface Sys {
   y: number;
   desc: string;
   pop: number;          // millions (cap, col)
+  wt: WorldType;        // what kind of world it is (worlds.ts)
+  room: number;         // millions it can hold: growth slows as it fills, and stops when full (worlds.ts)
   groups: Group[];      // who those people are: peoples as shares of pop (peoples.ts); empty where no one lives
   prod: number;         // output per million (cap, col)
   base: number;         // output per million (prod) when the game began or the colony was founded; colonies expect more as they grow richer per head
@@ -145,7 +148,7 @@ export interface Loan { id: number; left: number; rate: number; pay: number; day
 export interface Bond { id: number; amt: number; rate: number; due: number; day: number }
 
 export interface GameState {
-  v: 44;
+  v: 45;
   player: EmpId;
   comms: Comms;
   fuel: Fuel;                // who runs the fuel depots (fuel.ts)
