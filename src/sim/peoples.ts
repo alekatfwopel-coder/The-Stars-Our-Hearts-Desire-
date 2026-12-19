@@ -39,6 +39,22 @@ export const START_GROUPS: Record<number, Group[]> = {
   3: [g('antar', 0.7, 'housed'), g('human', 0.3)],
 };
 /** Who settles a new colony, by who founded it. */
+/** Who sails on a state colony ship: you choose. */
+export type Settlers = 'human' | 'adapted' | 'antari';
+export const SETTLERS_LIST: Settlers[] = ['human', 'adapted', 'antari'];
+/** Adapted settlers cost this much more to recruit; Antari volunteers this much less, since House Ostrevan helps pay. */
+export const ADAPTED_COST = 20, ANTARI_HELP = 15;
+/** Antari volunteers come only while House Ostrevan's opinion of you is at least ANTARI_OP. Sending them pleases it
+ *  (opinion +ANTARI_PLEASE) and displeases the old families (support −ANTARI_FAMILIES). */
+export const ANTARI_OP = 50, ANTARI_PLEASE = 4, ANTARI_FAMILIES = 3;
+export const SETTLERS: Record<Settlers, { name: string; desc: string; groups: Group[]; extra: number }> = {
+  human: { name: 'Humans', extra: 0, groups: [g('human', 1)],
+    desc: 'Ordinary settlers from Hearth and the old colonies. They grow at the full pace on garden and temperate worlds, and more slowly on harsh ones.' },
+  adapted: { name: 'Adapted', extra: ADAPTED_COST, groups: [g('human', 1, 'adapted')],
+    desc: `Humans shaped over generations for hard ground. They grow at the full pace on cold, arid, volcanic and tidally locked worlds and in domes, and take pride in the world they make. Recruiting them costs ${ADAPTED_COST} cr more.` },
+  antari: { name: 'Antari volunteers', extra: -ANTARI_HELP, groups: [g('antar', 0.85, 'housed'), g('human', 0.15)],
+    desc: `Families of House Ostrevan who volunteer to settle under your flag, while the House thinks well of you (opinion ${ANTARI_OP} or more). It helps pay (${ANTARI_HELP} cr less) and is pleased (opinion +${ANTARI_PLEASE}); the old families are not (support −${ANTARI_FAMILIES}). The Antar breed slowly, so the colony grows more slowly, and it is an Antari colony, with their customs and grievances.` },
+};
 export const FOUNDING_GROUPS: Record<Owner, Group[]> = {
   state: [g('human', 1)],
   mer: [g('human', 0.6), g('human', 0.4, 'voidborn')],

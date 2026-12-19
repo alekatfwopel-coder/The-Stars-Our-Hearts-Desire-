@@ -4,7 +4,8 @@ import { noBusiness } from './companies';
 import { AUTH_COST, CHARTER_YEARS, CO, FOUNDING, PROG, PROG_ABOLISH, PROG_FUND_MAX, PROG_OVER, PROG_RAMP, CONTRACT_OP, DELIVER_COST, REVIEW_AUTH, REVIEW_YEARS, COS, GOV_NAMES, office, IND, LOCK_YEARS, OBL, IMPOSABLE, YEAR } from './data';
 import { atMaw, pirateBase, armsTerms, avail, clamp, COTAX_MAX, isCo, coOp, dist, emit, fleetRoute, fleetStr, grantText, grantVal, holder, laneCost, laneOf, darkOf, led, live, local, militia, negChance, note, sys, active, deliveryEff, present, progMaturity } from './core';
 import { rand, pickIndex } from './rng';
-import { FOUNDING_GROUPS, groupsFor } from './peoples';
+import { ANTARI_FAMILIES, ANTARI_OP, ANTARI_PLEASE, FOUNDING_GROUPS, groupsFor, SETTLERS, type Settlers } from './peoples';
+import { GOV_TYPES } from './government';
 import { claimBlock, isClaim, takeClaim } from './claims';
 import { cargoCost, gateBlock, GATE_COST, GATE_OUTFIT, KIT_POP, launch, nearestGate } from './gateways';
 import type { CoId, Delivery, Econ, GameState as G, Imposable, IndKey, Mode, Obl, Pressure, ProgKey, Sys, Trait } from './types';
@@ -448,26 +449,38 @@ export function repay(S: G): Msg {
 
 /** Send an expedition to found a colony on an unsettled world. Paid in full from this year's budget. */
 /** Send a colony ship from Hearth: colonists, and if you choose, construction materials and a gateway. */
-export function colonize(S: G, id: number, kit = false, gate = true): Msg {
+/** Why these settlers can't sail now, or undefined. */
+export function settlersBlock(S: G, who: Settlers): string | undefined {
+  if (who === 'antari' && S.co.ost.op < ANTARI_OP) return `House Ostrevan sends volunteers only while its opinion of you is ${ANTARI_OP} or more (now ${Math.round(S.co.ost.op)}).`;
+  return undefined;
+}
+export function colonize(S: G, id: number, kit = false, gate = true, who: Settlers = 'human'): Msg {
   const s = S.sys[id];
   if (!s || (s.k !== 'wild' && !isClaim(s))) return 'There is no unsettled world there.';
   if (s.k === 'foreign') { const why = claimBlock(S, s); if (why) return why; }
   if (s.found >= 0) return 'An expedition is already on its way.';
   if (S.ind.colonies === 'charter') return `The colonization charter gives that right to ${CO[holder(S, 'colonies')!].name} alone.`;
-  const cargo = { col: true, kit, gate: gate && !gateBlock(S, id) }, cost = cargoCost(S, cargo);
+  if (!SETTLERS[who]) return 'No such settlers.';
+  const no = settlersBlock(S, who);
+  if (no) return no;
+  const cargo = { col: true, kit, gate: gate && !gateBlock(S, id), who }, cost = cargoCost(S, cargo);
   if (avail(S) < cost) return `This colony ship costs ${cost} cr: more than you have, even with the reserve. Borrow first.`;
   S.spent += cost;
   launch(S, 'state', 0, id, cargo);
-  note(S, `A colony ship for ${s.name} is outfitting${kit ? ', with construction materials' : ''}${cargo.gate ? ' and a gateway' : ''}. Its colonists should land in about ${s.found - S.day} days.`);
+  if (who === 'antari') {
+    coOp(S, 'ost', ANTARI_PLEASE);
+    if (GOV_TYPES[S.regime.type].blocs.includes('families')) S.regime.blocs.families = clamp(S.regime.blocs.families - ANTARI_FAMILIES, 0, 100);
+  }
+  note(S, `A colony ship for ${s.name} is outfitting with ${SETTLERS[who].name.toLowerCase()}${kit ? ', construction materials' : ''}${cargo.gate ? ' and a gateway' : ''}. Its colonists should land in about ${s.found - S.day} days.`);
   return undefined;
 }
 /** The colonists land: the world becomes a young colony. With construction materials it starts bigger and needs support for less long. */
-export function land(S: G, s: Sys, kit = false) {
+export function land(S: G, s: Sys, kit = false, who: Settlers = 'human') {
   const gov = GOV_NAMES.find((x) => !S.sys.some((o) => o.gov.name === x)) ?? GOV_NAMES[s.id % GOV_NAMES.length];
-  const by = s.by ?? 'state', F = FOUNDING[by];
+  const by = s.by ?? 'state', F = FOUNDING[by], mine = by === 'state' && SETTLERS[who] ? who : null;
   if (s.k === 'foreign') takeClaim(S, s);
   Object.assign(s, {
-    k: 'col', owner: by === 'ind' ? null : S.player, unaligned: by === 'ind', pop: F.pop * (kit ? KIT_POP : 1), groups: groupsFor(FOUNDING_GROUPS[by]), kit, gw: F.gw, consent: F.consent, found: S.day, by, compact: { ...F.compact }, imp: { head: false, levy: by === 'state' }, min: F.min,
+    k: 'col', owner: by === 'ind' ? null : S.player, unaligned: by === 'ind', pop: F.pop * (kit ? KIT_POP : 1), groups: groupsFor(mine ? SETTLERS[mine].groups : FOUNDING_GROUPS[by]), kit, gw: F.gw, consent: F.consent, found: S.day, by, compact: { ...F.compact }, imp: { head: false, levy: by === 'state' }, min: mine === 'antari' || F.min,
     gov: { ...office(S.day + 3 * YEAR, S.day + termLength(S)), name: gov, trait: F.trait, known: true },
   });
   s.base = s.prod;

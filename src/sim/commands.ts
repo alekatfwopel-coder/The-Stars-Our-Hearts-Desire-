@@ -23,6 +23,7 @@ import { setEmig, type Emig } from './migration';
 import { setComms, type Comms } from './comms';
 import { printMoney, setMint } from './mint';
 import type { EmpId } from './region';
+import type { Settlers } from './peoples';
 import type { CoId, Delivery, GameState as G, Imposable, IndKey, Mode, Obl, ProgKey } from './types';
 
 const HANDLERS = {
@@ -55,7 +56,7 @@ const HANDLERS = {
   loan: (S: G) => requestLoan(S),
   repay: (S: G) => repay(S),
   accession: (S: G, a: { id: number }) => seekAccession(S, a.id),
-  colonize: (S: G, a: { id: number; kit?: boolean; gate?: boolean }) => colonize(S, a.id, a.kit ?? false, a.gate ?? true),
+  colonize: (S: G, a: { id: number; kit?: boolean; gate?: boolean; who?: Settlers }) => colonize(S, a.id, a.kit ?? false, a.gate ?? true, a.who ?? 'human'),
   gateway: (S: G, a: { id: number }) => sendGateway(S, a.id),
   maintain: (S: G, a: { a: number; b: number; keep: boolean }) => maintain(S, a.a, a.b, a.keep),
   relight: (S: G, a: { a: number; b: number }) => relight(S, a.a, a.b),
