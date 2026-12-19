@@ -7,7 +7,7 @@ import { rand, pickIndex } from './rng';
 import { FOUNDING_GROUPS, groupsFor } from './peoples';
 import { claimBlock, isClaim, takeClaim } from './claims';
 import { cargoCost, gateBlock, GATE_COST, GATE_OUTFIT, KIT_POP, launch, nearestGate } from './gateways';
-import type { CoId, GameState as G, Imposable, IndKey, Mode, Obl, ProgKey, Sys, Trait } from './types';
+import type { CoId, Econ, GameState as G, Imposable, IndKey, Mode, Obl, Pressure, ProgKey, Sys, Trait } from './types';
 import { appointsGov, art, installPuppet, mayImpose } from './autonomy';
 import { tariffCap } from './war';
 import { invadeBlock } from './conquest';
@@ -27,16 +27,48 @@ export function networkPrice(S: G, k: IndKey) {
 }
 export const creditFrozen = (S: G) => S.day < S.flags.squeezeUntil;
 
-/** What a company offers for an industry's charter right now, or why it won't bid. `extra` is added to the fee. */
-export function bid(S: G, k: IndKey, co: CoId, extra = 0): { co: CoId; fee: number; share: number; ok: boolean; why?: string } {
-  const I = CO[co], C = S.co[co], fee = I.fee + extra, b = { co, fee, share: I.share };
-  if (holder(S, k) === co) return { ...b, ok: false, why: `${I.short} already holds it.` };
+/** Each rival bidding for the same charter raises every bid by this share of its usual fee. */
+export const TENDER_RIVAL = 0.15;
+/** A company bids nothing below this opinion of you. */
+export const BID_OP = 25;
+export interface Bid { co: CoId; fee: number; share: number; ok: boolean; why?: string; terms: Pressure[] }
+
+/** Will this company bid for this charter at all? (It must be here, work in that industry and trust you enough.) */
+const bidder = (S: G, k: IndKey, co: CoId) => holder(S, k) !== co && !noBusiness(S, co, k) && S.co[co].op >= BID_OP;
+/** The rivals bidding against a company for a charter put out to tender. */
+export const tenderRivals = (S: G, k: IndKey, co: CoId) => active(S).filter((x) => x !== co && bidder(S, k, x));
+
+/**
+ * What a company offers for an industry's charter right now, or why it won't bid. Its usual fee, scaled by what it thinks
+ * of you (half at opinion 25, half again at 75), raised for each rival bidding against it, and limited by its cash. Its
+ * share of earnings moves a point for every 10 opinion away from 50, up to 5 points. `extra` is added to the fee;
+ * `tender: false` is a private offer, with no rivals in the room.
+ */
+export function bid(S: G, k: IndKey, co: CoId, extra = 0, tender = true): Bid {
+  const I = CO[co], C = S.co[co], op = C.op, mood = clamp(0.5 + (op - 25) / 50, 0.5, 1.5);
+  const share = Math.round(clamp(I.share + clamp((op - 50) / 1000, -0.05, 0.05), 0.1, 0.5) * 100) / 100;
+  const n = tender ? tenderRivals(S, k, co).length : 0;
+  const terms: Pressure[] = [{ t: 'Its usual fee', v: I.fee }];
+  if (mood !== 1) terms.push({ t: `What it thinks of you (opinion ${Math.round(op)})`, v: Math.round(I.fee * (mood - 1)) });
+  if (extra) terms.push({ t: 'Extra, to win you over', v: extra });
+  if (n) terms.push({ t: `${n} rival${n > 1 ? 's' : ''} bidding against it (${Math.round(TENDER_RIVAL * 100)}% each)`, v: Math.round(I.fee * TENDER_RIVAL * n) });
+  let fee = Math.round(terms.reduce((a, x) => a + x.v, 0));
+  const b = (ok: boolean, why?: string): Bid => ({ co, fee, share, ok, why, terms });
+  if (holder(S, k) === co) return b(false, `${I.short} already holds it.`);
   const nb = noBusiness(S, co, k);
-  if (nb) return { ...b, ok: false, why: nb };
-  if (C.op < 25) return { ...b, ok: false, why: `${I.short} will not take a charter while it distrusts you.` };
-  const total = fee + networkPrice(S, k);
-  if (C.cash < total) return { ...b, ok: false, why: `${I.short} cannot afford ${total} cr${total > fee ? ' including the lanes' : ''}.` };
-  return { ...b, ok: true };
+  if (nb) return b(false, nb);
+  if (op < BID_OP) return b(false, `${I.short} will not take a charter while it distrusts you.`);
+  const net = networkPrice(S, k), spare = Math.floor(C.cash) - net, least = Math.round(I.fee / 2) + extra;
+  if (spare < least) return b(false, `${I.short} cannot afford ${least + net} cr${net ? ' including the lanes' : ''}.`);
+  if (spare < fee) { terms.push({ t: `All it can spare${net ? ` after buying the lanes (${net} cr)` : ''}`, v: spare - fee }); fee = spare; }
+  return b(true);
+}
+
+/** What a company would pay you a year for a charter at today's trade, roughly: its share of what the industry earns it. */
+export function charterWorth(S: G, E: Econ, k: IndKey, co: CoId, share: number) {
+  const pop = live(S).reduce((a, c) => a + c.pop, 0) + sys(S, 0).pop;
+  const earns = k === 'ships' ? E.total * CO[co].shipsCut : k === 'arms' ? pop * 0.15 : k === 'lanes' ? Object.values(E.toll).reduce((a, b) => a + b, 0) : 0;
+  return earns * share;
 }
 
 /**
@@ -68,24 +100,32 @@ function closeMarket(S: G, k: IndKey, to: 'state' | CoId) {
   for (const co of active(S)) if (co !== to) coOp(S, co, -8 * CO[co].care);
 }
 
-/** The company best placed to take over a charter from its holder: the highest fee among those who will bid, or else the first rival, with its reason. */
-export function challenger(S: G, k: IndKey, co: CoId) {
-  const B = active(S).filter((x) => x !== co).map((x) => bid(S, k, x));
-  return B.filter((b) => b.ok).sort((a, b) => b.fee - a.fee)[0] ?? B[0];
+/** Every other company's bid to take over a charter from its holder, best first: those who will bid, by fee, then the rest with their reasons. */
+export function challengers(S: G, k: IndKey, co: CoId): Bid[] {
+  return active(S).filter((x) => x !== co && CO[x].wants.includes(k)).map((x) => bid(S, k, x)).sort((a, b) => +b.ok - +a.ok || b.fee - a.fee);
+}
+/** The company best placed to take over a charter from its holder, or undefined if no other company works in that industry. */
+export const challenger = (S: G, k: IndKey, co: CoId): Bid | undefined => challengers(S, k, co)[0];
+
+/**
+ * What the holder pays to renew a charter: half its usual fee, scaled by what it thinks of you, or the best rival's bid if
+ * that is more, as far as its cash allows. `ok`: it can pay at least the half fee.
+ */
+export function renewOffer(S: G, k: IndKey) {
+  const co = S.charters[k]!.co, C = S.co[co], mood = clamp(0.5 + (C.op - 25) / 50, 0.5, 1.5), half = Math.round((CO[co].fee / 2) * mood);
+  const best = challenger(S, k, co), match = best?.ok ? best.fee : 0, fee = Math.min(Math.max(half, match), Math.floor(C.cash));
+  return { fee, half, matched: match > half && fee >= match, ok: C.cash >= half };
 }
 
-/** A renewing holder pays half its usual fee. */
-export const renewFee = (co: CoId) => Math.round(CO[co].fee / 2);
-
 /** Give an industry's charter to a company for CHARTER_YEARS. No checks: the caller has made them. */
-export function award(S: G, k: IndKey, co: CoId, fee: number) {
+export function award(S: G, k: IndKey, co: CoId, fee: number, share = CO[co].share) {
   const C = S.co[co];
   S.budget += fee; C.cash -= fee;
   if (k === 'lanes') {
     const st = S.lanes.filter((l) => l.o === 'state');
     if (st.length) { S.budget += st.length * 25; C.cash -= st.length * 25; st.forEach((l) => (l.o = co)); note(S, `Sold ${st.length} state lanes to ${CO[co].short} for ${st.length * 25} cr.`); }
   }
-  S.charters[k] = { co, share: CO[co].share, until: S.day + CHARTER_YEARS * YEAR };
+  S.charters[k] = { co, share, until: S.day + CHARTER_YEARS * YEAR };
   S.ind[k] = 'charter';
   S.cooldown[k] = S.day + LOCK_YEARS * YEAR;
 }
@@ -144,15 +184,15 @@ export function setIndustry(S: G, k: IndKey, mode: Mode, free = false): Msg {
 }
 
 /** Charter an industry to a company, from the policy panel or a company's offer. `extra` is added to the company's usual fee. */
-export function charterIndustry(S: G, k: IndKey, co: CoId, extra = 0): Msg {
-  const b = bid(S, k, co, extra), cur = S.ind[k];
+export function charterIndustry(S: G, k: IndKey, co: CoId, extra = 0, tender = true): Msg {
+  const b = bid(S, k, co, extra, tender), cur = S.ind[k];
   if (!b.ok) return b.why;
   const block = changeBlock(S, k, co);
   if (block) return block;
   S.auth -= changeCost(S, k, co);
   if (cur === 'charter') endCharter(S, k, co, 'revoke');
   if (cur === 'open') closeMarket(S, k, co);
-  award(S, k, co, b.fee);
+  award(S, k, co, b.fee, b.share);
   coOp(S, co, 6);
   note(S, `${CO[co].name} paid ${b.fee} cr for the ${IND[k].toLowerCase()} charter, for ${CHARTER_YEARS} years.`);
   return undefined;
@@ -164,8 +204,8 @@ export function settleCharter(S: G, k: IndKey, choice: 'renew' | 'open' | 'state
   if (!ch) return;
   const co = ch.co, I = CO[co], nm = IND[k].toLowerCase();
   if (choice === 'renew') {
-    const fee = renewFee(co);
-    if (S.co[co].cash < fee) return;
+    const { fee, ok } = renewOffer(S, k);
+    if (!ok) return;
     S.budget += fee; S.co[co].cash -= fee; ch.until += CHARTER_YEARS * YEAR;
     coOp(S, co, 4);
     note(S, `You renewed ${I.name}'s ${nm} charter for ${CHARTER_YEARS} years. It paid ${fee} cr.`);
@@ -182,10 +222,11 @@ export function settleCharter(S: G, k: IndKey, choice: 'renew' | 'open' | 'state
       : `You took ${nm} into state hands as ${I.name}'s charter ran out${L.length ? `, buying its ${L.length} lanes for ${L.length * 25} cr` : ''}.`);
     return;
   }
-  if (!bid(S, k, choice).ok) return;
-  const fee = bid(S, k, choice).fee;
+  const b = bid(S, k, choice);
+  if (!b.ok) return;
+  const fee = b.fee;
   endCharter(S, k, choice, 'expire');
-  award(S, k, choice, fee);
+  award(S, k, choice, fee, b.share);
   coOp(S, choice, 8);
   note(S, `You gave the ${nm} charter to ${CO[choice].name} as ${I.name}'s ran out. It paid ${fee} cr.`);
 }

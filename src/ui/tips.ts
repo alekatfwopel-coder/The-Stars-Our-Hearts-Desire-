@@ -6,7 +6,7 @@
 // Pure functions of the state, like view.ts; the behaviour (hover, lock, nesting) lives in tooltip.ts.
 import {
   ARRIVAL, AUTH_COST, AUTH_MAX, CHARTER_YEARS, PROG, PROG_CREEP, abolishCost, fundingAt, progE, progFunding, progMaturity, CO, COS, IND, IND_INFO, LOCK_YEARS, MODE_LABEL, OBL, PETITION_DAYS, TRAIT, armsTerms, authPress,
-  avail, changeCost, coPress, consentPress, OVERFLOW, patrolReport, fleetStr, hullStr, imposed, lev, levyStr, mercStr, militia, negChance, negPress, pirPress,
+  avail, bid, changeCost, coPress, consentPress, OVERFLOW, patrolReport, fleetStr, hullStr, imposed, lev, levyStr, mercStr, militia, negChance, negPress, pirPress,
   powerPress, pressures, rate, score, standing, ratePress, sumP, sys, FOUNDER, BOND_BLOCK, BOND_YEARS, COLONISTS, COLONY_COST, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, voyage, DEFAULT_YEARS, OST_LOAN, OST_MIN_OP, OST_YEARS, bondRate, creditPress, debtService, ostRate, totalDebt,
   ARMS_WAR, WAR_WARN, WEARY_BASE, WEARY_YEAR, WEARY_MAX, FUEL, FUEL_COST, TRIBUTE, TRIBUTE_GARRISON, CONQUERED_GW, GARRISON_COST, GARRISON_STR, HELD_GRUDGE, REACH, RULE_FADE, RULE_GRIEF, TAKEN_GRUDGE, ESCORT_COST, ESCORT_OP, ESCORT_QUIT, LEVY_FAR, LEVY_HOME, LEVY_NEAR, forces, type ForceKind,
   upkeep, laneTolls, yearsLeft, LANE_UPKEEP, DECAY, HAUL_TRADE, RELIGHT_COST,
@@ -213,6 +213,11 @@ export function tip(S: GameState, E: Econ, key: string): Tip | null {
     case 'op': {
       const co = arg as CoId, C = S.co[co], P = coPress(S, co);
       return { title: `${CO[co].name}: opinion ${r0(C.op)}`, body: rows(P) + total('Change per year', sg(sumP(P))) + more('opinion', CO[co].tip) };
+    }
+    case 'bid': {
+      const [k, co] = (arg ?? '').split('-') as [IndKey, CoId], b = bid(S, k, co);
+      return { title: `${CO[co].short}'s bid for the ${IND[k].toLowerCase()} charter: ${b.fee} cr`, body: rows(b.terms, (v) => `${r0(v)} cr`) + total('Its bid', `${b.fee} cr`)
+        + `<p>${lk(`It would also pay you ${Math.round(b.share * 100)}% of what it earns from the charter each year: its usual ${Math.round(CO[co].share * 100)}%, a point more or less for every 10 opinion above or below 50, up to 5 points.`)}</p>` + more('charter') };
     }
     case 'weight': {
       const co = arg as CoId, P = powerPress(S, co);

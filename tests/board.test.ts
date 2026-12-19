@@ -6,7 +6,7 @@ it('requires the entire network price before granting a lane charter', () => {
   lightGate(S, 3, 'state'); lightGate(S, 2, 'state'); // three state lanes: 75 cr of network on top of the fee
   expect(S.lanes.length).toBe(3);
   expect(bid(S, 'lanes', 'ost').ok).toBe(false);
-  expect(run(S, { type: 'charter', k: 'lanes', co: 'ost' })).toMatch(/100 cr/);
+  expect(run(S, { type: 'charter', k: 'lanes', co: 'ost' })).toMatch(/cannot afford \d+ cr including the lanes/);
   expect(S.co.ost.cash).toBe(80);
   expect(S.auth).toBe(30);
 });
