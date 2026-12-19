@@ -5,7 +5,7 @@ import { BOTS, playCentury, playConquest, playGame, playWar, warStart, WAR_CHEST
 import { EMPIRES, PROGS, type Rival } from '../src/sim';
 
 const SEEDS = [11, 22, 33, 44, 55, 66];
-const rows: { bot: string; mean: number; min: number; max: number; survived: number; worlds: number; most: number; modes: string[]; assembly: number; down: number; up: number; results: string[]; wars: ReturnType<typeof playGame>['wars'][]; fin: ReturnType<typeof playGame>['fin'][] }[] = [];
+const rows: { bot: string; mean: number; min: number; max: number; survived: number; worlds: number; most: number; modes: string[]; assembly: number; down: number; up: number; results: string[]; wars: ReturnType<typeof playGame>['wars'][]; fin: ReturnType<typeof playGame>['fin'][]; pol: ReturnType<typeof playGame>['pol'][] }[] = [];
 
 for (const [name, bot] of Object.entries(BOTS)) {
   const games = SEEDS.map((s) => playGame(bot, s));
@@ -25,6 +25,7 @@ for (const [name, bot] of Object.entries(BOTS)) {
     results: games.map((g) => `${g.result} (yr ${g.years})`),
     wars: games.map((g) => g.wars),
     fin: games.map((g) => g.fin),
+    pol: games.map((g) => g.pol),
   });
 }
 
@@ -40,6 +41,9 @@ const VIABLE = ['charterer', 'statist', 'liberal', 'broker', 'settler', 'expande
 const viable = VIABLE.map((b) => by[b].mean).sort((a, b) => b - a);
 const problems: string[] = [];
 if (viable[0] > viable[1] * 1.35) problems.push(`One viable strategy dominates: best ${viable[0]} vs next ${viable[1]} (limit 1.35x).`);
+// A viable strategy should be worth playing, not merely survive: the weakest scores at least 70% of the best.
+const WEAKEST = 0.7, last = viable[viable.length - 1];
+if (last < WEAKEST * viable[0]) problems.push(`The weakest viable strategy scores ${last}, under ${WEAKEST * 100}% of the best (${viable[0]}).`);
 for (const b of VIABLE) if (by[b].survived < 4) problems.push(`The ${b} strategy should be viable, but it survived only ${by[b].survived} of ${SEEDS.length} games.`);
 if (by.passive.survived > 1) problems.push('Doing nothing should lose, but the passive bot survived.');
 if (by.greedy.mean > viable[viable.length - 1]) problems.push('Squeezing everyone should not beat a viable strategy.');
@@ -98,6 +102,34 @@ for (const b of VIABLE) {
 }
 for (const k of ['bureau', 'contract', 'grants']) if (!kinds.has(k)) problems.push(`No viable strategy has a program run by ${k === 'contract' ? 'a company under contract' : k === 'grants' ? 'the colonies on grants' : 'a state bureau'}.`);
 if (used.size < PROGS.length / 2) problems.push(`Viable strategies use only ${used.size} of the ${PROGS.length} programs: programs should be a real choice.`);
+
+// Politics, planets and population (#73–#79): colonies are content or restless by how they are governed, and some way
+// of governing makes them a problem; blocs make demands that are sometimes met and sometimes not; governors' terms end
+// and some governors stay; worlds fill up without overflowing, and people move to find room; all three kinds of
+// settlers sail on your expeditions.
+console.log('\nPolitics, planets and population (viable bots; goodwill of your colonies month by month; demands met and failed; governors\' terms ended and how many governors stayed; the fullest world; millions who moved seeking room)\n');
+console.log('bot'.padEnd(12), 'goodwill'.padEnd(10), 'below 30'.padEnd(10), 'leaders'.padEnd(9), 'demands met/failed'.padEnd(20), 'terms (stayed)'.padEnd(16), 'fullest'.padEnd(9), 'sought room'.padEnd(13), 'people (millions)'.padEnd(19), 'settlers');
+const GW_LOW = 40, GW_HIGH = 75, GW_SPREAD = 15, UNREST = 0.02, DEMAND_SHARE = 0.2, sent: Record<string, number> = {};
+const gws: number[] = [];
+let terms = 0, kept = 0, restless = 0;
+for (const b of VIABLE) {
+  const P = by[b].pol, t = (k: 'gw' | 'months' | 'low' | 'leaders' | 'raised' | 'met' | 'failed' | 'terms' | 'kept' | 'room' | 'pop0' | 'pop') => P.reduce((a, p) => a + p[k], 0);
+  const gw = t('gw') / t('months'), low = t('low') / t('months'), met = t('met'), failed = t('failed'), full = Math.max(...P.map((p) => p.full));
+  const st: Record<string, number> = {};
+  for (const p of P) for (const [k, v] of Object.entries(p.settlers)) { st[k] = (st[k] ?? 0) + v; sent[k] = (sent[k] ?? 0) + v; }
+  gws.push(gw); terms += t('terms'); kept += t('kept'); restless = Math.max(restless, low);
+  console.log(b.padEnd(12), gw.toFixed(1).padEnd(10), `${(low * 100).toFixed(1)}%`.padEnd(10), String(t('leaders')).padEnd(9), `${met}/${failed}`.padEnd(20), `${t('terms')} (${t('kept')})`.padEnd(16), `${Math.round(full * 100)}%`.padEnd(9), t('room').toFixed(1).padEnd(13), `${Math.round(t('pop0') / P.length)}→${Math.round(t('pop') / P.length)}`.padEnd(19), Object.entries(st).map(([k, v]) => `${k} ${v}`).join(', ') || '—');
+  if (gw < GW_LOW || gw > GW_HIGH) problems.push(`The ${b} strategy's colonies averaged ${gw.toFixed(1)} goodwill: it should stay between ${GW_LOW} and ${GW_HIGH}.`);
+  if (met + failed && (met < DEMAND_SHARE * (met + failed) || failed < DEMAND_SHARE * (met + failed))) problems.push(`The ${b} strategy met ${met} of ${met + failed} bloc demands: demands should be neither always met nor always failed (each at least ${DEMAND_SHARE * 100}%).`);
+  if (!(met + failed)) problems.push(`No bloc made a demand in the ${b} strategy's games.`);
+  if (full > 1) problems.push(`A world in a ${b} game held ${Math.round(full * 100)}% of its room: worlds should not overflow.`);
+  if (full < 0.5) problems.push(`No world in a ${b} game reached half its room: worlds should fill up.`);
+  if (!t('room')) problems.push(`No one moved seeking room in the ${b} strategy's games.`);
+}
+if (Math.max(...gws) - Math.min(...gws) < GW_SPREAD) problems.push(`Colony goodwill under the viable strategies spans only ${(Math.max(...gws) - Math.min(...gws)).toFixed(1)} points: how you govern should matter (at least ${GW_SPREAD}).`);
+if (restless < UNREST) problems.push(`Under every viable strategy colonies were below 30 goodwill in under ${UNREST * 100}% of months: some way of governing should make them a problem.`);
+if (!terms || kept < 0.15 * terms || kept > 0.85 * terms) problems.push(`Of ${terms} governors' terms that ended, the governor stayed in ${kept}: some should stay and some go (15–85%).`);
+for (const k of ['human', 'adapted', 'antari']) if (!sent[k]) problems.push(`No viable strategy sent ${k} settlers on its expeditions.`);
 
 const WAR_SEEDS = SEEDS, ENEMIES: Rival[] = ['marches', 'throne'];
 const way = Object.fromEntries(WAYS.map((w) => [w, { odds: 0, won: 0, cost: 0, gw: 0, n: 0 }])) as Record<Way, { odds: number; won: number; cost: number; gw: number; n: number }>;

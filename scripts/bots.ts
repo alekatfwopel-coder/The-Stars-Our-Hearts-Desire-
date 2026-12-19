@@ -1,7 +1,7 @@
 // Scripted players used by the balance check and tests. Each bot acts once a
 // month of game time. They are deliberately simple: the point is to catch a
 // single strategy becoming dominant, not to play well. Like the player, they act only through commands (run).
-import { met, target, type AskKind, thrives, settlersBlock, SETTLERS, type Settlers, type Sys, integrateBlock, armsTerms, declare, econ, fleetAt, forces, invadeBlock, mayImpose, relPress,
+import { fullness, met, target, type AskKind, thrives, settlersBlock, SETTLERS, type Settlers, type Sys, integrateBlock, armsTerms, declare, econ, fleetAt, forces, invadeBlock, mayImpose, relPress,
   avail, openWorld, totalDebt, gateBlock, GATE_COST, BOND_BLOCK, bondRoom, chartersOf, colonyCost, OST_LOAN, ostRefusal, PROG, voyage, active, deliverBlock, deliverCost, deliverers, deliveryEff, reviewBlock, REVIEW_AUTH, type ProgKey, newGame, advance, rivals, challenger, run, score, YEAR, EMPIRES, RIVALS, foreignColonies, outlook, type Rival, type CoId, type GameState, type IndKey, type Petition, type Trait, type Rung,
 } from '../src/sim';
 
@@ -199,8 +199,18 @@ export function playGame(bot: Bot, seed: number) {
   let inWar = false;
   // Finance and programs: the most cash any company held at a year's end after the first five years, and what the profits tax raised against all revenue.
   const fin = { hoard: 0, cotax: 0, rev: 0 };
+  // Politics, colonies and population: colony goodwill month by month (and how often it is below 30), leader changes,
+  // bloc demands raised, met and failed, governors' terms ended (and whether the governor stayed), the fullest any of
+  // your worlds became, people who moved seeking room, and the people grown in your realm.
+  const pol = { gw: 0, months: 0, low: 0, leaders: 0, raised: 0, met: 0, failed: 0, terms: 0, kept: 0, full: 0, room: 0, pop0: 0, pop: 0, settlers: {} as Partial<Record<Settlers, number>> };
+  const own = () => S.sys.filter((c) => c.owner === S.player && !c.sec);
+  pol.pop0 = own().reduce((a, c) => a + c.pop, 0);
+  const govs: Record<number, { name: string; term: number }> = {};
+  const sailed = new Set<number>();
+  let leader = S.regime.leader.name, seen = S.day;
   while (!S.over) {
     bot(S);
+    for (const v of S.voyages) if (v.by === 'state' && v.cargo.col && !sailed.has(v.id)) { sailed.add(v.id); const w = v.cargo.who ?? 'human'; pol.settlers[w] = (pol.settlers[w] ?? 0) + 1; }
     advance(S, 30);
     S.events.length = 0;
     const E = econ(S);
@@ -213,10 +223,26 @@ export function playGame(bot: Bot, seed: number) {
       const was = rung[c.id];
       if (was && was !== c.rung) ladder[RANK[c.rung] > RANK[was] ? 'down' : 'up']++;
       rung[c.id] = c.rung;
+      pol.gw += c.gw; pol.months++; if (c.gw < 30) pol.low++;
+      const g = govs[c.id];
+      if (g && c.gov.term > g.term) { pol.terms++; if (c.gov.name === g.name) pol.kept++; }
+      govs[c.id] = { name: c.gov.name, term: c.gov.term };
     }
+    if (S.regime.leader.name !== leader) { pol.leaders++; leader = S.regime.leader.name; }
+    for (const l of S.log) {
+      if (l.day <= seen) break;
+      if (/^(The )?[\w ]+ demands?: /.test(l.t)) pol.raised++;
+      else if (/ got what .* demanded/.test(l.t)) pol.met++;
+      else if (/^You did not meet .* demand/.test(l.t)) pol.failed++;
+    }
+    seen = S.day;
+    for (const c of own()) pol.full = Math.max(pol.full, fullness(c));
+    if (S.day % YEAR === 0) pol.room += S.migr.room;
   }
+  pol.pop = own().reduce((a, c) => a + c.pop, 0);
+
   const progs = (Object.keys(S.progs) as ProgKey[]).map((k) => ({ k, run: S.progs[k]!.run }));
-  return { result: S.over!.t, ...score(S), years: Math.round(S.day / YEAR), worlds: S.sys.filter((s) => s.owner === S.player).length, colonies: S.ind.colonies, gov: S.regime.type, ladder, wars, fin: { ...fin, progs } };
+  return { result: S.over!.t, ...score(S), years: Math.round(S.day / YEAR), worlds: S.sys.filter((s) => s.owner === S.player).length, colonies: S.ind.colonies, gov: S.regime.type, ladder, wars, fin: { ...fin, progs }, pol };
 }
 /**
  * Phase 5: a century of the other empires, while a viable bot (the settler) governs yours. For each empire: worlds and
