@@ -66,7 +66,7 @@ export function annex(S: G, id: number) {
   Object.assign(s, {
     k: 'col', owner: S.player, claim: from, taken: S.day, garrison: true, rung: 'chartered', unaligned: false,
     gw: CONQUERED_GW, consent: CONQUERED_CONSENT, compact, imp: { head: false, levy: false, creed: false, courts: false },
-    gov: { ...office(S.day + 3 * YEAR), name: `Commander of ${s.name}`, trait: 'loyalist', known: true },
+    gov: { ...office(S.day + 3 * YEAR, S.day + 6 * YEAR), name: `Commander of ${s.name}`, trait: 'loyalist', known: true },
   });
   s.base = s.prod;
   led(S, s, `Ceded to you by ${EMPIRES[from].short} at the peace`, 0);

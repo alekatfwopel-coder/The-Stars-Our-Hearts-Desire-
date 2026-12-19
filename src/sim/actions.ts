@@ -9,6 +9,7 @@ import { claimBlock, isClaim, takeClaim } from './claims';
 import { cargoCost, gateBlock, GATE_COST, GATE_OUTFIT, KIT_POP, launch, nearestGate } from './gateways';
 import type { CoId, Delivery, Econ, GameState as G, Imposable, IndKey, Mode, Obl, Pressure, ProgKey, Sys, Trait } from './types';
 import { appointsGov, art, installPuppet, mayImpose } from './autonomy';
+import { termLength } from './governors';
 import { tariffCap } from './war';
 import { invadeBlock } from './conquest';
 
@@ -368,7 +369,7 @@ export function recall(S: G, id: number): Msg {
   const t = traits[pickIndex(S, traits.length)];
   const names = GOV_NAMES.filter((x) => !S.sys.some((s) => s.gov.name === x));
   if (old.patron) coOp(S, old.patron, -5);
-  c.gov = { ...office(S.day + 3 * YEAR), skimming: t === 'corrupt', name: names[pickIndex(S, names.length)], trait: t, known: t !== 'corrupt' };
+  c.gov = { ...office(S.day + 3 * YEAR, S.day + termLength(S)), skimming: t === 'corrupt', name: names[pickIndex(S, names.length)], trait: t, known: t !== 'corrupt' };
   led(S, c, `Governor ${old.name} was recalled`, (popular ? -8 : -2) - old.support * 2);
   note(S, `You recalled ${old.name} from ${c.name}. ${c.gov.name} replaces them.`);
   return undefined;
@@ -467,7 +468,7 @@ export function land(S: G, s: Sys, kit = false) {
   if (s.k === 'foreign') takeClaim(S, s);
   Object.assign(s, {
     k: 'col', owner: by === 'ind' ? null : S.player, unaligned: by === 'ind', pop: F.pop * (kit ? KIT_POP : 1), groups: groupsFor(FOUNDING_GROUPS[by]), kit, gw: F.gw, consent: F.consent, found: S.day, by, compact: { ...F.compact }, imp: { head: false, levy: by === 'state' }, min: F.min,
-    gov: { ...office(S.day + 3 * YEAR), name: gov, trait: F.trait, known: true },
+    gov: { ...office(S.day + 3 * YEAR, S.day + termLength(S)), name: gov, trait: F.trait, known: true },
   });
   s.base = s.prod;
   led(S, s, F.led, 0);

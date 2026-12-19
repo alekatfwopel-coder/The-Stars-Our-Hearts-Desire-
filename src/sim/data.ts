@@ -272,7 +272,8 @@ export const NO_INV = () => ({ home: 0, div: 0, out: 0 });
 /** Fleet speed in map units per year. */
 export const FLEET_SPEED = { lane: 1600, off: 700 };
 
-export const office = (next: number) => ({ support: 0, patron: null, skimming: false, next });
+/** A new governor's office: no local backing or patron yet, the next local project due on `next`, the term ending on `term`. */
+export const office = (next: number, term = next) => ({ support: 0, patron: null, skimming: false, next, term });
 const noCompact = (): Record<Obl, boolean> => ({ duty: false, head: false, levy: false, mono: false, creed: false, aid: false, courts: false, appoint: false });
 
 function makeSystem(p: Partial<Sys> & Pick<Sys, 'id' | 'name' | 'k' | 'x' | 'y'>): Sys {
@@ -293,7 +294,7 @@ function colony(id: number, name: string, x: number, y: number, pop: number, pro
   return makeSystem({
     id, name, k: 'col', x, y, pop, groups: groupsFor(START_GROUPS[id] ?? []), prod, gw, consent: min ? 38 : gw, compact: { ...compact },
     imp: { ...noImp(), head: compact.head, levy: compact.levy },
-    gov: { ...office(id * YEAR), skimming: trait === 'corrupt', name: govName, trait, known: trait !== 'corrupt' }, min, desc,
+    gov: { ...office(id * YEAR, Math.round((2 + id * 1.5) * YEAR)), skimming: trait === 'corrupt', name: govName, trait, known: trait !== 'corrupt' }, min, desc,
   });
 }
 
@@ -358,7 +359,7 @@ export const SYSTEMS = 10 + WILD.length;
 /** A new game. The seed decides everything random in it; the UI picks one, the sim never reads the clock. */
 export function newGame(seed: number): GameState {
   const S: GameState = {
-    v: 46, player: HOME, comms: 'company', fuel: 'company', mint: 'charter', infl: 0, emig: 'closed', migr: { moved: 0, left: 0, came: 0, room: 0 }, regime: startRegime(), voyages: [], overflow: 'relief', navyFund: 0, war: null, neighbours: neighbours(), ties: startTies(), seed: seed | 0, cmds: [], rng: seed | 0, day: 0, frac: 0, years: 30,
+    v: 47, player: HOME, comms: 'company', fuel: 'company', mint: 'charter', infl: 0, emig: 'closed', migr: { moved: 0, left: 0, came: 0, room: 0 }, regime: startRegime(), voyages: [], overflow: 'relief', navyFund: 0, war: null, neighbours: neighbours(), ties: startTies(), seed: seed | 0, cmds: [], rng: seed | 0, day: 0, frac: 0, years: 30,
     budget: 160, spent: 0, reserve: 0, debt: 0, loans: [], bonds: [], hist: [], defaulted: -1, adv: 0, auth: 30, tariff: 10, cotax: 0, toll: 10,
     ind: { ships: 'state', lanes: 'state', arms: 'state', colonies: 'state' }, charters: {}, progs: {}, cooldown: {}, foughtUntil: 0, flags: {},
     sys: [
