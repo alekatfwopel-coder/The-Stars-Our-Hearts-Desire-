@@ -50,3 +50,22 @@ export const fit = (s: Sys) => {
 };
 /** How much room is left to grow: full pace until a world is half full, then less, to nothing when full; negative when over. */
 export const roomFactor = (s: Sys) => (s.room > 0 ? Math.max(-1, Math.min(1, 2 * (1 - s.pop / s.room))) : 1);
+
+/** How full a world is: its people over its room. */
+export const fullness = (s: Sys) => (s.room > 0 ? s.pop / s.room : 0);
+/** Crowding: from this fullness a colony resents the crush, 1 goodwill a year for every CROWD_K-th of its room over, up to CROWD_MAX. */
+export const CROWD_AT = 0.65, CROWD_K = 8, CROWD_MAX = 3;
+/** The goodwill a colony loses each year to crowding, as a pressure, or undefined if it has room. */
+export function crowdPress(s: Sys): { t: string; v: number } | undefined {
+  const f = fullness(s);
+  if (f <= CROWD_AT) return;
+  return { t: `Crowded: ${Math.round(f * 100)}% of the room ${s.name} has`, v: -Math.min(CROWD_MAX, CROWD_K * (f - CROWD_AT)) };
+}
+/**
+ * The pull of the frontier: once a world is more than PULL_FROM full, some of its people leave each year for your worlds
+ * with room, however content they are: up to PULL_MAX of them a year when it is full. They go only to worlds at least
+ * PULL_GAP emptier, with goodwill of at least PULL_GW, shared out by the room each has left.
+ */
+export const PULL_FROM = 0.5, PULL_MAX = 0.02, PULL_GAP = 0.2, PULL_GW = 30;
+/** The share of a world's people that seeks room elsewhere this year, before the emigration policy. */
+export const pull = (s: Sys) => (s.pop < 1 ? 0 : PULL_MAX * Math.max(0, Math.min(1.5, (fullness(s) - PULL_FROM) / (1 - PULL_FROM))));
