@@ -6,6 +6,7 @@ import { addLane, colonyCost, dist, fleetRoute, holder, laneOf, note, sys } from
 import type { CoId, Econ, GameState as G, Owner, Sys } from './types';
 import { beaconLit } from './antar';
 import { isClaim } from './claims';
+import { SETTLERS, type Settlers } from './peoples';
 
 /** A gateway, ready to light. */
 export const GATE_COST = 120;
@@ -16,11 +17,11 @@ export const KIT_SUPPORT_YEARS = 5; // used in core.settlerCost
 /** A gateway ship needs less outfitting than a colony ship. */
 export const GATE_OUTFIT = 30;
 
-export interface Cargo { col: boolean; kit: boolean; gate: boolean }
+export interface Cargo { col: boolean; kit: boolean; gate: boolean; who?: Settlers } // who: the settlers on a state colony ship (humans if not given)
 export interface Voyage { id: number; by: Owner; from: number; to: number; cargo: Cargo; leave: number; arrive: number; path: number[] }
 
 /** What an expedition costs you: colonists (less with a settlement office), construction materials, a gateway. */
-export const cargoCost = (S: G, c: Cargo) => (c.col ? colonyCost(S) : 0) + (c.kit ? KIT_COST : 0) + (c.gate ? GATE_COST : 0);
+export const cargoCost = (S: G, c: Cargo) => (c.col ? colonyCost(S) + SETTLERS[c.who ?? 'human'].extra : 0) + (c.kit ? KIT_COST : 0) + (c.gate ? GATE_COST : 0);
 export const OWNER_NAME: Record<Owner, string> = { state: 'Your', ind: 'Independent', ...Object.fromEntries(COS.map((co) => [co, `${CO[co].short}'s`])) } as Record<Owner, string>;
 
 /** Who may light gateways: under a state monopoly only you, under a charter only the holder, under an open market anyone. */
@@ -85,11 +86,11 @@ export function shipPos(S: G, v: Voyage) {
 }
 
 /** Ships that arrive today unload: colonists land (see actions.land), then the gateway is lit. */
-export function arrivals(S: G, land: (S: G, s: Sys, kit: boolean) => void) {
+export function arrivals(S: G, land: (S: G, s: Sys, kit: boolean, who?: Settlers) => void) {
   for (const v of S.voyages.filter((x) => x.arrive <= S.day)) {
     S.voyages = S.voyages.filter((x) => x !== v);
     const s = sys(S, v.to);
-    if (v.cargo.col && (s.k === 'wild' || isClaim(s))) land(S, s, v.cargo.kit);
+    if (v.cargo.col && (s.k === 'wild' || isClaim(s))) land(S, s, v.cargo.kit, v.cargo.who);
     if (v.cargo.gate && !s.gate && mayLight(S, v.by)) lightGate(S, v.to, v.by);
   }
 }

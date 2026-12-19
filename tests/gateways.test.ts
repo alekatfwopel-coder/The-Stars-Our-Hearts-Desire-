@@ -42,7 +42,7 @@ it('fills a colony ship slot by slot: colonists, materials and a gateway', () =>
   run(S, { type: 'colonize', id: w.id, kit: true, gate: true });
   expect(S.spent).toBe(COLONY_COST + KIT_COST + GATE_COST);
   const v = S.voyages[0];
-  expect(v.cargo).toEqual({ col: true, kit: true, gate: true });
+  expect(v.cargo).toEqual({ col: true, kit: true, gate: true, who: 'human' }); // humans unless you choose other settlers
   expect(w.found).toBe(v.arrive);
   advance(S, v.arrive - S.day);
   expect(w.k).toBe('col');

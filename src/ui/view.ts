@@ -9,7 +9,7 @@ import {
   COMMS, COMMS_LIST, COMMS_COST, COMMS_LOCK, commsBlock, FUEL, FUEL_LIST, FUEL_COST, FUEL_LOCK, fuelBlock,
   MINT, MINT_LIST, MINT_COST, MINT_LOCK, PRINT_STEP, PRINT_MAX, INFL_PER_CR, mintBlock, printBlock, printed,
   OBLS, IMPOSABLE, EMIG, EMIGS, EMIG_COST, EMIG_LOCK, emigBlock,
-  WORLDS, RUNGS, INTEGRATE_COST, appointsGov, art, integrateBlock, looser, mayImpose, tighter,
+  WORLDS, thrives, SETTLERS, SETTLERS_LIST, settlersBlock, type Settlers, RUNGS, INTEGRATE_COST, appointsGov, art, integrateBlock, looser, mayImpose, tighter,
   BLOCS, GOV_TYPES, REFORM_COST, age, blocPress, reformBlock, reignYears, askNow, askText, demandOf, met,
   claimBlock, claimProd, isClaim, nearestHeld, CLAIM_ANGER, REACH,
   groupName, groupSize, mood, local, upkeep, laneKey, laneTolls, relightBlock, yearsLeft, RELIGHT_COST, DARK_LANES as TRUNK_LANES,
@@ -29,7 +29,7 @@ export interface UI {
   layer?: 'realm' | 'trade' | 'navy';
   voice?: 'hearth' | CoId | 'local';
   tab: Tab; sel: number;
-  cargo: { kit: boolean; gate: boolean }; // what the next colony ship carries besides colonists
+  cargo: { kit: boolean; gate: boolean; who?: Settlers }; // what the next colony ship carries: who settles, and what else
   bids: IndKey | null; // the industry whose charter bids are open in the policy panel
   hideOver: boolean; ask: boolean; paused: boolean; speed: number;
   auto: Record<EventType, boolean> & { quietCharters?: boolean };
@@ -48,6 +48,7 @@ export const esc = (s: unknown) => String(s).replace(/[&<>"']/g, (c) => ({ '&': 
 /** Millions of people: tenths for a small world, whole millions for a big one. */
 const mil = (v: number) => (v < 10 ? Math.round(v * 10) / 10 : Math.round(v));
 const sg = (v: number) => (v < 0 ? '−' : '+') + Math.abs(r1(v));
+const art2 = (w: string) => `${/^[aeiou]/i.test(w) ? 'an' : 'a'} ${w}`;
 const days = (n: number) => (n === 1 ? '1 day' : `${n} days`);
 const rows = (L: Pressure[]) => L.map((x) => `<div class="row"><span>${esc(x.t)}</span><span class="${x.v >= 0 ? 'pos' : 'neg'}">${sg(x.v)}/yr</span></div>`).join('');
 const rowsF = (L: Pressure[], f: (v: number) => string) => L.map((x) => `<div class="row"><span>${esc(x.t)}</span><span>${f(x.v)}</span></div>`).join('');
@@ -685,11 +686,14 @@ const worldRow = (s: Sys) => `<div class="row"><span class="tt" data-tip="world:
 /** The colony ship card for an unsettled world of yours, or another empire's claim within reach. */
 function colonyCard(S: GameState, ui: UI, s: Sys, fleetBtn: string) {
     const v = voyage(S, s.id), chartered = S.ind.colonies === 'charter', noGate = gateBlock(S, s.id);
-    const cg = { col: true, kit: ui.cargo.kit, gate: ui.cargo.gate && !noGate }, cost = cargoCost(S, cg), short = cost - avail(S), near = nearestGate(S, s.id);
+    const cg = { col: true, kit: ui.cargo.kit, gate: ui.cargo.gate && !noGate, who: settlersBlock(S, ui.cargo.who ?? 'human') ? 'human' as const : ui.cargo.who ?? 'human' }, cost = cargoCost(S, cg), short = cost - avail(S), near = nearestGate(S, s.id);
     const wakes = trunkWakes(S, s.id).filter((w) => w !== near).map((w) => w.name);
+    const who = cg.who ?? 'human', hs = WORLDS[s.wt];
     const ship = `<h4 class="tt" data-tip="t:colony">Colony ship</h4>
-      <div class="seg"><button disabled aria-pressed="true">Colonists<small>${colonyCost(S)} cr</small></button>
-        <button data-a="cargo" data-k="kit" aria-pressed="${cg.kit}">Materials<small>+${KIT_COST} cr</small></button>
+      <div class="seg" role="group" aria-label="Settlers">${SETTLERS_LIST.map((w) => `<button data-a="settlers" data-w="${w}" data-tip="t:settlers_${w}" aria-pressed="${who === w}"${dis(!!settlersBlock(S, w))}>${SETTLERS[w].name}<small>${SETTLERS[w].extra ? `${SETTLERS[w].extra > 0 ? '+' : '−'}${Math.abs(SETTLERS[w].extra)} cr` : `${colonyCost(S)} cr`}</small></button>`).join('')}</div>
+      <p class="small">${lk(`${SETTLERS[who].name} on ${art2(hs.name.toLowerCase())}: they would grow at ${Math.round((SETTLERS[who].groups.reduce((a, x) => a + x.share * (thrives(s.wt, x) ? 1 : hs.grow), 0)) * 100)}% of the usual pace${who === 'antari' ? ', and more slowly still, since the Antar breed slowly' : ''}.${settlersBlock(S, 'antari') ? ` ${settlersBlock(S, 'antari')}` : ''}`)}</p>
+      <div class="seg">
+<button data-a="cargo" data-k="kit" aria-pressed="${cg.kit}">Materials<small>+${KIT_COST} cr</small></button>
         <button data-a="cargo" data-k="gate" data-tip="t:gate" aria-pressed="${cg.gate}"${dis(!!noGate)}>Gateway<small>+${GATE_COST} cr</small></button></div>
       <p class="small">${lk(`${r1(COLONISTS * (cg.kit ? KIT_POP : 1))} million colonists${cg.kit ? ', with materials to build: support needed for ' + KIT_SUPPORT_YEARS + ' years, not ' + COLONY_SUPPORT_YEARS : ''}. ${
         cg.gate ? `Its gateway will link to ${near?.name}${wakes.length ? `, and wake the Old Trunk to ${wakes.join(' and ')}` : ''}.` : noGate && !s.gate ? esc(noGate) : 'Without a gateway the colony gets no lane: ships and trade reach it slowly until one is lit.'}`)}</p>`;
@@ -704,7 +708,7 @@ function colonyCard(S: GameState, ui: UI, s: Sys, fleetBtn: string) {
       <div class="row"><span>Then, for ${cg.kit ? KIT_SUPPORT_YEARS : COLONY_SUPPORT_YEARS} years</span><span>${COLONY_SUPPORT} cr a year</span></div>
       <div class="row"><span>Colonists land after</span><span>${days(v)}</span></div>
       <div class="row"><span>How productive its people will be</span><span>${s.prod || claimProd(s.id)}× a worker at Hearth</span></div>`}
-      <div class="btns">${s.found < 0 && !chartered ? `<button data-a="colonize" data-id="${s.id}" data-kit="${cg.kit}" data-gate="${cg.gate}"${dis(short > 0)}>Launch the colony ship (${cost} cr)</button>` : ''}${s.found >= 0 ? gateBtn(S, s) : ''}${fleetBtn}</div>
+      <div class="btns">${s.found < 0 && !chartered ? `<button data-a="colonize" data-id="${s.id}" data-kit="${cg.kit}" data-gate="${cg.gate}" data-who="${cg.who ?? 'human'}"${dis(short > 0 || !!settlersBlock(S, cg.who ?? 'human'))}>Launch the colony ship (${cost} cr)</button>` : ''}${s.found >= 0 ? gateBtn(S, s) : ''}${fleetBtn}</div>
       ${s.found < 0 && chartered ? `<p class="small">${lk(`Colonization is chartered to ${CO[holder(S, 'colonies')!].name}: only it may found a colony here, with its own money, when it can afford to.`)}</p>`
       : s.found < 0 ? `<p class="small">${lk((S.ind.colonies === 'open' ? 'Colonization is open: the companies and free settlers may get here first. ' : '') + (short > 0 ? `You have ${avail(S)} cr, counting the reserve: ${short} cr short. Borrow it (Ostrevan loans, treasury bonds or Meridian) or take an advance; the Treasury card on the Chancery tab has all of them.` : `You have the money. The colonists would land in ${days(v)}, loyal, and grow fast.`))}</p>` : ''}</div>`;
 }

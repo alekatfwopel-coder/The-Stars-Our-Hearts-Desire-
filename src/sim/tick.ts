@@ -45,7 +45,7 @@ export function dailyStep(S: G) {
   S.acc.rev += E.revT * dt;
   S.acc.cost += (E.costT - E.cost.advance) * dt;
   creditDaily(S, dt);
-  arrivals(S, (S, s, kit) => { land(S, s, kit); if (s.unaligned) addPetition(S, 'accession', { c: s.id }); });
+  arrivals(S, (S, s, kit, who) => { land(S, s, kit, who); if (s.unaligned) addPetition(S, 'accession', { c: s.id }); });
   for (const co of active(S)) {
     S.co[co].cash += (Object.values(E.ci[co]).reduce((a, b) => a + b, 0) - E.paid[co] - E.tax[co]) * dt;
     coOp(S, co, sumP(coPress(S, co)) * dt);

@@ -1,7 +1,7 @@
 // Scripted players used by the balance check and tests. Each bot acts once a
 // month of game time. They are deliberately simple: the point is to catch a
 // single strategy becoming dominant, not to play well. Like the player, they act only through commands (run).
-import { met, target, type AskKind, integrateBlock, armsTerms, declare, econ, fleetAt, forces, invadeBlock, mayImpose, relPress,
+import { met, target, type AskKind, thrives, settlersBlock, SETTLERS, type Settlers, type Sys, integrateBlock, armsTerms, declare, econ, fleetAt, forces, invadeBlock, mayImpose, relPress,
   avail, openWorld, totalDebt, gateBlock, GATE_COST, BOND_BLOCK, bondRoom, chartersOf, colonyCost, OST_LOAN, ostRefusal, PROG, voyage, active, deliverBlock, deliverCost, deliverers, deliveryEff, reviewBlock, REVIEW_AUTH, type ProgKey, newGame, advance, rivals, challenger, run, score, YEAR, EMPIRES, RIVALS, foreignColonies, outlook, type Rival, type CoId, type GameState, type IndKey, type Petition, type Trait, type Rung,
 } from '../src/sim';
 
@@ -22,18 +22,21 @@ const reviews = (S: GameState) => { for (const p of Object.keys(S.progs) as Prog
  * Found colonies on unsettled worlds, up to `max`, one expedition at a time. Raises the money from the reserve,
  * then treasury bonds, then House Ostrevan, then Meridian.
  */
-const settle = (S: GameState, max: number, claims = false) => {
+/** Who a bot sends: the Adapted where they thrive; otherwise Antari volunteers if `antari` and House Ostrevan will send them; otherwise humans. */
+const settlersFor = (S: GameState, s: Sys, antari: boolean): Settlers =>
+  thrives(s.wt, { race: 'human', vars: ['adapted'], share: 1 }) ? 'adapted' : antari && !settlersBlock(S, 'antari') ? 'antari' : 'human';
+const settle = (S: GameState, max: number, claims = false, pick?: (s: Sys) => Settlers) => {
   const founded = S.sys.filter((s) => s.found >= 0 && s.by === 'state').length;
   if (founded >= max || S.voyages.some((v) => v.by === 'state' && v.cargo.col)) return;
   const to = S.sys.filter((s) => (claims ? openWorld(S, s) : s.k === 'wild' && s.found < 0)).sort((a, b) => voyage(S, a.id) - voyage(S, b.id))[0];
   if (!to) return;
-  const need = () => colonyCost(S) + GATE_COST - avail(S);
+  const who = pick?.(to) ?? 'human', need = () => colonyCost(S) + SETTLERS[who].extra + GATE_COST - avail(S);
   if (Math.floor(S.reserve) + bondRoom(S) + (ostRefusal(S) ? 0 : OST_LOAN) + 300 < need()) return;
   while (need() > 0 && S.reserve >= 1) run(S, { type: 'draw' });
   while (need() > 0 && bondRoom(S) >= BOND_BLOCK) run(S, { type: 'bonds' });
   if (need() > 0 && !ostRefusal(S)) run(S, { type: 'ostLoan' });
   for (let i = 0; i < 3 && need() > 0; i++) run(S, { type: 'loan' });
-  run(S, { type: 'colonize', id: to.id });
+  run(S, { type: 'colonize', id: to.id, who });
 };
 /** Open these markets as soon as there is the authority, keep them open (decline charter offers), and otherwise answer yes. */
 const opener = (S: GameState, ks: IndKey[]) => {
@@ -133,7 +136,7 @@ export const BOTS: Record<string, Bot> = {
   settler: (S) => {
     opener(S, ['ships', 'arms', 'lanes']);
     program(S, 'settlement'); // a settlement office makes its expeditions cheaper
-    settle(S, 2);
+    settle(S, 2, false, (s) => settlersFor(S, s, true)); // the Adapted for hard ground, Antari volunteers elsewhere when Ostrevan will send them
   },
 
   /**
@@ -145,7 +148,7 @@ export const BOTS: Record<string, Bot> = {
     opener(S, ['ships', 'arms', 'lanes', 'colonies']);
     if (S.emig !== 'recruit' && S.auth >= 30) run(S, { type: 'emigration', to: 'recruit' }); // companies ship the unhappy to the frontier
     if (S.overflow !== 'debt') run(S, { type: 'overflow', to: 'debt' });
-    if (totalDebt(S) < S.lastRev) settle(S, 99, true);
+    if (totalDebt(S) < S.lastRev) settle(S, 99, true, (s) => settlersFor(S, s, true)); // the Adapted for hard ground, Antari volunteers elsewhere when Ostrevan will send them
     const free = S.sys.find((s) => s.unaligned && !s.sec); // and invites free settlements to join
     if (free && !S.pets.some((p) => p.type === 'accession')) run(S, { type: 'accession', id: free.id });
     const low = lowest(S);

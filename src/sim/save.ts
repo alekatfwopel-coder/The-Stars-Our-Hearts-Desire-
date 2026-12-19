@@ -11,7 +11,7 @@ import { startRegime } from './government';
 import { startTies } from './ties';
 import { worldOf } from './worlds';
 
-export const SAVE_VERSION = 48;
+export const SAVE_VERSION = 49;
 
 type Raw = Record<string, unknown> & { v: number };
 
@@ -85,6 +85,8 @@ const MIGRATIONS: Record<number, (s: Raw) => void> = {
   // v37: governments remember the wrongs they go to war over; wars record their cause and the loser's terms.
   // v38: occupation and conquest. No world has been taken in war yet, and no war holds any.
   // v39: the fuel sector (Meridian has always run the depots) and war weariness, which counts from the day a war began.
+  // v49: you choose who sails on a state colony ship; ships already under way carry humans.
+  48: (s) => { for (const v of s.voyages as { by: string; cargo: { col: boolean; who?: string } }[]) if (v.by === 'state' && v.cargo.col) v.cargo.who = 'human'; },
   // v48: blocs make demands with deadlines.
   47: (s) => { s.demands = []; },
   // v47: governors serve terms. A governor in office when the save was made serves out a term from now, staggered by colony.
