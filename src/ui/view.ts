@@ -9,7 +9,7 @@ import {
   COMMS, COMMS_LIST, COMMS_COST, COMMS_LOCK, commsBlock, FUEL, FUEL_LIST, FUEL_COST, FUEL_LOCK, fuelBlock,
   MINT, MINT_LIST, MINT_COST, MINT_LOCK, PRINT_STEP, PRINT_MAX, INFL_PER_CR, mintBlock, printBlock, printed,
   OBLS, IMPOSABLE, EMIG, EMIGS, EMIG_COST, EMIG_LOCK, emigBlock,
-  RUNGS, INTEGRATE_COST, appointsGov, art, integrateBlock, looser, mayImpose, tighter,
+  WORLDS, RUNGS, INTEGRATE_COST, appointsGov, art, integrateBlock, looser, mayImpose, tighter,
   BLOCS, GOV_TYPES, REFORM_COST, age, blocPress, reformBlock, reignYears,
   claimBlock, claimProd, isClaim, nearestHeld, CLAIM_ANGER, REACH,
   groupName, groupSize, mood, local, upkeep, laneKey, laneTolls, relightBlock, yearsLeft, RELIGHT_COST, DARK_LANES as TRUNK_LANES,
@@ -680,6 +680,8 @@ function laneCard(S: GameState, E: Econ, s: Sys) {
   return `<div class="card"><h3 class="tt" data-tip="t:decay">Lanes</h3>${lit}${dark}</div>`;
 }
 
+/** A world's type and how full it is, with the tooltip that explains both. */
+const worldRow = (s: Sys) => `<div class="row"><span class="tt" data-tip="world:${s.id}">${WORLDS[s.wt].name}</span><span>room for ${s.room}m${s.pop ? ` · ${pct(s.pop / s.room)}% full` : ''}</span></div>`;
 /** The colony ship card for an unsettled world of yours, or another empire's claim within reach. */
 function colonyCard(S: GameState, ui: UI, s: Sys, fleetBtn: string) {
     const v = voyage(S, s.id), chartered = S.ind.colonies === 'charter', noGate = gateBlock(S, s.id);
@@ -693,7 +695,7 @@ function colonyCard(S: GameState, ui: UI, s: Sys, fleetBtn: string) {
         cg.gate ? `Its gateway will link to ${near?.name}${wakes.length ? `, and wake the Old Trunk to ${wakes.join(' and ')}` : ''}.` : noGate && !s.gate ? esc(noGate) : 'Without a gateway the colony gets no lane: ships and trade reach it slowly until one is lit.'}`)}</p>`;
     const claim = s.k === 'foreign', blocked = claim && s.found < 0 ? claimBlock(S, s) : undefined;
     const head = claim ? `<h3>Settle it</h3><p class="small">${lk(blocked ?? `Settling another empire's claim costs ${CLAIM_ANGER} relations with ${midName(s.owner as EmpId)}, whoever's colonists land.`)}</p>`
-      : `<div class="who"><span>Unsettled world</span></div><h2>${esc(s.name)}</h2><p>${esc(s.desc)}</p>`;
+      : `<div class="who"><span>Unsettled world</span></div><h2>${esc(s.name)}</h2><p>${esc(s.desc)}</p>${worldRow(s)}`;
     if (blocked) return `<div class="card">${head}</div>`;
     return `<div class="card">${head}
       ${s.found >= 0 ? `<div class="row"><span>Colonists sent by ${FOUNDER[s.by ?? 'state']} land in</span><span>${days(s.found - S.day)}</span></div>` : `
@@ -723,7 +725,7 @@ function systemBody(S: GameState, ui: UI, E: Econ) {
   if (s.k === 'cap') {
     const a = armsTerms(S);
     return `<div class="card"><div class="who"><span>Capital</span></div><h2>${esc(s.name)}</h2><p>${esc(s.desc)}</p>
-      <div class="row"><span>Population</span><span>${r1(s.pop)}m</span></div>${peoples(S, s)}<div class="row"><span>Output</span><span>${r0(E.out[0])}</span></div>
+      <div class="row"><span>Population</span><span>${r1(s.pop)}m</span></div>${worldRow(s)}${peoples(S, s)}<div class="row"><span>Output</span><span>${r0(E.out[0])}</span></div>
       <div class="row"><span>Trade through Hearth</span><span>${r0(E.tv[0])}</span></div><div class="btns">${laneBtn}${fleetBtn}</div></div>
     <div class="card"><h3>The navy</h3><div class="big" data-tip="fleet"><b>${r1(fleetStr(S))}</b><span class="dim">strength</span></div>
       <div class="row"><span>Warships (${F.ships.length})</span><span>${r1(hullStr(S))}</span></div>
@@ -763,7 +765,7 @@ function systemBody(S: GameState, ui: UI, E: Econ) {
     return `<div class="obl"><div><b class="tt" data-tip="t:${o}">${OBL[o]}</b> <span class="chip${inC ? ' ok' : ''}">${inC ? 'In compact' : 'Not in compact'}</span><div class="s">${o === 'aid' || o === 'appoint' ? (inC ? 'Agreed' : 'Not agreed') : imp ? (inC ? 'Imposed, accepted' : 'Imposed, resented') : 'Not imposed'}${o === 'duty' && c.free ? ' · free port' : ''}. ${OBL_DESC[o]}</div></div><div>${ctl}</div></div>`;
   }).join('');
   return `<div class="card"><div class="who"><span>${c.sec ? 'Independent since rebellion' : c.min ? 'Colony · Antari' : 'Colony'}${c.by && c.by !== 'state' ? ` · founded by ${FOUNDER[c.by]}` : ''}</span></div><h2>${esc(c.name)}</h2><p>${lk(c.desc)}</p>
-    <div class="row"><span>Population · output</span><span>${r1(c.pop)}m · ${r0(E.out[c.id])}</span></div>${peoples(S, c)}
+    <div class="row"><span>Population · output</span><span>${r1(c.pop)}m · ${r0(E.out[c.id])}</span></div>${worldRow(c)}${peoples(S, c)}
     <div class="row"><span>Trade</span><span>${r0(E.tv[c.id])}</span></div>
     <div class="row"><span class="tt" data-tip="t:remits">Remits to you</span><span>${r0(E.rm[c.id] || 0)} cr a year</span></div>
     ${remits(c, E)}

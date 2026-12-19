@@ -6,6 +6,7 @@ import { START_GROUPS, groupsFor, worldGroups } from './peoples';
 import { claimProd } from './claims';
 import { startRegime } from './government';
 import { startTies } from './ties';
+import { worldOf } from './worlds';
 
 /** Days in a game year. One year is one budget cycle. */
 export const YEAR = 360;
@@ -279,7 +280,7 @@ function makeSystem(p: Partial<Sys> & Pick<Sys, 'id' | 'name' | 'k' | 'x' | 'y'>
     owner: null, desc: '', pop: 0, groups: [], prod: 0, raided: 0, lastRaid: -1,
     gw: 50, rung: 'chartered', unaligned: false, consent: 50, grantReady: 0, trend: 0, compact: noCompact(), imp: noImp(),
     gov: { ...office(0), name: '', trait: 'loyalist', known: true }, min: false, rebels: 0, sec: false, warned: false, free: false, ledger: [],
-    res: '', dev: null, gate: false,
+    res: '', dev: null, gate: false, ...worldOf(p.id, p.pop),
     ...p,
     base: p.prod ?? 0,
     found: -1, taken: -1, garrison: false,
@@ -357,7 +358,7 @@ export const SYSTEMS = 10 + WILD.length;
 /** A new game. The seed decides everything random in it; the UI picks one, the sim never reads the clock. */
 export function newGame(seed: number): GameState {
   const S: GameState = {
-    v: 44, player: HOME, comms: 'company', fuel: 'company', mint: 'charter', infl: 0, emig: 'closed', migr: { moved: 0, left: 0, came: 0 }, regime: startRegime(), voyages: [], overflow: 'relief', navyFund: 0, war: null, neighbours: neighbours(), ties: startTies(), seed: seed | 0, cmds: [], rng: seed | 0, day: 0, frac: 0, years: 30,
+    v: 45, player: HOME, comms: 'company', fuel: 'company', mint: 'charter', infl: 0, emig: 'closed', migr: { moved: 0, left: 0, came: 0 }, regime: startRegime(), voyages: [], overflow: 'relief', navyFund: 0, war: null, neighbours: neighbours(), ties: startTies(), seed: seed | 0, cmds: [], rng: seed | 0, day: 0, frac: 0, years: 30,
     budget: 160, spent: 0, reserve: 0, debt: 0, loans: [], bonds: [], hist: [], defaulted: -1, adv: 0, auth: 30, tariff: 10, cotax: 0, toll: 10,
     ind: { ships: 'state', lanes: 'state', arms: 'state', colonies: 'state' }, charters: {}, progs: {}, cooldown: {}, foughtUntil: 0, flags: {},
     sys: [

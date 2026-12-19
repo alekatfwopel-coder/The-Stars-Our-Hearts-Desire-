@@ -30,4 +30,5 @@ export * from './antar';
 export * from './conquest';
 export * from './fuel';
 export * from './companies';
+export * from './worlds';
 export { rand } from './rng';
