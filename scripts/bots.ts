@@ -1,7 +1,7 @@
 // Scripted players used by the balance check and tests. Each bot acts once a
 // month of game time. They are deliberately simple: the point is to catch a
 // single strategy becoming dominant, not to play well. Like the player, they act only through commands (run).
-import { integrateBlock, armsTerms, declare, econ, fleetAt, forces, invadeBlock, mayImpose, relPress,
+import { met, target, type AskKind, integrateBlock, armsTerms, declare, econ, fleetAt, forces, invadeBlock, mayImpose, relPress,
   avail, openWorld, totalDebt, gateBlock, GATE_COST, BOND_BLOCK, bondRoom, chartersOf, colonyCost, OST_LOAN, ostRefusal, PROG, voyage, active, deliverBlock, deliverCost, deliverers, deliveryEff, reviewBlock, REVIEW_AUTH, type ProgKey, newGame, advance, rivals, challenger, run, score, YEAR, EMPIRES, RIVALS, foreignColonies, outlook, type Rival, type CoId, type GameState, type IndKey, type Petition, type Trait, type Rung,
 } from '../src/sim';
 
@@ -37,11 +37,28 @@ const settle = (S: GameState, max: number, claims = false) => {
 };
 /** Open these markets as soon as there is the authority, keep them open (decline charter offers), and otherwise answer yes. */
 const opener = (S: GameState, ks: IndKey[]) => {
+  meetDemands(S, ['ships', 'tariff', 'open', 'homerule', 'head', 'relief', 'debt']);
   for (const k of ks) if (S.ind[k] !== 'open') run(S, { type: 'industry', k, mode: 'open' });
   answerAll(S, (t) => (t === 'charter' ? 1 : t === 'renew' ? 2 : (t === 'loan' && S.debt > 100) || (t === 'lobby' && S.fleet.ships.length >= 6) ? 1 : 0), 'autonomist');
   if (avail(S) >= 42 && S.fleet.ships.length < 6) run(S, { type: 'commission' });
 };
 const lowest = (S: GameState) => S.sys.filter((s) => s.k === 'col' && !s.sec && !s.unaligned).sort((a, b) => a.gw - b.gw)[0];
+/** Meet the blocs' demands that fit the bot's strategy, when it can afford to; ignore the rest. */
+const meetDemands = (S: GameState, will: AskKind[]) => {
+  for (const d of S.demands) {
+    if (!will.includes(d.k) || met(S, d)) continue;
+    const ks = Object.keys(S.ind) as IndKey[], cols = S.sys.filter((c) => c.k === 'col' && !c.sec && !c.unaligned && c.owner === S.player);
+    if (d.k === 'ships' && avail(S) >= 70) run(S, { type: 'commission' });
+    if (d.k === 'program') { const p = (Object.keys(PROG) as ProgKey[]).filter((k) => !S.progs[k]).sort((a, b) => PROG[a].est - PROG[b].est)[0]; if (p && S.auth >= PROG[p].est + 10) run(S, { type: 'establish', p }); }
+    if (d.k === 'relief' && S.auth >= PROG.welfare.est + 10) run(S, { type: 'establish', p: 'welfare' });
+    if (d.k === 'monopoly') { const k = ks.find((x) => S.ind[x] !== 'state'); if (k) run(S, { type: 'industry', k, mode: 'state' }); }
+    if (d.k === 'open') { const k = ks.find((x) => S.ind[x] === 'state'); if (k) run(S, { type: 'industry', k, mode: 'open' }); }
+    if (d.k === 'head') for (const c of cols) if (c.imp.head) run(S, { type: 'impose', id: c.id, o: 'head' });
+    if (d.k === 'debt' && avail(S) >= 40) run(S, { type: 'repay' });
+    if (d.k === 'tariff') run(S, { type: 'rate', which: 'tariff', v: target(d.k, d.at) });
+    if (d.k === 'homerule') { const c = cols.filter((x) => x.rung === 'chartered').sort((a, b) => a.gw - b.gw)[0]; if (c) run(S, { type: 'loosen', id: c.id }); }
+  }
+};
 /** Answer every petition. When a governor's term ends, a bot with a preferred kind of governor appoints that candidate
  *  if there is one, and otherwise keeps the governor (the first option). */
 const answerAll = (S: GameState, pick: (type: string, P: Petition) => number, gov?: Trait) => {
@@ -57,6 +74,7 @@ export const BOTS: Record<string, Bot> = {
 
   /** Says yes to everything, buys some ships, props up the unhappiest colony, funds colonial relief. Ends up chartering. */
   charterer: (S) => {
+    meetDemands(S, ['ships', 'program', 'relief', 'head', 'debt', 'tariff', 'homerule']);
     program(S, 'welfare');
     contract(S, 'welfare'); // and hands it to a company to run
     if (S.emig !== 'recruit' && S.auth >= 30) run(S, { type: 'emigration', to: 'recruit' });
@@ -68,6 +86,7 @@ export const BOTS: Record<string, Bot> = {
 
   /** Keeps every monopoly, builds its own lanes, refuses Meridian, hunts pirates, funds industrialisation. */
   statist: (S) => {
+    meetDemands(S, ['ships', 'monopoly']);
     program(S, 'industry');
     if (S.progs.industry && S.lastRev > 350) program(S, 'revenue'); // then, once there is revenue worth guarding, a revenue service
     reviews(S); // and keeps its bureaus lean
@@ -140,6 +159,7 @@ export const BOTS: Record<string, Bot> = {
    * for renewal to the rival when the holder has more than its share, and refuses Meridian's political demands.
    */
   broker: (S) => {
+    meetDemands(S, ['ships', 'debt', 'tariff', 'program']);
     const n = (co: CoId) => chartersOf(S, co).length;
     answerAll(S, (t, P) => {
       const fewest = (co: CoId) => Math.min(...rivals(co).map(n));
