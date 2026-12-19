@@ -121,7 +121,11 @@ export interface Program {
   over: number;  // cr a year its bureaucracy costs, growing every year
   since: number; // day it was established
   bonus?: number; // extra work funding for this year, from the unspent budget
+  run: Delivery;  // who does its work: the state's own bureau, a company under contract, or the colonies on grants
+  rev: number;    // day its bureau was last reviewed (actions.ts review), -1 if never
 }
+/** Who does a program's work. A company id means a contract with that company. */
+export type Delivery = 'bureau' | 'grants' | CoId;
 
 export interface Charter {
   co: CoId;
@@ -141,7 +145,7 @@ export interface Loan { id: number; left: number; rate: number; pay: number; day
 export interface Bond { id: number; amt: number; rate: number; due: number; day: number }
 
 export interface GameState {
-  v: 43;
+  v: 44;
   player: EmpId;
   comms: Comms;
   fuel: Fuel;                // who runs the fuel depots (fuel.ts)
@@ -217,7 +221,7 @@ export interface Econ {
   costT: number;
   net: number;
 }
-export type CoIncome = Record<'base' | 'ships' | 'arms' | 'tolls' | 'works' | 'colonies' | 'abroad', number>;
+export type CoIncome = Record<'base' | 'ships' | 'arms' | 'tolls' | 'works' | 'colonies' | 'contracts' | 'abroad', number>;
 export type RevKey = 'customs' | 'core' | 'duty' | 'head' | 'mono' | 'arms' | 'tolls' | `fees_${CoId}` | 'cotax' | 'outposts' | 'tribute';
 export type CostKey = 'campaign' | 'indemnity' | 'infrastructure' | 'supply' | 'fleet' | 'lanes' | 'yards' | 'arsenal' | 'interest' | 'advance' | 'programs' | 'ostrevan' | 'bonds' | 'settlers' | 'garrison' | 'depots';
 export interface Pressure { t: string; v: number }

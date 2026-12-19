@@ -3,7 +3,7 @@
 // recorded in S.cmds with the day it was given, so a game can be replayed exactly from its
 // seed and its command log (see replay). Later, AI empires and other players issue the same commands.
 import {
-  abolish, assault, colonize, audit, establish, fundProgram, buildLane, charterIndustry, commission, develop, drawReserve, grant, hireMercs, moveFleet, negotiate, recall,
+  abolish, assault, colonize, audit, deliver, establish, fundProgram, review, buildLane, charterIndustry, commission, develop, drawReserve, grant, hireMercs, moveFleet, negotiate, recall,
   repay, requestLoan, restore, sendGateway, setIndustry, setRate, takeAdvance, toggleImposition, type Msg,
 } from './actions';
 import { borrowOst, issueBonds, redeem } from './credit';
@@ -23,7 +23,7 @@ import { setEmig, type Emig } from './migration';
 import { setComms, type Comms } from './comms';
 import { printMoney, setMint } from './mint';
 import type { EmpId } from './region';
-import type { CoId, GameState as G, Imposable, IndKey, Mode, Obl, ProgKey } from './types';
+import type { CoId, Delivery, GameState as G, Imposable, IndKey, Mode, Obl, ProgKey } from './types';
 
 const HANDLERS = {
   declare: (S: G, a: { id: Rival }) => declare(S, a.id),
@@ -72,6 +72,8 @@ const HANDLERS = {
   establish: (S: G, a: { p: ProgKey }) => establish(S, a.p),
   fund: (S: G, a: { p: ProgKey; v: number }) => fundProgram(S, a.p, a.v),
   abolish: (S: G, a: { p: ProgKey }) => abolish(S, a.p),
+  deliver: (S: G, a: { p: ProgKey; by: Delivery }) => deliver(S, a.p, a.by),
+  review: (S: G, a: { p: ProgKey }) => review(S, a.p),
 } satisfies Record<string, (S: G, a: never) => Msg>;
 
 type H = typeof HANDLERS;

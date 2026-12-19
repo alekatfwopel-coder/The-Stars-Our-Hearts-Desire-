@@ -2,13 +2,22 @@
 // month of game time. They are deliberately simple: the point is to catch a
 // single strategy becoming dominant, not to play well. Like the player, they act only through commands (run).
 import { integrateBlock, armsTerms, declare, econ, fleetAt, forces, invadeBlock, mayImpose, relPress,
-  avail, openWorld, totalDebt, gateBlock, GATE_COST, BOND_BLOCK, bondRoom, chartersOf, COLONY_COST, OST_LOAN, ostRefusal, PROG, voyage, newGame, advance, rivals, challenger, run, score, YEAR, EMPIRES, RIVALS, foreignColonies, outlook, type Rival, type CoId, type GameState, type IndKey, type Petition, type Rung,
+  avail, openWorld, totalDebt, gateBlock, GATE_COST, BOND_BLOCK, bondRoom, chartersOf, COLONY_COST, OST_LOAN, ostRefusal, PROG, voyage, deliverBlock, deliverCost, deliverers, deliveryEff, reviewBlock, REVIEW_AUTH, type ProgKey, newGame, advance, rivals, challenger, run, score, YEAR, EMPIRES, RIVALS, foreignColonies, outlook, type Rival, type CoId, type GameState, type IndKey, type Petition, type Rung,
 } from '../src/sim';
 
 export type Bot = (S: GameState) => void;
 
 /** Establish a program once there is authority to spare. */
 const program = (S: GameState, p: 'welfare' | 'industry') => { if (!S.progs[p] && S.auth >= PROG[p].est + 20) run(S, { type: 'establish', p }); };
+/** Hand a program to the company that does that work best, once there is authority to spare. */
+const contract = (S: GameState, p: ProgKey) => {
+  const P = S.progs[p];
+  if (!P || P.run !== 'bureau' || S.auth < deliverCost(p) + 20) return;
+  const best = deliverers(S, p).filter((by) => by !== 'bureau' && by !== 'grants' && !deliverBlock(S, p, by)).sort((a, b) => deliveryEff(p, b) - deliveryEff(p, a))[0];
+  if (best && deliveryEff(p, best) >= 0.85) run(S, { type: 'deliver', p, by: best });
+};
+/** Review every program's bureau when it may, keeping some authority in hand. */
+const reviews = (S: GameState) => { for (const p of Object.keys(S.progs) as ProgKey[]) if (S.auth >= REVIEW_AUTH + 20 && !reviewBlock(S, p) && S.progs[p]!.over >= 9) run(S, { type: 'review', p }); };
 /**
  * Found colonies on unsettled worlds, up to `max`, one expedition at a time. Raises the money from the reserve,
  * then treasury bonds, then House Ostrevan, then Meridian.
@@ -44,6 +53,7 @@ export const BOTS: Record<string, Bot> = {
   /** Says yes to everything, buys some ships, props up the unhappiest colony, funds colonial relief. Ends up chartering. */
   charterer: (S) => {
     program(S, 'welfare');
+    contract(S, 'welfare'); // and hands it to a company to run
     if (S.emig !== 'recruit' && S.auth >= 30) run(S, { type: 'emigration', to: 'recruit' });
     answerAll(S, (t) => (t === 'loan' && S.debt > 100) || (t === 'lobby' && S.fleet.ships.length >= 8) ? 1 : 0);
     const low = lowest(S);
@@ -54,6 +64,7 @@ export const BOTS: Record<string, Bot> = {
   /** Keeps every monopoly, builds its own lanes, refuses Meridian, hunts pirates, funds industrialisation. */
   statist: (S) => {
     program(S, 'industry');
+    reviews(S); // and keeps its bureaus lean
     if (S.cotax !== 20) run(S, { type: 'rate', which: 'cotax', v: 20 }); // and taxes the companies' profits, which the Chancery likes to collect
     if (S.comms !== 'censor' && S.auth >= 40) run(S, { type: 'comms', to: 'censor' }); // runs the relays itself
     if (S.mint !== 'state' && S.comms === 'censor' && S.auth >= 40) run(S, { type: 'mint', to: 'state' }); // and the mint

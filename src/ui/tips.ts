@@ -1,11 +1,11 @@
 // Tooltip content. Every tooltip is named by a key on the element it explains (data-tip="..."):
 //   t:<term>   a glossary entry, e.g. t:goodwill
 //   gw:<id>, op:<co>, weight:<co>, sys:<id>, ind:<k>, neg:<id>, gov:<id>, rev:<k>, cost:<k>,
-//   grp:<id>-<n> (a people on a world), bloc:<id>, leader, emp:<empire>, prog:<k>, auth, budget, reserve, debt, mer-debt, credit, pir, fleet   live breakdowns from the simulation
+//   grp:<id>-<n> (a people on a world), bloc:<id>, leader, emp:<empire>, prog:<k>, deliver:<k>-<who>, review:<k>, auth, budget, reserve, debt, mer-debt, credit, pir, fleet   live breakdowns from the simulation
 // Terms inside a tooltip are themselves tooltips, so the player can follow an explanation as deep as they like.
 // Pure functions of the state, like view.ts; the behaviour (hover, lock, nesting) lives in tooltip.ts.
 import {
-  ARRIVAL, INVEST_RESERVE, INVEST_OP, FLIGHT_OP, INVEST_PROD, FLIGHT_SHARE, surplus, investWhere, investTargets, reserveOf, COTAX_MAX, COTAX_FREE, active, avoided, avoidPress, taxable, econ, AUTH_COST, AUTH_MAX, CHARTER_YEARS, PROG, PROG_CREEP, abolishCost, fundingAt, progE, progFunding, progMaturity, CO, COS, IND, IND_INFO, LOCK_YEARS, MODE_LABEL, OBL, PETITION_DAYS, TRAIT, armsTerms, authPress,
+  ARRIVAL, INVEST_RESERVE, INVEST_OP, FLIGHT_OP, INVEST_PROD, FLIGHT_SHARE, surplus, investWhere, investTargets, reserveOf, COTAX_MAX, COTAX_FREE, active, avoided, avoidPress, taxable, econ, AUTH_COST, AUTH_MAX, CHARTER_YEARS, PROG, PROG_CREEP, PROG_OVER, PROG_RAMP, CONTRACT_MARGIN, CONTRACT_OP, GRANT_OVER, GRANT_EFF, REVIEW_AUTH, REVIEW_YEARS, REVIEW_MEMORY, abolishCost, fundingAt, progE, progFunding, progMaturity, progMult, progOver, deliverBlock, deliverCost, deliveryEff, deliveryName, reviewBlock, isCo, type Delivery, CO, COS, IND, IND_INFO, LOCK_YEARS, MODE_LABEL, OBL, PETITION_DAYS, TRAIT, armsTerms, authPress,
   avail, bid, changeCost, coPress, consentPress, OVERFLOW, patrolReport, fleetStr, hullStr, imposed, lev, levyStr, mercStr, militia, negChance, negPress, pirPress,
   powerPress, pressures, rate, score, standing, ratePress, sumP, sys, FOUNDER, BOND_BLOCK, BOND_YEARS, COLONISTS, COLONY_COST, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, voyage, DEFAULT_YEARS, OST_LOAN, OST_MIN_OP, OST_YEARS, bondRate, creditPress, debtService, ostRate, totalDebt,
   ARMS_WAR, WAR_WARN, WEARY_BASE, WEARY_YEAR, WEARY_MAX, FUEL, FUEL_COST, TRIBUTE, TRIBUTE_GARRISON, CONQUERED_GW, GARRISON_COST, GARRISON_STR, HELD_GRUDGE, REACH, RULE_FADE, RULE_GRIEF, TAKEN_GRUDGE, ESCORT_COST, ESCORT_OP, ESCORT_QUIT, LEVY_FAR, LEVY_HOME, LEVY_NEAR, forces, type ForceKind,
@@ -112,7 +112,8 @@ const TERMS: Record<string, [string, string]> = {
   antari: ['The Antar', 'The people who ruled this sector before humans came, long-lived and proud of it. Now they are a minority across the cluster and the majority only at Velan Reach, where anything imposed on them is felt half again as strongly.'],
   expect: ['Rising expectations', `People judge you against what they have grown used to. As a colony's people grow richer than they were when you took office (output per head, not more people), it loses goodwill every year: 2 a year at 1.5 times richer, 3.5 a year at twice as rich, and each further doubling adds the same again. Companies are the same: a company heavier than 60 in political weight loses opinion of you every year, more the heavier it gets and the more it cares. What kept them happy early on will not be enough later.`],
   colony: ['Founding a colony', `Who may found colonies depends on how colonization is run (state, charter or open); this is what it costs the state. Colonies cost an absurd amount to found: a colony ship with ${COLONY_COST} cr of colonists and supplies, far more than a year's budget, and ${COLONY_SUPPORT} cr a year of support for their first ${COLONY_SUPPORT_YEARS} years. It has two more slots: construction materials (+${KIT_COST} cr: half as many colonists again, and only ${KIT_SUPPORT_YEARS} years of support) and a gateway (+${GATE_COST} cr), which links the colony to the nearest gateway by a lane. You will have to borrow or save for years. The expedition takes months to outfit and fly. Then ${COLONISTS} million colonists land, loyal and grateful, with a compact that accepts trade duties, the military levy and crown monopolies. A young colony grows fast. Without a gateway it has no lane, and ships and trade reach it slowly. It repays you over decades through its trade and taxes, if it stays loyal. A company founds colonies with its own money, as company towns that pay it a share of their output; free settlers found them on their own. A charter attracts 200 cr of outside capital per Meridian expedition or 300 cr for Ostrevan. Charter holders put founding before lane building. Company towns follow their founder’s opinion. Free settlements join only on negotiated terms.`],
-  program: ['Programs', `Institutions the state funds: relief, industrialisation, research, a naval academy and more. Establishing one costs authority; abolishing one costs three times as much, and whoever it served resents it. Each program has a bureaucracy whose cost grows by itself every year, whatever the program achieves, and a budget for its work. The work has diminishing returns: the first credits do the most. A new program takes two years to reach full strength.`],
+  program: ['Programs', `Institutions the state funds: relief, industrialisation, research, a naval academy and more. Establishing one costs authority; abolishing one costs three times as much, and whoever it served resents it. Each program has a budget for its work, with diminishing returns: the first credits do the most. A new program takes two years to reach full strength. A state bureau runs it at first, and the bureaucracy's cost grows by itself every year, whatever the program achieves, until you review it. Some programs can be handed to a company under contract or to the colonies on grants instead.`],
+  delivery: ['Who runs a program', `A state bureau does the work as well as anyone, but its overhead grows ${Math.round(PROG_CREEP * 100)}% a year by itself; a review cuts it back for ${REVIEW_AUTH} authority, and the Chancery resents each review for ${REVIEW_MEMORY} years. A company under contract keeps ${Math.round(CONTRACT_MARGIN * 100)}% of the work funding as its margin, which never grows, and does the work better or worse than a bureau according to its trade. It takes a contract only while its opinion of you is at least ${CONTRACT_OP}, and it likes the business. The colonies, on grants, need only a ${GRANT_OVER} cr office at Hearth and are glad to run their own affairs, but achieve ${Math.round(GRANT_EFF * 100)}% of the effect. Each program handed out takes work from the Chancery and pleases the merchants or the colonial deputies. Reorganising costs half the authority it took to establish the program, and sets it back to half of how far it had grown.`],
   maw: ['The Maw', 'The pirates\' haven, at the cluster\'s edge. Blockade strength equals fleet strength divided by pirate strength, up to 100%. At full strength it cuts raids 85% and growth 60%. After 360 days it falls to one fifth. Each further unsupplied year costs a ship. Member ports restore four days of stores and repair four days of wear per day.'],
   decay: ['Lane upkeep and decay', `Every lane needs upkeep from its owner. Your lanes are paid for as network upkeep, from the budget, unless you stop maintaining one or the treasury cannot pay its suppliers at the year's close. A company pays ${LANE_UPKEEP} cr a year for each of its lanes, and lets a lane go when its tolls don't cover that. Independent haulers keep a lane up only while it carries at least ${HAUL_TRADE} trade a year. An unpaid lane loses ${DECAY} condition a year and goes dark at nothing, as the Hegemony's lanes did; a lane paid for again recovers. A dark lane between two lit gateways can be relit for ${RELIGHT_COST} cr by whoever may light gateways.`],
   peoples: ['Peoples', 'Every world\'s population is made of groups: a race, sometimes with a way of life (a variant), and a share of the people. Each group has a mood: today it follows the world\'s goodwill, with a lean of its own (the Antar resent a head tax or a levy, the Voidborn high tolls). A people\'s own grievances or contentment move its world\'s goodwill, and an unhappy people migrates.'],
@@ -131,7 +132,7 @@ const LINKS: [RegExp, string][] = [
   [/charters?/i, 'charter'], [/monopol(?:y|ies)/i, 'monopoly'], [/opinion/i, 'opinion'], [/tariffs?/i, 'tariff'], [/tolls?/i, 'toll'], [/non-aggression pacts?/i, 'nap'], [/lane access/i, 'lane_access'],
   [/upkeep|decay(?:s|ing)?|goes dark|gone dark/i, 'decay'], [/old trunk|dark lanes?|old lanes?/i, 'dark'], [/hyperlanes?|lanes?/i, 'lane'], [/gateways?/i, 'gate'], [/rebels?/i, 'rebels'], [/militias?/i, 'militia'], [/governors?/i, 'governor'], [/pirates?|raiders?/i, 'pirates'],
   [/company fleets?/i, 'escort'], [/conquest|conquered worlds?|taken in war/i, 'conquest'], [/mercenar(?:y|ies)/i, 'mercs'], [/the navy|the fleet|warships?/i, 'fleet'], [/remittances|remits/i, 'remits'], [/outposts?/i, 'outpost'], [/petitions?/i, 'petition'],
-  [/treasury bonds?|bonds?/i, 'bonds'], [/credit/i, 'credit'], [/standing/i, 'standing'], [/default(?:ed|s)?/i, 'default'], [/interest|debts?/i, 'debt'], [/programs?/i, 'program'], [/found(?:ing)? a colony|new colon(?:y|ies)|young colon(?:y|ies)/i, 'colony'], [/rising expectations|grown used to its weight/i, 'expect'], [/bureaucracy/i, 'program'], [/loyalist/i, 'loyalist'], [/mercantile/i, 'mercantile'], [/autonomist/i, 'autonomist'], [/corrupt/i, 'corrupt'],
+  [/treasury bonds?|bonds?/i, 'bonds'], [/credit/i, 'credit'], [/standing/i, 'standing'], [/default(?:ed|s)?/i, 'default'], [/interest|debts?/i, 'debt'], [/programs?/i, 'program'], [/found(?:ing)? a colony|new colon(?:y|ies)|young colon(?:y|ies)/i, 'colony'], [/rising expectations|grown used to its weight/i, 'expect'], [/bureaucracy/i, 'program'], [/who runs a program|under contract|on grants/i, 'delivery'], [/loyalist/i, 'loyalist'], [/mercantile/i, 'mercantile'], [/autonomist/i, 'autonomist'], [/corrupt/i, 'corrupt'],
 ];
 const LINK_RE = new RegExp(`\\b(?:${LINKS.map(([r]) => `(${r.source})`).join('|')})\\b`, 'gi');
 
@@ -348,9 +349,39 @@ export function tip(S: GameState, E: Econ, key: string): Tip | null {
       return {
         title: `${I.name}: ${pct(progE(S, k))}% strength`,
         body: `<p>${lk(I.desc)}</p>` + row('Now', I.effect(progE(S, k))) + row('Work funding', `${P.fund} cr a year`) + row('What that funding achieves', `${pct(progFunding(S, k))}%`)
-          + row('Grown since it was established', `${pct(progMaturity(S, k))}%`) + total('Strength', `${pct(progE(S, k))}%`)
-          + row(lk('Bureaucracy'), `${r1(P.over)} cr a year, +${pct(PROG_CREEP)}% every year`, 'neg') + row('To abolish', `${abolishCost(k)} authority`)
+          + row('Grown since it was established or last reorganised', `${pct(progMaturity(S, k))}%`) + total('Strength', `${pct(progE(S, k))}%`)
+          + (progMult(S, k) !== 1 ? row(`Run by ${deliveryName(P.run)}`, `×${pct(progMult(S, k))}%`) : '')
+          + (P.run === 'bureau' ? row(lk('Bureaucracy'), `${r1(P.over)} cr a year, +${pct(PROG_CREEP)}% every year`, 'neg') : row(P.run === 'grants' ? 'Grants office' : `${CO[P.run].short}'s margin`, `${r1(progOver(S, k))} cr a year, never growing`, 'neg'))
+          + row('To abolish', `${abolishCost(k)} authority`)
           + `<p>${lk(`Doubling the work funding never doubles the effect: ${I.scale} cr a year brings it to 63%, twice that to 86%.`)}</p>${more('program')}`,
+      };
+    }
+    case 'deliver': {
+      const [k, by] = (arg ?? '').split('-') as [ProgKey, Delivery], I = PROG[k], P = S.progs[k];
+      if (!I || !P) return null;
+      const on = P.run === by, no = on ? undefined : deliverBlock(S, k, by), eff = deliveryEff(k, by);
+      const over = by === 'bureau' ? (on ? `${r1(P.over)} cr a year, growing ${pct(PROG_CREEP)}% a year` : `${PROG_OVER} cr a year to start, growing ${pct(PROG_CREEP)}% a year`)
+        : by === 'grants' ? `${GRANT_OVER} cr a year, never growing` : `${r1(CONTRACT_MARGIN * P.fund)} cr a year`;
+      const how = isCo(by) ? `<p>${lk(`${CO[by].short} keeps ${pct(CONTRACT_MARGIN)}% of the work funding as its margin. It never grows, but it rises and falls with the funding.`)}</p>` : '';
+      const politics = by === 'bureau' ? 'The Chancery counts it among its work (+1 support a year).'
+        : by === 'grants' ? 'Every colony is glad to run it (+0.5 goodwill a year per program, up to 1.5), and so are the colonial deputies; the Chancery loses the work (−0.5).'
+        : `${CO[by].short} likes the business (+1 opinion a year), and so do the merchants (+0.5); the Chancery loses the work (−0.5). Taking the contract away later annoys it (−5).`;
+      return {
+        title: `${I.name}, run by ${deliveryName(by)}${on ? ' (now)' : ''}`,
+        body: row('Effect, against a state bureau', `${pct(eff)}%`) + row('Cost on top of the work', over) + how + `<p>${lk(politics)}</p>`
+          + (on ? '' : row('To reorganise', `${deliverCost(k)} authority`) + `<p>${lk(`The program also drops back to half of how far it had grown (${pct(progMaturity(S, k) / 2)}%), and takes up to ${PROG_RAMP} years to grow again.`)}</p>`)
+          + (no ? `<p class="neg">${esc(no)}</p>` : '') + more('delivery'),
+      };
+    }
+    case 'review': {
+      const k = arg as ProgKey, I = PROG[k], P = S.progs[k];
+      if (!I || !P) return null;
+      const no = reviewBlock(S, k);
+      return {
+        title: `Review ${I.name.toLowerCase()}'s bureau`,
+        body: row('Its overhead now', `${r1(P.over)} cr a year`) + row('After a review', `${PROG_OVER} cr a year, growing again ${pct(PROG_CREEP)}% a year`) + row('Saving', `${r1(Math.max(0, P.over - PROG_OVER))} cr a year`, 'pos')
+          + row('Cost', `${REVIEW_AUTH} authority`) + row(lk('The Chancery'), `−2 support a year for ${REVIEW_MEMORY} years`, 'neg')
+          + `<p>${lk(`A bureau can be reviewed once every ${REVIEW_YEARS} years.`)}</p>` + (no ? `<p class="neg">${esc(no)}</p>` : '') + more('delivery'),
       };
     }
     case 'sys': return sysTip(S, E, +arg!);

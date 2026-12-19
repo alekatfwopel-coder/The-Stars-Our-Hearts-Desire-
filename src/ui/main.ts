@@ -302,6 +302,8 @@ const A: Record<string, (d: Data) => string | undefined | void> = {
   redeem: (d) => cmd({ type: 'redeem', b: Number(d.b) }),
   establish: (d) => cmd({ type: 'establish', p: d.p as ProgKey }),
   abolish: (d) => cmd({ type: 'abolish', p: d.p as ProgKey }),
+  deliver: (d) => cmd({ type: 'deliver', p: d.p as ProgKey, by: d.by as sim.Delivery }),
+  review: (d) => cmd({ type: 'review', p: d.p as ProgKey }),
   ask: () => { ui.ask = true; },
   noreset: () => { ui.ask = false; },
   reset: () => { S = freshGame(); ui.bids = null; ui.ask = false; ui.hideOver = false; ui.paused = true; closePanel(); ui.tab = 'pet'; ui.sel = 0; ui.paper = undefined;
@@ -346,9 +348,9 @@ document.addEventListener('input', (e) => {
   if (k === 'fund') {
     const p = el.dataset.p as ProgKey;
     if (+el.value !== S.progs[p]?.fund) cmd({ type: 'fund', p, v: +el.value });
-    const T = V.fundText(p, S.progs[p]?.fund ?? 0);
+    const T = V.fundText(p, S.progs[p]?.fund ?? 0, sim.progMult(S, p) || 1);
     $(`fund-${p}V`).textContent = T.v; $(`fund-${p}E`).innerHTML = T.e; $(`fund-${p}C`).innerHTML = V.curve(p, S.progs[p]?.fund ?? 0);
-    if (S.progs[p]) $(`fund-${p}K`).innerHTML = V.progCostRow(S.progs[p]!.over, S.progs[p]!.fund);
+    if (S.progs[p]) $(`fund-${p}K`).innerHTML = V.progCostRow(S, p);
     renderTop(); return;
   }
   if (+el.value !== S[k]) cmd({ type: 'rate', which: k, v: +el.value });
