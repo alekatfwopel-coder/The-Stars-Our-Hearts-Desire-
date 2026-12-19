@@ -9,14 +9,18 @@ import { addPetition, advance, answer, live, newGame, pressures, run, type GameS
 function play(bot: string, seed: number, assembly: boolean) {
   const S = newGame(seed);
   if (assembly) { S.auth = 60; run(S, { type: 'reform' }); }
-  let auth = 0, gw = 0, n = 0, leaders = 0, last = S.regime.leader.name;
+  // Leader changes and months, by the kind of government in office (a revolution can change it mid-game).
+  let auth = 0, gw = 0, n = 0, last = S.regime.leader.name;
+  const by = { assembly: { changes: 0, months: 0 }, monarchy: { changes: 0, months: 0 } };
   while (!S.over) {
+    const was = by[S.regime.type];
     BOTS[bot](S); advance(S, 30); S.events.length = 0;
     const L = live(S);
     auth += S.auth; gw += L.reduce((a, c) => a + c.gw, 0) / Math.max(1, L.length); n++;
-    if (S.regime.leader.name !== last) { leaders++; last = S.regime.leader.name; }
+    was.months++;
+    if (S.regime.leader.name !== last) { was.changes++; last = S.regime.leader.name; }
   }
-  return { auth: auth / n, gw: gw / n, leaders };
+  return { auth: auth / n, gw: gw / n, by };
 }
 const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
 
@@ -36,8 +40,10 @@ describe('phase 4: politics at home', () => {
     // The crown's blocs back a state-run economy; the assembly's back an open one. The same policy earns opposite authority.
     expect(mean(stM.map((r) => r.auth)) - mean(stA.map((r) => r.auth))).toBeGreaterThan(20);
     expect(mean(exA.map((r) => r.auth)) - mean(exM.map((r) => r.auth))).toBeGreaterThan(15);
-    // Monarchs reign for life; ministries change at elections.
-    expect(mean([...stA, ...exA].map((r) => r.leaders))).toBeGreaterThan(3 * mean([...stM, ...exM].map((r) => r.leaders)));
+    // Monarchs reign for life; ministries change at elections. Counted per month of each kind of government, since a
+    // revolution can turn one into the other mid-game.
+    const all = [...stM, ...stA, ...exM, ...exA], rate = (k: 'assembly' | 'monarchy') => all.reduce((a, r) => a + r.by[k].changes, 0) / all.reduce((a, r) => a + r.by[k].months, 0);
+    expect(rate('assembly')).toBeGreaterThan(3 * rate('monarchy'));
     // Colonies sit in the assembly, and are happier for it.
     expect(mean(exA.map((r) => r.gw))).toBeGreaterThan(mean(exM.map((r) => r.gw)));
   }, 120000);

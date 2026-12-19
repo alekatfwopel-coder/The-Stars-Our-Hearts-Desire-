@@ -10,7 +10,7 @@ import {
   MINT, MINT_LIST, MINT_COST, MINT_LOCK, PRINT_STEP, PRINT_MAX, INFL_PER_CR, mintBlock, printBlock, printed,
   OBLS, IMPOSABLE, EMIG, EMIGS, EMIG_COST, EMIG_LOCK, emigBlock,
   WORLDS, RUNGS, INTEGRATE_COST, appointsGov, art, integrateBlock, looser, mayImpose, tighter,
-  BLOCS, GOV_TYPES, REFORM_COST, age, blocPress, reformBlock, reignYears,
+  BLOCS, GOV_TYPES, REFORM_COST, age, blocPress, reformBlock, reignYears, askNow, askText, demandOf, met,
   claimBlock, claimProd, isClaim, nearestHeld, CLAIM_ANGER, REACH,
   groupName, groupSize, mood, local, upkeep, laneKey, laneTolls, relightBlock, yearsLeft, RELIGHT_COST, DARK_LANES as TRUNK_LANES,
   cargoCost, gateBlock, gateBound, nearestGate, trunkWakes, shipPos, GATE_COST, GATE_OUTFIT, KIT_COST, KIT_POP, KIT_SUPPORT_YEARS, OWNER_NAME, fleetRoute,
@@ -434,7 +434,7 @@ function government(S: GameState) {
   const term = mon ? `Reigning ${reignYears(S)} years` : `In office ${reignYears(S)} years · election in ${Math.max(0, Math.ceil((R.election! - S.day) / YEAR))} years`;
   return `<div class="row" style="margin-top:8px"><span class="tt" data-tip="t:${R.type}"><b>${T.name}</b></span><span class="tt" data-tip="leader">${T.leader} ${esc(L.name)}${mon ? `, ${age(S, L)}` : ''}</span></div>
     <div class="row"><span class="dim">${term}</span><span class="dim">${mon ? 'favours' : 'from'} ${BLOCS[L.lean].short}</span></div>
-    ${T.blocs.map((b) => { const v = Math.round(R.blocs[b]), d = sumP(blocPress(S, b)); return `<div class="row"><span class="tt" data-tip="bloc:${b}">${BLOCS[b].name}</span><span>support ${v} <span class="${d >= 0 ? 'pos' : 'neg'}">${sg(Math.round(d))}</span></span></div>
+    ${T.blocs.map((b) => { const v = Math.round(R.blocs[b]), d = sumP(blocPress(S, b)); return `<div class="row"><span class="tt" data-tip="bloc:${b}">${BLOCS[b].name}</span><span>support ${v} <span class="${d >= 0 ? 'pos' : 'neg'}">${sg(Math.round(d))}</span></span></div>${((q) => (q ? `<div class="row small"><span class="tt" data-tip="t:demands">Demands: ${esc(askText(q).toLowerCase())}${askNow(S, q) ? ` (${askNow(S, q)})` : ''}</span><span class="${met(S, q) ? 'pos' : 'neg'}">${met(S, q) ? 'met' : q.due - S.day > YEAR ? `${r1((q.due - S.day) / YEAR)} years left` : `${days(q.due - S.day)} left`}</span></div>` : ''))(demandOf(S, b))}
     <div class="bar"><i style="width:${v}%;background:${v < 25 ? 'var(--bad, #c55)' : 'var(--st)'}"></i></div>`; }).join('')}
     <button data-a="reform" data-tip="t:reform"${dis(!!no)} style="margin-top:8px">${mon ? 'Grant a constitution' : 'Restore the crown'} (${REFORM_COST} authority)</button>${no ? `<p class="small dim">${esc(no)}</p>` : ''}`;
 }

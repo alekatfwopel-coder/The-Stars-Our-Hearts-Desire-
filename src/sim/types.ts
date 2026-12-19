@@ -12,6 +12,7 @@ import type { WorldType } from './worlds';
 import type { Regime } from './government';
 import type { Rung } from './autonomy';
 import type { Emig } from './migration';
+import type { BlocDemand } from './demands';
 import type { Comms } from './comms';
 import type { Fuel } from './fuel';
 
@@ -149,7 +150,7 @@ export interface Loan { id: number; left: number; rate: number; pay: number; day
 export interface Bond { id: number; amt: number; rate: number; due: number; day: number }
 
 export interface GameState {
-  v: 47;
+  v: 48;
   player: EmpId;
   comms: Comms;
   fuel: Fuel;                // who runs the fuel depots (fuel.ts)
@@ -188,6 +189,7 @@ export interface GameState {
   cooldown: Partial<Record<IndKey, number>>; // day each industry can change again
   foughtUntil: number;       // day the fleet can fight again
   flags: Record<string, number>;
+  demands: BlocDemand[];         // what the blocs of your government have demanded, and by when (demands.ts)
   sys: Sys[];
   lanes: Lane[];
   dark: { a: number; b: number }[]; // old Hegemony lanes between your systems, unlit; cheap to relight (see region.ts)

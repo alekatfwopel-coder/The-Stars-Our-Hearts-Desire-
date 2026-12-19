@@ -13,6 +13,7 @@ import { overflow, settleSpending } from './overflow';
 import { arrivals, bestGate, gateBlock, GATE_COST, launch, mayLight } from './gateways';
 import { RIVALS, pactThreshold } from './neighbours';
 import { governorTerms, localProjects } from './governors';
+import { demandsMonth, demandsYear } from './demands';
 import { openWorld } from './claims';
 import { bestRelight, laneYear, RELIGHT_COST } from './lanes';
 import { creditFrozen, land } from './actions';
@@ -231,6 +232,7 @@ function monthly(S: G, E: Econ) {
     else if (c && !S.voyages.some((v) => v.by === 'ind' && v.cargo.gate)) { launch(S, 'ind', c.to, c.id, { col: false, kit: false, gate: true }, 30); note(S, `Independent haulers sent a gateway ship to ${sys(S, c.id).name}.`); }
   }
   governorTerms(S);
+  demandsMonth(S);
   maybePetition(S);
 }
 
@@ -249,6 +251,7 @@ function yearEnd(S: G) {
   localProjects(S);
   S.auth = clamp(S.auth + sumP(authPress(S)), 0, AUTH_MAX);
   politicsYear(S);
+  demandsYear(S);
   migrationYear(S);
   courtsYear(S);
   mintYear(S);

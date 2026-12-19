@@ -11,6 +11,7 @@ export * from './credit';
 export * from './petitions';
 export * from './tick';
 export * from './governors';
+export * from './demands';
 export * from './commands';
 export * from './save';
 export * from './overflow';
