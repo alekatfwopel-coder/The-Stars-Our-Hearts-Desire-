@@ -15,7 +15,7 @@ import {
   groupName, groupSize, mood, local, upkeep, laneKey, laneTolls, relightBlock, yearsLeft, RELIGHT_COST, DARK_LANES as TRUNK_LANES,
   cargoCost, gateBlock, gateBound, nearestGate, trunkWakes, shipPos, GATE_COST, GATE_OUTFIT, KIT_COST, KIT_POP, KIT_SUPPORT_YEARS, OWNER_NAME, fleetRoute,
   type ProgKey, type CoId, type EmpId, type Econ, type EventType, type GameState, type Imposable, type IndKey, type Obl, type Pressure, type RealmWorld, type Sys,
-  active, present, ARRIVAL,
+  active, present, ARRIVAL, TENDER_RIVAL, charterWorth,
 } from '../sim';
 import { nextHint } from './guide';
 import { seals } from './insignia';
@@ -350,15 +350,16 @@ export function books(E: Econ) {
     <div class="row" style="margin-top:6px"><span><b>Net per year</b></span><span><b>${r0(E.net)} cr</b></span></div>`;
 }
 
-/** The two companies' bids for an industry's charter. */
-function bids(S: GameState, k: IndKey) {
-  const ch = S.charters[k], nm = IND[k].toLowerCase();
-  return `<div class="bids"><p class="small" style="margin-top:0">Who should hold the ${nm} charter for the next ${CHARTER_YEARS} years? ${ch ? `Taking it from ${CO[ch.co].short} before it runs out costs ${changeCost(S, k, 'mer')} authority and angers it.` : `Chartering it costs ${changeCost(S, k, 'mer')} authority.`}</p>
-    ${COS.map((co) => {
-      const b = bid(S, k, co);
-      return `<div class="bid"><div class="who ${co}"><span>${CO[co].name}</span>${b.ok ? `<span>${b.fee} cr now · ${pct(b.share)}% a year</span>` : ''}</div><p class="small">${esc(CO[co].run[k])}</p>
+/** The tender for an industry's charter: every company here that works in that industry, with its bid and why. */
+function bids(S: GameState, k: IndKey, E: Econ) {
+  const ch = S.charters[k], nm = IND[k].toLowerCase(), who = active(S).filter((co) => CO[co].wants.includes(k));
+  const B = who.map((co) => bid(S, k, co)).sort((a, b) => +b.ok - +a.ok || b.fee - a.fee);
+  return `<div class="bids"><p class="small" style="margin-top:0">Who should hold the ${nm} charter for the next ${CHARTER_YEARS} years? ${lk(`Every company here that works in ${nm} bids; each rival in the room raises every bid by ${pct(TENDER_RIVAL)}%.`)} ${ch ? `Taking it from ${CO[ch.co].short} before it runs out costs ${changeCost(S, k, 'mer')} authority and angers it.` : `Chartering it costs ${changeCost(S, k, 'mer')} authority.`}</p>
+    ${B.map((b) => {
+      const co = b.co, worth = charterWorth(S, E, k, co, b.share);
+      return `<div class="bid"><div class="who ${co}"><span>${CO[co].name}</span>${b.ok ? `<span class="tt" data-tip="bid:${k}-${co}">${b.fee} cr now · ${pct(b.share)}% a year${worth >= 1 ? ` (about ${r0(worth)} cr)` : ''}</span>` : ''}</div><p class="small">${esc(CO[co].run[k])}</p>
         <button data-a="award" data-k="${k}" data-co="${co}"${dis(!b.ok)}>${b.ok ? `Charter it to ${CO[co].short}` : esc(b.why)}</button></div>`;
-    }).join('')}
+    }).join('') || '<p class="dim">No company here works in this industry.</p>'}
     <div class="btns"><button data-a="nobids">Cancel</button></div></div>`;
 }
 
@@ -491,9 +492,9 @@ function policy(S: GameState, ui: UI, E: Econ) {
         const on = S.ind[k] === m && m !== 'charter', c = changeCost(S, k, m === 'charter' ? 'mer' : m);
         return `<button data-a="ind" data-k="${k}" data-m="${m}" data-tip="t:${m === 'state' ? 'monopoly' : m}" aria-pressed="${S.ind[k] === m}">${MODE_LABEL[m]}${on ? '' : `<small>${S.ind[k] === m ? 'Change holder · ' : ''}${c} authority</small>`}</button>`;
       }).join('')}</div>
-      <p class="small">${lk(IND_INFO[k][S.ind[k]])}</p>${held}${ui.bids === k ? bids(S, k) : ''}</div>`;
+      <p class="small">${lk(IND_INFO[k][S.ind[k]])}</p>${held}${ui.bids === k ? bids(S, k, E) : ''}</div>`;
   }).join('');
-  return `<div class="card" id="industries"><h3>Who runs what</h3><p class="small" style="margin-top:0">Monopolies are hard to change. Making an open market a monopoly takes great political effort; giving up a state monopoly is cheaper, but winning it back is hard. After a change, an industry stays as it is for ${LOCK_YEARS} years. Charters run ${CHARTER_YEARS} years; when one runs out you can renew it, give it to the other company or open the market without spending authority.</p>${ind}${emigration(S)}${relays(S)}${depots(S)}${mint(S)}</div>
+  return `<div class="card" id="industries"><h3>Who runs what</h3><p class="small" style="margin-top:0">Monopolies are hard to change. Making an open market a monopoly takes great political effort; giving up a state monopoly is cheaper, but winning it back is hard. After a change, an industry stays as it is for ${LOCK_YEARS} years. Charters run ${CHARTER_YEARS} years; when one runs out you can renew it, give it to another company or open the market without spending authority.</p>${ind}${emigration(S)}${relays(S)}${depots(S)}${mint(S)}</div>
   <div class="card" id="rates"><h3>Rates</h3>
     <div class="rl"><label for="tariff" class="tt" data-tip="t:tariff">Tariff on trade</label><b id="tariffV">${S.tariff}%</b></div><input type="range" id="tariff" data-in="tariff" min="0" max="${tariffCap(S)}" step="1" value="${S.tariff}">${tariffCap(S) < 30 ? `<p class="small">A lost war's terms cap your tariff at ${tariffCap(S)}% until year ${Math.floor(S.flags.tariffCapUntil / YEAR) + 1}.</p>` : ''}
     <div class="rl"><label for="toll" class="tt" data-tip="t:toll">Toll on state lanes</label><b id="tollV">${S.toll}%</b></div><input type="range" id="toll" data-in="toll" min="0" max="30" step="1" value="${S.toll}">

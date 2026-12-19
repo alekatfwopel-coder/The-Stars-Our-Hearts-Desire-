@@ -9,7 +9,7 @@ import { tradesIn } from './abroad';
 import { declarationBlock, declare, peaceTerms, WAR_WARN } from './war';
 import { AID_REASON, BOND_YEARS, CHARTER_YEARS, CO, IND, OBL, IMPOSABLE, PETITION_DAYS, YEAR } from './data';
 import { avail, coOp, coPower, emit, fleetAt, fleetEta, holder, lev, led, live, negChance, note, rateAt, sys, active } from './core';
-import { award, bid, borrow, challenger, changeBlock, changeCost, charterIndustry, grantExemption, creditFrozen, networkPrice, moveFleet, renewFee, settleCharter } from './actions';
+import { award, bid, borrow, challengers, renewOffer, type Bid, changeBlock, changeCost, charterIndustry, grantExemption, creditFrozen, networkPrice, moveFleet, settleCharter } from './actions';
 import { bondRate, defaultOn, redeem, rollOver } from './credit';
 import { rand, pickIndex } from './rng';
 import { TAKEOVER, takeOver } from './lanes';
@@ -94,13 +94,13 @@ export const PETITIONS: Record<string, (S: G, p: PetitionParams) => PetitionView
     };
   },
   charter: (S, p) => {
-    const k = p.k as IndKey, co = p.co ?? 'mer', I = CO[co], fee = I.fee + OFFER_EXTRA, nm = IND[k].toLowerCase();
-    const cost = changeCost(S, k, co), ok = S.ind[k] !== 'charter' && bid(S, k, co, OFFER_EXTRA).ok && !changeBlock(S, k, co);
+    const k = p.k as IndKey, co = p.co ?? 'mer', I = CO[co], b = bid(S, k, co, OFFER_EXTRA, false), fee = b.fee, nm = IND[k].toLowerCase();
+    const cost = changeCost(S, k, co), ok = S.ind[k] !== 'charter' && b.ok && !changeBlock(S, k, co);
     return {
       who: I.name, k: co, title: `Charter offer: ${IND[k]}`,
-      text: `${I.short} offers ${fee} cr for the exclusive ${nm} charter for ${CHARTER_YEARS} years, plus ${pct(I.share)}% of what it earns from it each year. ${I.run[k]}${k === 'lanes' && S.lanes.some((l) => l.o === 'state') ? ' Your state lanes would be sold to it at 25 cr each.' : ''}`,
+      text: `${I.short} offers ${fee} cr for the exclusive ${nm} charter for ${CHARTER_YEARS} years, plus ${pct(b.share)}% of what it earns from it each year. A private offer: put out to tender from the Chancery, rivals would bid against it. ${I.run[k]}${k === 'lanes' && S.lanes.some((l) => l.o === 'state') ? ' Your state lanes would be sold to it at 25 cr each.' : ''}`,
       opts: [
-        { l: 'Grant the charter', h: `+${fee} cr now · ${cost} authority · ${I.short} opinion +8`, ok, f: () => { if (!charterIndustry(S, k, co, OFFER_EXTRA)) coOp(S, co, 2); } },
+        { l: 'Grant the charter', h: `+${fee} cr now · ${cost} authority · ${I.short} opinion +8`, ok, f: () => { if (!charterIndustry(S, k, co, OFFER_EXTRA, false)) coOp(S, co, 2); } },
         { l: 'Decline', h: `${I.short} opinion −4 · it won't ask again for a year, or for this industry for ${OFFER_PAUSE}`, f: () => { coOp(S, co, -4); S.flags[`declined_${co}_${k}`] = S.flags[`declined_${co}`] = S.day; } },
       ], d: 1,
     };
@@ -108,19 +108,23 @@ export const PETITIONS: Record<string, (S: G, p: PetitionParams) => PetitionView
   renew: (S, p) => {
     const k = p.k as IndKey, ch = S.charters[k], nm = IND[k].toLowerCase();
     if (!ch) return { who: 'Your ministers', k: 'col', title: `The ${nm} charter`, text: 'This charter has already ended.', opts: [{ l: 'Close', h: 'No change', f: () => {} }], d: 0 };
-    const co = ch.co, I = CO[co], rb = challenger(S, k, co), r = rb.co, R = CO[r], fee = renewFee(co);
+    const co = ch.co, I = CO[co], R = challengers(S, k, co), ok = R.filter((b) => b.ok), top = R[0], ro = renewOffer(S, k), fee = ro.fee;
     const nl = k === 'lanes' ? S.lanes.filter((l) => l.o === co).length : 0;
+    const give = (b: Bid) => ({ l: `Give it to ${CO[b.co].short}`, h: b.ok ? `+${b.fee} cr · ${pct(b.share)}% a year · ${I.short} −10 · ${CO[b.co].short} +8` : 'Not bidding', ok: b.ok, f: () => settleCharter(S, k, b.co) });
+    const offers = ok.length ? ok.map((b) => `${CO[b.co].name} offers ${b.fee} cr and ${pct(b.share)}% to take it over. ${CO[b.co].run[k]}`).join(' ')
+      : top ? `${CO[top.co].short} is not bidding: ${top.why}` : 'No other company works in this industry.';
     return {
       who: I.name, k: co, title: `Renewing the ${nm} charter`,
-      text: `${I.name}'s ${nm} charter runs out in ${days(Math.max(0, ch.until - S.day))}. It asks to renew for ${CHARTER_YEARS} more years for ${fee} cr, still paying you ${pct(ch.share)}% of its earnings. `
-        + (rb.ok ? `${R.name} offers ${rb.fee} cr and ${pct(R.share)}% to take it over. ${R.run[k]}` : `${R.short} is not bidding: ${rb.why}`)
-        + ' Renewing, handing it over or opening the market costs no authority now, and angers the holder far less than ending a charter early.',
+      text: `${I.name}'s ${nm} charter runs out in ${days(Math.max(0, ch.until - S.day))}. It asks to renew for ${CHARTER_YEARS} more years for ${fee} cr${ro.matched ? ', matching the best rival offer' : ''}, still paying you ${pct(ch.share)}% of its earnings. `
+        + offers + ' Renewing, handing it over or opening the market costs no authority now, and angers the holder far less than ending a charter early.',
+      // The first four options keep their places whoever bids; offers beyond the best one follow them.
       opts: [
-        { l: 'Renew', ok: S.co[co].cash >= fee, h: `+${fee} cr · ${I.short} opinion +4`, f: () => settleCharter(S, k, 'renew') },
-        { l: `Give it to ${R.short}`, h: rb.ok ? `+${rb.fee} cr · ${I.short} −10 · ${R.short} +8` : 'Not bidding', ok: rb.ok, f: () => settleCharter(S, k, r) },
+        { l: 'Renew', ok: ro.ok, h: `+${fee} cr · ${I.short} opinion +4`, f: () => settleCharter(S, k, 'renew') },
+        top ? give(top) : { l: 'Give it to another company', h: 'No one else works in this industry', ok: false, f: () => {} },
         { l: 'Open the market', h: `${I.short} opinion −6`, f: () => settleCharter(S, k, 'open') },
         { l: 'Take it into state hands', h: `${changeCost(S, k, 'state', true)} authority · ${nl ? `buy its ${nl} lanes for ${nl * 25} cr · ` : ''}${I.short} −10`, ok: avail(S) >= nl * 25 && !changeBlock(S, k, 'state', true), f: () => settleCharter(S, k, 'state') },
-      ], d: S.co[co].cash >= fee ? 0 : 2,
+        ...ok.slice(1).map(give),
+      ], d: ro.ok ? 0 : 2,
     };
   },
   precedence: (S) => {

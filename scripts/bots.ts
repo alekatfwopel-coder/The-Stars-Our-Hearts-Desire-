@@ -122,7 +122,7 @@ export const BOTS: Record<string, Bot> = {
       if (t === 'charter') return n(P.p.co ?? 'mer') <= fewest(P.p.co ?? 'mer') ? 0 : 1;
       if (t === 'renew') {
         const k = P.p.k as IndKey, co = S.charters[k]?.co;
-        return co && n(co) > fewest(co) && challenger(S, k, co).ok ? 1 : 0;
+        return co && n(co) > fewest(co) && challenger(S, k, co)?.ok ? 1 : 0;
       }
       if (t === 'council' || t === 'tariffcut') return 1;
       return (t === 'loan' && S.debt > 100) || (t === 'lobby' && S.fleet.ships.length >= 8) ? 1 : 0;
