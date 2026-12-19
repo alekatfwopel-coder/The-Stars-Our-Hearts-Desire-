@@ -99,8 +99,10 @@ function scrollPanel(id: string) {
 function openPanel(tab: V.Tab, target?: string) {
   ui.open = true;
   ui.tab = tab;
-  if (tab === 'pol') ui.paper = target ?? ui.paper ?? 'industries';
-  ui.scrollTo = tab === 'pol' ? 'top' : target ?? 'top';
+  // A company's card lives on the companies paper: open that paper and scroll to the card.
+  const co = tab === 'pol' && target?.startsWith('co-');
+  if (tab === 'pol') ui.paper = co ? 'companies' : target ?? ui.paper ?? 'industries';
+  ui.scrollTo = co ? target! : tab === 'pol' ? 'top' : target ?? 'top';
 }
 function closePanel() {
   ui.open = false;

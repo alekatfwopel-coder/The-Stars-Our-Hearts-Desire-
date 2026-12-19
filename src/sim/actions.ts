@@ -1,9 +1,8 @@
 // Everything the player can do. Each action checks its own rules and returns
 // a short message for the UI to show (an error or a confirmation), or undefined.
+import { noBusiness } from './companies';
 import { AUTH_COST, CHARTER_YEARS, CO, FOUNDING, PROG, PROG_ABOLISH, PROG_FUND_MAX, PROG_OVER, PROG_RAMP, COS, GOV_NAMES, office, IND, LOCK_YEARS, OBL, IMPOSABLE, YEAR } from './data';
-import {
-  atMaw, pirateBase, armsTerms, avail, clamp, isCo, coOp, dist, emit, fleetRoute, fleetStr, grantText, grantVal, holder, laneCost, laneOf, darkOf, led, live, local, militia, negChance, note, sys,
-} from './core';
+import { atMaw, pirateBase, armsTerms, avail, clamp, isCo, coOp, dist, emit, fleetRoute, fleetStr, grantText, grantVal, holder, laneCost, laneOf, darkOf, led, live, local, militia, negChance, note, sys, active } from './core';
 import { rand, pickIndex } from './rng';
 import { FOUNDING_GROUPS, groupsFor } from './peoples';
 import { claimBlock, isClaim, takeClaim } from './claims';
@@ -32,6 +31,8 @@ export const creditFrozen = (S: G) => S.day < S.flags.squeezeUntil;
 export function bid(S: G, k: IndKey, co: CoId, extra = 0): { co: CoId; fee: number; share: number; ok: boolean; why?: string } {
   const I = CO[co], C = S.co[co], fee = I.fee + extra, b = { co, fee, share: I.share };
   if (holder(S, k) === co) return { ...b, ok: false, why: `${I.short} already holds it.` };
+  const nb = noBusiness(S, co, k);
+  if (nb) return { ...b, ok: false, why: nb };
   if (C.op < 25) return { ...b, ok: false, why: `${I.short} will not take a charter while it distrusts you.` };
   const total = fee + networkPrice(S, k);
   if (C.cash < total) return { ...b, ok: false, why: `${I.short} cannot afford ${total} cr${total > fee ? ' including the lanes' : ''}.` };
@@ -64,12 +65,12 @@ export function changeBlock(S: G, k: IndKey, to: Mode | CoId, atExpiry = false):
 function closeMarket(S: G, k: IndKey, to: 'state' | CoId) {
   const nm = IND[k].toLowerCase(), who = to === 'state' ? 'the state' : CO[to].short;
   for (const c of live(S)) if (!c.compact.mono) led(S, c, `The centre closed the ${nm} trade to all but ${who}`, -4);
-  for (const co of COS) if (co !== to) coOp(S, co, -8 * CO[co].care);
+  for (const co of active(S)) if (co !== to) coOp(S, co, -8 * CO[co].care);
 }
 
 /** The company best placed to take over a charter from its holder: the highest fee among those who will bid, or else the first rival, with its reason. */
 export function challenger(S: G, k: IndKey, co: CoId) {
-  const B = COS.filter((x) => x !== co).map((x) => bid(S, k, x));
+  const B = active(S).filter((x) => x !== co).map((x) => bid(S, k, x));
   return B.filter((b) => b.ok).sort((a, b) => b.fee - a.fee)[0] ?? B[0];
 }
 

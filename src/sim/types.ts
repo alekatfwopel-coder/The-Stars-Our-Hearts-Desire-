@@ -19,8 +19,9 @@ export type Obl = 'duty' | 'head' | 'levy' | 'mono' | 'creed' | 'aid' | 'courts'
 export type Imposable = 'head' | 'levy' | 'creed' | 'courts';
 export type IndKey = 'ships' | 'lanes' | 'arms' | 'colonies';
 export type Mode = 'state' | 'charter' | 'open';
-/** The companies. Meridian is a human combine; Ostrevan is an old Antari house. */
-export type CoId = 'mer' | 'ost';
+/** The companies. Meridian is a human combine; Ostrevan is an old Antari house. The Sable Exchange (a Free Port trading house),
+ * Corvane Fabricators (Integrate) and the Grey Lantern Company (Haskari mercenaries) open offices during the game (companies.ts). */
+export type CoId = 'mer' | 'ost' | 'sab' | 'cor' | 'lan';
 export type ProgKey = 'welfare' | 'industry' | 'research' | 'academy' | 'constabulary' | 'civil' | 'propaganda' | 'antari';
 export type Owner = 'state' | CoId | 'ind';
 export type Trait = 'loyalist' | 'mercantile' | 'autonomist' | 'corrupt';
@@ -109,6 +110,7 @@ export interface Company {
   toll: number;        // percent, on the lanes it owns
   panicUntil: number;  // day its investors stop panicking after a nationalisation
   prem: number;        // extra interest it charges after you refused to repay (Meridian lends)
+  since: number;       // day it began business in your realm; -1 until it opens an office (companies.ts)
 }
 
 /** Who holds an industry's charter, and on what terms. Exists exactly when ind[k] is 'charter'. */
@@ -138,7 +140,7 @@ export interface Loan { id: number; left: number; rate: number; pay: number; day
 export interface Bond { id: number; amt: number; rate: number; due: number; day: number }
 
 export interface GameState {
-  v: 40;
+  v: 41;
   player: EmpId;
   comms: Comms;
   fuel: Fuel;                // who runs the fuel depots (fuel.ts)

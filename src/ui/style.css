@@ -1,4 +1,4 @@
-:root{color-scheme:dark;--bg:#0f1316;--pan:#161c21;--pan2:#1d252b;--line:#2b353d;--ink:#e8edee;--dim:#9eabb3;--st:#f1e6cc;--mer:#3cc3cb;--ost:#b994f0;--ind:#8fc27a;--pir:#ff5964;--good:#97cc82;--bad:#ff8086}
+:root{color-scheme:dark;--bg:#0f1316;--pan:#161c21;--pan2:#1d252b;--line:#2b353d;--ink:#e8edee;--dim:#9eabb3;--st:#f1e6cc;--mer:#3cc3cb;--ost:#b994f0;--sab:#efc25e;--cor:#8fa9ff;--lan:#e38b5c;--ind:#8fc27a;--pir:#ff5964;--good:#97cc82;--bad:#ff8086}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{margin:0}
@@ -36,8 +36,8 @@ button:focus-visible,input:focus-visible,.sys:focus-visible{outline:2px solid va
 .hint{flex:1 1 320px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:10px 14px;font-size:14px;color:var(--dim);min-height:56px}
 .hint b{color:var(--ink)}
 .hint button{min-height:40px;padding:6px 12px;font-size:14px}
-.k-state{color:var(--st)}.k-mer{color:var(--mer)}.k-ost{color:var(--ost)}.k-ind{color:var(--ind)}.k-pir{color:var(--pir)}
-.ln{stroke-linecap:round}.ln-state{stroke:var(--st)}.ln-mer{stroke:var(--mer)}.ln-ost{stroke:var(--ost)}.ln-ind{stroke:var(--ind)}
+.k-state{color:var(--st)}.k-mer{color:var(--mer)}.k-ost{color:var(--ost)}.k-sab{color:var(--sab)}.k-cor{color:var(--cor)}.k-lan{color:var(--lan)}.k-ind{color:var(--ind)}.k-pir{color:var(--pir)}
+.ln{stroke-linecap:round}.ln-state{stroke:var(--st)}.ln-mer{stroke:var(--mer)}.ln-ost{stroke:var(--ost)}.ln-sab{stroke:var(--sab)}.ln-cor{stroke:var(--cor)}.ln-lan{stroke:var(--lan)}.ln-ind{stroke:var(--ind)}
 .lbl{fill:var(--ink);font:600 21px "Chakra Petch",sans-serif;paint-order:stroke;stroke:#0d1418;stroke-width:6px;stroke-linejoin:round}
 .sub{fill:var(--dim);font:500 18px Barlow,sans-serif;paint-order:stroke;stroke:#0d1418;stroke-width:5px;stroke-linejoin:round}
 @media(max-width:600px){.lbl{font-size:30px;stroke-width:8px}.sub{font-size:23px}}
@@ -57,7 +57,7 @@ button:focus-visible,input:focus-visible,.sys:focus-visible{outline:2px solid va
 .card h3{font-weight:600;font-size:19px;line-height:1.2;margin:2px 0 8px}
 .card h2{font-weight:600;font-size:28px;line-height:1.05;margin:0 0 4px}
 .card p{margin:0 0 8px}
-.who{font-size:13px;color:var(--dim);display:flex;justify-content:space-between;gap:8px}.who.mer{color:var(--mer)}.who.ost{color:var(--ost)}
+.who{font-size:13px;color:var(--dim);display:flex;justify-content:space-between;gap:8px}.who.mer{color:var(--mer)}.who.ost{color:var(--ost)}.who.sab{color:var(--sab)}.who.cor{color:var(--cor)}.who.lan{color:var(--lan)}
 .due{color:var(--dim)}.due.soon{color:var(--bad)}
 .opts{display:grid;gap:8px;margin-top:10px}
 .opts button{text-align:left;width:100%}

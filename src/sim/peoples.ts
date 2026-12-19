@@ -44,6 +44,7 @@ export const FOUNDING_GROUPS: Record<Owner, Group[]> = {
   mer: [g('human', 0.6), g('human', 0.4, 'voidborn')],
   ost: [g('antar', 0.85, 'housed'), g('human', 0.15)],
   ind: [g('human', 0.7, 'adapted'), g('antar', 0.3, 'unhoused')],
+  sab: [g('human', 1)], cor: [g('human', 1)], lan: [g('human', 1)],
 };
 /** Who lives in each of the other empires, and on the free worlds (by id); see section 4.5 of the design. */
 export const EMPIRE_GROUPS: Record<Exclude<EmpId, 'hearth'>, Group[]> = {

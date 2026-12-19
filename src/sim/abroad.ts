@@ -1,5 +1,6 @@
 // Companies working across borders. Meridian and House Ostrevan trade in some of the other empires as well as in
 // yours. What you do abroad touches their business, and what they think of you is heard abroad.
+import { present } from './core';
 import { CO } from './data';
 import { EMPIRES } from './region';
 import { foreignTariff, tariffFactor, type Rival } from './neighbours';
@@ -8,9 +9,12 @@ import type { CoId, GameState as G, Pressure } from './types';
 export const BRANCHES: Record<CoId, { where: Rival[]; why: string }> = {
   mer: { where: ['ports', 'vantor', 'marches', 'houses'], why: 'Meridian sells hulls and carries freight wherever humans buy ships on an open or chartered market.' },
   ost: { where: ['houses', 'throne', 'ports'], why: 'House Ostrevan is one of the great Antari houses: it trades in the Antari realms and in the Free Ports.' },
+  sab: { where: ['ports', 'vantor'], why: 'The Sable Exchange is a Free Port house: it trades at home and banks with the Vantor Concession.' },
+  cor: { where: ['integrate', 'vantor'], why: 'Corvane Fabricators supply the Integrate and sell to the Vantor Concession.' },
+  lan: { where: ['marches'], why: 'The Grey Lantern Company recruits in the Haskari Marches.' },
 };
 /** The empire a company belongs to, where its word counts twice. */
-export const HOME_OF: Partial<Record<CoId, Rival>> = { ost: 'houses' };
+export const HOME_OF: Partial<Record<CoId, Rival>> = { ost: 'houses', sab: 'ports', cor: 'integrate', lan: 'marches' };
 
 export const tradesIn = (co: CoId, id: Rival) => BRANCHES[co].where.includes(id);
 
@@ -42,7 +46,7 @@ export function abroadPress(S: G, co: CoId): Pressure[] {
 export function companyVoice(S: G, id: Rival): Pressure[] {
   const L: Pressure[] = [];
   for (const co of Object.keys(BRANCHES) as CoId[]) {
-    if (!tradesIn(co, id)) continue;
+    if (!tradesIn(co, id) || !present(S, co)) continue;
     const home = HOME_OF[co] === id, op = S.co[co].op, v = Math.round(((op - 50) / 50) * (home ? 1 : 0.5) * 10) / 10;
     if (Math.abs(v) < 0.05) continue;
     const who = home ? `${CO[co].short}, one of its great houses,` : `${CO[co].short}, which trades there,`;

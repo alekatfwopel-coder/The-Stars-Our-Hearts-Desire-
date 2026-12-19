@@ -285,6 +285,7 @@ describe('simulation', () => {
     }
     advance(S, YEAR - (S.day % YEAR) - 1); // the last day of the year
     S.pets = []; // so no petition deadline spends authority on the way
+    S.regime.leader.born = S.day - 30 * YEAR; // and no old monarch dies at the year's end
     const before = S.auth, d = sumP(authPress(S));
     advance(S, 1);
     expect(S.auth).toBe(Math.max(0, Math.min(100, before + d)));
