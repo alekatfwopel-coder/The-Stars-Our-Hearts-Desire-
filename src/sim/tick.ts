@@ -12,7 +12,7 @@ import { foreignYear } from './diplomacy';
 import { overflow, settleSpending } from './overflow';
 import { arrivals, bestGate, gateBlock, GATE_COST, launch, mayLight } from './gateways';
 import { RIVALS, pactThreshold } from './neighbours';
-import { localProjects } from './governors';
+import { governorTerms, localProjects } from './governors';
 import { openWorld } from './claims';
 import { bestRelight, laneYear, RELIGHT_COST } from './lanes';
 import { creditFrozen, land } from './actions';
@@ -230,6 +230,7 @@ function monthly(S: G, E: Econ) {
     if (r) { addLane(S, { a: r.a, b: r.b, o: 'ind' }); note(S, `Independent haulers relit the dark lane between ${sys(S, r.a).name} and ${sys(S, r.b).name}. ${beaconLit(S)}`); }
     else if (c && !S.voyages.some((v) => v.by === 'ind' && v.cargo.gate)) { launch(S, 'ind', c.to, c.id, { col: false, kit: false, gate: true }, 30); note(S, `Independent haulers sent a gateway ship to ${sys(S, c.id).name}.`); }
   }
+  governorTerms(S);
   maybePetition(S);
 }
 

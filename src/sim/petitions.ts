@@ -13,7 +13,8 @@ import { award, bid, borrow, challengers, renewOffer, type Bid, changeBlock, cha
 import { bondRate, defaultOn, redeem, rollOver } from './credit';
 import { rand, pickIndex } from './rng';
 import { TAKEOVER, takeOver } from './lanes';
-import { art, looser, mayImpose, RUNGS, setRung, tighter, wantsHomeRule, wantsShelter } from './autonomy';
+import { ambition, appoint, pickEffect, reappoint, shownTrait } from './governors';
+import { appointsGov, art, looser, mayImpose, RUNGS, setRung, tighter, wantsHomeRule, wantsShelter } from './autonomy';
 import type { CoId, GameState as G, IndKey, Obl, PetitionParams } from './types';
 
 export interface Option { l: string; h: string; ok?: boolean; f: () => void }
@@ -47,6 +48,19 @@ export const PETITIONS: Record<string, (S: G, p: PetitionParams) => PetitionView
         { l: 'Ratify', ok: canTrade(S, g), h: `10 authority · ${tradeIncome(S, g)} cr a year each${there.length ? ` · ${there.map((co) => CO[co].short).join(', ')} opinion +3` : ''}`, f: () => { const r = diplomacy(S, id, 'trade'); if (!r) for (const co of there) coOp(S, co, 3); return r; } },
         { l: 'Decline', h: 'No change', f: () => {} },
       ], d: 1,
+    };
+  },
+  term: (S, p) => {
+    const c = sys(S, p.c!), g = c.gov, X = p.cands ?? [];
+    if (c.sec || c.unaligned || !appointsGov(c) || S.day < g.term) return { who: c.name, k: 'col', title: 'A governor\'s term', text: 'The matter has been settled.', opts: [{ l: 'Close', h: 'No change', f: () => {} }], d: 0 };
+    const caught = g.known && g.skimming;
+    return {
+      who: c.name, k: 'col', title: `${g.name}'s term as governor ends`,
+      text: `${g.name} (${shownTrait(g.trait).toLowerCase()}${caught ? ', caught skimming' : ''}) has served a full term in ${c.name}. Keep them for another, or choose a successor. ${X.map((x) => `${x.name} is ${/^[aeiou]/i.test(shownTrait(x.trait)) ? 'an' : 'a'} ${shownTrait(x.trait).toLowerCase()} candidate: ${((t) => t[0].toLowerCase() + t.slice(1))(ambition({ ...g, trait: x.trait }))}.`).join(' ')} If you do not choose, ${g.name} stays.`,
+      opts: [
+        { l: `Reappoint ${g.name}`, ok: !caught, h: `Another term · local backing +1${caught ? ' · not after an audit caught them skimming' : ''}`, f: () => reappoint(S, c) },
+        ...X.map((x) => ({ l: `${x.name}, ${shownTrait(x.trait).toLowerCase()}`, h: pickEffect(c, x.trait), f: () => appoint(S, c, x) })),
+      ], d: 0,
     };
   },
   accession: (S, p) => {

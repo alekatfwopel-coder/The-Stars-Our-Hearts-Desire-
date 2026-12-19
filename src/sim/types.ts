@@ -35,6 +35,7 @@ export interface LedgerEntry { day: number; t: string; v: number }
 export interface Governor {
   name: string; trait: Trait; known: boolean;
   support: number; patron: CoId | null; skimming: boolean; next: number;
+  term: number; // the day their term ends: then you choose again, or the colony elects (governors.ts)
 }
 
 /**
@@ -99,7 +100,7 @@ export interface Fleet {
   ships: number[];   // quality of each warship
 }
 
-export interface PetitionParams { realm?: Rival; c?: number; o?: Obl; k?: IndKey; co?: CoId; b?: number; ids?: number[] }
+export interface PetitionParams { realm?: Rival; c?: number; o?: Obl; k?: IndKey; co?: CoId; b?: number; ids?: number[]; cands?: { name: string; trait: Trait }[] }
 export interface Petition { id: number; type: string; p: PetitionParams; due: number }
 
 export interface LogEntry { day: number; t: string; k: Tone }
@@ -148,7 +149,7 @@ export interface Loan { id: number; left: number; rate: number; pay: number; day
 export interface Bond { id: number; amt: number; rate: number; due: number; day: number }
 
 export interface GameState {
-  v: 46;
+  v: 47;
   player: EmpId;
   comms: Comms;
   fuel: Fuel;                // who runs the fuel depots (fuel.ts)

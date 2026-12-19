@@ -2,7 +2,7 @@
 // month of game time. They are deliberately simple: the point is to catch a
 // single strategy becoming dominant, not to play well. Like the player, they act only through commands (run).
 import { integrateBlock, armsTerms, declare, econ, fleetAt, forces, invadeBlock, mayImpose, relPress,
-  avail, openWorld, totalDebt, gateBlock, GATE_COST, BOND_BLOCK, bondRoom, chartersOf, colonyCost, OST_LOAN, ostRefusal, PROG, voyage, active, deliverBlock, deliverCost, deliverers, deliveryEff, reviewBlock, REVIEW_AUTH, type ProgKey, newGame, advance, rivals, challenger, run, score, YEAR, EMPIRES, RIVALS, foreignColonies, outlook, type Rival, type CoId, type GameState, type IndKey, type Petition, type Rung,
+  avail, openWorld, totalDebt, gateBlock, GATE_COST, BOND_BLOCK, bondRoom, chartersOf, colonyCost, OST_LOAN, ostRefusal, PROG, voyage, active, deliverBlock, deliverCost, deliverers, deliveryEff, reviewBlock, REVIEW_AUTH, type ProgKey, newGame, advance, rivals, challenger, run, score, YEAR, EMPIRES, RIVALS, foreignColonies, outlook, type Rival, type CoId, type GameState, type IndKey, type Petition, type Trait, type Rung,
 } from '../src/sim';
 
 export type Bot = (S: GameState) => void;
@@ -38,12 +38,17 @@ const settle = (S: GameState, max: number, claims = false) => {
 /** Open these markets as soon as there is the authority, keep them open (decline charter offers), and otherwise answer yes. */
 const opener = (S: GameState, ks: IndKey[]) => {
   for (const k of ks) if (S.ind[k] !== 'open') run(S, { type: 'industry', k, mode: 'open' });
-  answerAll(S, (t) => (t === 'charter' ? 1 : t === 'renew' ? 2 : (t === 'loan' && S.debt > 100) || (t === 'lobby' && S.fleet.ships.length >= 6) ? 1 : 0));
+  answerAll(S, (t) => (t === 'charter' ? 1 : t === 'renew' ? 2 : (t === 'loan' && S.debt > 100) || (t === 'lobby' && S.fleet.ships.length >= 6) ? 1 : 0), 'autonomist');
   if (avail(S) >= 42 && S.fleet.ships.length < 6) run(S, { type: 'commission' });
 };
 const lowest = (S: GameState) => S.sys.filter((s) => s.k === 'col' && !s.sec && !s.unaligned).sort((a, b) => a.gw - b.gw)[0];
-const answerAll = (S: GameState, pick: (type: string, P: Petition) => number) => {
-  for (const P of [...S.pets]) run(S, { type: 'answer', id: P.id, i: pick(P.type, P) });
+/** Answer every petition. When a governor's term ends, a bot with a preferred kind of governor appoints that candidate
+ *  if there is one, and otherwise keeps the governor (the first option). */
+const answerAll = (S: GameState, pick: (type: string, P: Petition) => number, gov?: Trait) => {
+  for (const P of [...S.pets]) {
+    const i = P.type === 'term' ? (gov ? (P.p.cands ?? []).findIndex((x) => x.trait === gov) + 1 : 0) : pick(P.type, P);
+    run(S, { type: 'answer', id: P.id, i });
+  }
 };
 
 export const BOTS: Record<string, Bot> = {
@@ -55,7 +60,7 @@ export const BOTS: Record<string, Bot> = {
     program(S, 'welfare');
     contract(S, 'welfare'); // and hands it to a company to run
     if (S.emig !== 'recruit' && S.auth >= 30) run(S, { type: 'emigration', to: 'recruit' });
-    answerAll(S, (t) => (t === 'loan' && S.debt > 100) || (t === 'lobby' && S.fleet.ships.length >= 8) ? 1 : 0);
+    answerAll(S, (t) => (t === 'loan' && S.debt > 100) || (t === 'lobby' && S.fleet.ships.length >= 8) ? 1 : 0, 'mercantile');
     const low = lowest(S);
     if (low && low.gw < 45 && avail(S) >= 40) run(S, { type: 'grant', id: low.id });
     if (avail(S) >= 70 && S.fleet.ships.length < 8) run(S, { type: 'commission' });
@@ -72,7 +77,7 @@ export const BOTS: Record<string, Bot> = {
     if (S.fuel !== 'state' && S.mint === 'state' && S.auth >= 40) run(S, { type: 'fuel', to: 'state' }); // and the fuel depots
     if (S.mint === 'state' && S.budget - S.spent < 30 && S.infl < 4) run(S, { type: 'print' }); // printing a little when the year's budget runs low
     // Refuses home rule, unless the colony is close to rebelling: a hard line, not a blind one.
-    answerAll(S, (t, P) => (t === 'autonomy' ? (S.sys[P.p.c!].gw < 35 ? 0 : 1) : ['charter', 'loan', 'freeport', 'council', 'tariffcut', 'precedence'].includes(t) ? 1 : 0));
+    answerAll(S, (t, P) => (t === 'autonomy' ? (S.sys[P.p.c!].gw < 35 ? 0 : 1) : ['charter', 'loan', 'freeport', 'council', 'tariffcut', 'precedence'].includes(t) ? 1 : 0), 'loyalist');
     // Lights its own gateways, one ship at a time: the colonies first, then the resource sites.
     const next = [2, 3, 5, 7, 6, 8].find((id) => !gateBlock(S, id));
     if (next !== undefined && !S.voyages.some((v) => v.by === 'state' && !v.cargo.col) && avail(S) >= GATE_COST) run(S, { type: 'gateway', id: next });
@@ -145,7 +150,7 @@ export const BOTS: Record<string, Bot> = {
       }
       if (t === 'council' || t === 'tariffcut') return 1;
       return (t === 'loan' && S.debt > 100) || (t === 'lobby' && S.fleet.ships.length >= 8) ? 1 : 0;
-    });
+    }, 'mercantile');
     if (S.ind.ships === 'state') run(S, { type: 'charter', k: 'ships', co: 'mer' });
     if (S.ind.arms === 'state') run(S, { type: 'charter', k: 'arms', co: 'ost' });
     const low = lowest(S);
