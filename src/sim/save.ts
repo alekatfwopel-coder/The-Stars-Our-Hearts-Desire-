@@ -10,7 +10,7 @@ import { claimProd } from './claims';
 import { startRegime } from './government';
 import { startTies } from './ties';
 
-export const SAVE_VERSION = 43;
+export const SAVE_VERSION = 44;
 
 type Raw = Record<string, unknown> & { v: number };
 
@@ -84,6 +84,8 @@ const MIGRATIONS: Record<number, (s: Raw) => void> = {
   // v37: governments remember the wrongs they go to war over; wars record their cause and the loser's terms.
   // v38: occupation and conquest. No world has been taken in war yet, and no war holds any.
   // v39: the fuel sector (Meridian has always run the depots) and war weariness, which counts from the day a war began.
+  // v44: programs can be run by a company under contract or by the colonies on grants; every existing one is run by a state bureau, never reviewed.
+  43: (s) => { for (const P of Object.values(s.progs as Record<string, Record<string, unknown>>)) { P.run = 'bureau'; P.rev = -1; } },
   // v43: companies put their surplus cash to work each year; none has yet.
   42: (s) => { for (const c of Object.values(s.co as Record<string, Record<string, unknown>>)) c.inv = NO_INV(); },
   // v42: a tax on company profits, at nothing until you set one.

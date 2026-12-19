@@ -6,8 +6,8 @@ import { FUEL, fuelFactor } from './fuel';
 import { abroadIncome, abroadPress, BRANCHES } from './abroad';
 /** Years of support a colony founded with construction materials needs (gateways.ts). */
 const KIT_SUPPORT_YEARS = 5;
-import { OBL, OBLS, IMPOSABLE, OUTSIDE, ARMS, CO, COMPANY_TOWN_CUT, TRADE_INDS, COLONY_OUTFIT, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, COS, EXPECT_CO, EXPECT_COL, FLEET_SPEED, PROG, PROG_RAMP, YEAR } from './data';
-import type { CoId, CoIncome, CostKey, Econ, EventType, GameState as G, IndKey, Lane, Mode, Obl, Owner, Pressure, ProgKey, RevKey, Sys, Tone } from './types';
+import { OBL, OBLS, IMPOSABLE, OUTSIDE, ARMS, CO, COMPANY_TOWN_CUT, TRADE_INDS, COLONY_OUTFIT, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, COS, EXPECT_CO, EXPECT_COL, FLEET_SPEED, PROG, PROG_RAMP, CONTRACT_MARGIN, GRANT_EFF, GRANT_OVER, REVIEW_MEMORY, YEAR } from './data';
+import type { CoId, CoIncome, CostKey, Delivery, Econ, EventType, GameState as G, IndKey, Lane, Mode, Obl, Owner, Pressure, ProgKey, RevKey, Sys, Tone } from './types';
 import { RUNGS } from './autonomy';
 import { peoplePress } from './migration';
 import { COMMS } from './comms';
@@ -60,7 +60,22 @@ export const freight = (S: G) => byMode(S, 'ships', 0.75, 1.15, (co) => CO[co].f
 export const fundingAt = (k: ProgKey, fund: number) => 1 - Math.exp(-fund / PROG[k].scale);
 export function progFunding(S: G, k: ProgKey) { const P = S.progs[k]; return P ? fundingAt(k, P.fund + (P.bonus ?? 0)) : 0; }
 export function progMaturity(S: G, k: ProgKey) { const P = S.progs[k]; return P ? Math.min(1, (S.day - P.since) / (PROG_RAMP * YEAR)) : 0; }
-export const progE = (S: G, k: ProgKey) => progFunding(S, k) * progMaturity(S, k);
+/** How well whoever runs a program does its work, against a state bureau (1). */
+export const deliveryEff = (k: ProgKey, by: Delivery) => by === 'bureau' ? 1 : by === 'grants' ? GRANT_EFF : CO[by].deliver[k] ?? 0;
+export const progMult = (S: G, k: ProgKey) => { const P = S.progs[k]; return P ? deliveryEff(k, P.run) : 0; };
+export const progE = (S: G, k: ProgKey) => progFunding(S, k) * progMaturity(S, k) * progMult(S, k);
+/** What a program costs a year on top of its work: its bureau's overhead, a contractor's margin, or the small grants office. */
+export function progOver(S: G, k: ProgKey) {
+  const P = S.progs[k];
+  if (!P) return 0;
+  return P.run === 'bureau' ? P.over : P.run === 'grants' ? GRANT_OVER : CONTRACT_MARGIN * P.fund;
+}
+/** What a company earns a year from the programs it runs under contract: its margin. */
+export const contractPay = (S: G, co: CoId) => (Object.keys(S.progs) as ProgKey[]).reduce((a, k) => a + (S.progs[k]!.run === co ? progOver(S, k) : 0), 0);
+/** The programs run under contract by a company, or on grants by the colonies. */
+/** Programs whose bureau was reviewed recently enough that the Chancery still resents it. */
+export const reviewed = (S: G) => (Object.keys(S.progs) as ProgKey[]).filter((k) => { const r = S.progs[k]!.rev; return r >= 0 && S.day - r < REVIEW_MEMORY * YEAR; });
+export const runBy = (S: G, by: Delivery) => (Object.keys(S.progs) as ProgKey[]).filter((k) => S.progs[k]!.run === by);
 /** What all programs cost a year: bureaucracy plus work. */
 /** Yearly instalments to House Ostrevan, and yearly interest on treasury bonds. */
 export const ostCost = (S: G) => S.loans.reduce((a, L) => a + L.pay, 0);
@@ -73,7 +88,7 @@ export const debtService = (S: G) => S.debt * rate(S) + ostCost(S) + bondCost(S)
 export const voyage = (S: G, id: number) => COLONY_OUTFIT + fleetRoute(S, 0, id).days;
 /** What the young colonies you founded cost a year to support. */
 export const settlerCost = (S: G) => cols(S).filter((c) => c.by === 'state' && c.found >= 0 && !c.sec && S.day - c.found < (c.kit ? KIT_SUPPORT_YEARS : COLONY_SUPPORT_YEARS) * YEAR).length * COLONY_SUPPORT;
-export const progCost = (S: G) => Object.values(S.progs).reduce((a, P) => a + P!.over + P!.fund, 0);
+export const progCost = (S: G) => (Object.keys(S.progs) as ProgKey[]).reduce((a, k) => a + progOver(S, k) + S.progs[k]!.fund, 0);
 export const innov = (S: G) => byMode(S, 'ships', 0.6, 1.35, (co) => CO[co].innov) * (1 + 0.5 * progE(S, 'research'));
 export const armsFactor = (S: G) => byMode(S, 'arms', 1, 1.5, (co) => CO[co].leak);
 /** What a new warship costs and how good it is under the current arms policy. */
@@ -179,7 +194,7 @@ export function dijk(W: number[][], s: number) {
 /** The most the profits tax can be, in percent. */
 export const COTAX_MAX = 40;
 /** What a company earns in your realm a year that the profits tax can reach: everything but its trade abroad, after its charter fees. */
-export const taxable = (E: Pick<Econ, 'ci' | 'paid'>, co: CoId) => { const I = E.ci[co]; return Math.max(0, I.base + I.ships + I.arms + I.tolls + I.works + I.colonies - E.paid[co]); };
+export const taxable = (E: Pick<Econ, 'ci' | 'paid'>, co: CoId) => { const I = E.ci[co]; return Math.max(0, I.base + I.ships + I.arms + I.tolls + I.works + I.colonies + I.contracts - E.paid[co]); };
 /** Why a company keeps part of its profits from the taxman (fractions; at most 80% in all). */
 export function avoidPress(S: G, co: CoId): Pressure[] {
   const L: Pressure[] = [], w = coPower(S, co);
@@ -262,7 +277,7 @@ export function econ(S: G): Econ {
   const ci = {} as Record<CoId, CoIncome>, paid = {} as Record<CoId, number>, tax = {} as Record<CoId, number>;
   for (const co of COS) {
     const I = CO[co], has = (k: IndKey) => holder(S, k) === co;
-    if (!present(S, co)) { ci[co] = { base: 0, ships: 0, arms: 0, tolls: 0, works: 0, colonies: 0, abroad: 0 }; paid[co] = 0; continue; }
+    if (!present(S, co)) { ci[co] = { base: 0, ships: 0, arms: 0, tolls: 0, works: 0, colonies: 0, contracts: 0, abroad: 0 }; paid[co] = 0; continue; }
     ci[co] = {
       base: I.base[0] + total * I.base[1],
       ships: has('ships') ? total * I.shipsCut : 0,
@@ -270,6 +285,7 @@ export function econ(S: G): Econ {
       tolls: toll[co] + (has('lanes') ? RIVALS.reduce((a, id) => a + transit(S.neighbours[id]), 0) : 0),
       works: S.sys.filter((s) => s.dev === co).length * 10,
       colonies: townsOf(S, co).reduce((a, c) => a + outOf(c) * COMPANY_TOWN_CUT, 0),
+      contracts: contractPay(S, co),
       abroad: abroadIncome(S, co),
     };
     // A charter holder pays you its share of what it earns from the chartered industry.
@@ -355,6 +371,8 @@ export function pressures(S: G, c: Sys, E?: Econ): Pressure[] {
   if (g > 1) push(`Rising expectations (${g.toFixed(1)}× richer per head than at the start)`, -EXPECT_COL * Math.log(g));
   push('Colonial relief', 3 * progE(S, 'welfare'));
   if (c.min) push('The Office of Antari affairs', 3 * progE(S, 'antari'));
+  const gr = runBy(S, 'grants').length;
+  if (gr) push(`Grants from the centre to run ${gr} program${gr > 1 ? 's' : ''} itself`, Math.min(1.5, 0.5 * gr));
   return L;
 }
 
@@ -401,6 +419,8 @@ export function coPress(S: G, co: CoId): Pressure[] {
   if (co === 'mer' && S.flags.council) push('Its seat on your council', 1);
   if (co === 'ost' && S.flags.precedence) push('Its ancient precedence is honoured', 1);
   if (co === 'ost') push('The Office of Antari affairs', progE(S, 'antari'));
+  const run = runBy(S, co);
+  if (run.length) push(`Programs it runs for you (${run.map((k) => PROG[k].name.toLowerCase()).join(', ')})`, run.length);
   const h = heavy(S, co);
   if (h > 0) push(`Grown used to its weight (${Math.round(coPower(S, co))})`, -EXPECT_CO * h * I.care);
   return L;

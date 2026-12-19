@@ -1,7 +1,7 @@
 // Rendering: pure functions from (game state, UI state) to HTML/SVG strings.
 // No game rules live here; anything the player can learn comes from src/sim.
 import {
-  AUTH_COST, AUTH_MAX, CHARTER_YEARS, PROG, PROGS, PROG_ABOLISH, PROG_CREEP, PROG_FUND_MAX, PROG_RAMP, PROG_OVER, abolishCost, fundingAt, progE, progMaturity, CO, COS, authPress, IND, IND_INFO, LOCK_YEARS, MODE_LABEL, changeCost, OBL, OBL_DESC, TRAIT, YEAR, armsTerms, assaultOdds, avail, bid, charterPay,
+  AUTH_COST, AUTH_MAX, CHARTER_YEARS, PROG, PROGS, PROG_ABOLISH, PROG_CREEP, PROG_FUND_MAX, PROG_RAMP, PROG_OVER, abolishCost, fundingAt, progE, progMaturity, progMult, progOver, deliverers, deliverBlock, deliverCost, deliveryEff, reviewBlock, REVIEW_AUTH, CO, COS, authPress, IND, IND_INFO, LOCK_YEARS, MODE_LABEL, changeCost, OBL, OBL_DESC, TRAIT, YEAR, armsTerms, assaultOdds, avail, bid, charterPay,
   score, forces, invadeBlock, defenders, GARRISON_COST, warRisk, demandText, peaceBlock, tariffCap, escortBlock, escortStr, ESCORT_COST, declarationBlock, frontier, ambition, constituency, creditFrozen, chartersOf, coPower, coPress, cols, dayOfYear, budgetLeft, OVERFLOW, OVERFLOWS, fleetAt, fleetEta, fleetStr, grantLabel, grantVal, holder, hostile, hullStr, imposed, lev,
   levyStr, mercStr, militia, negChance, pirPress, pirateBase, patrolReport, pressures, rate, restoreOdds, sumP, sys, yearOf, PETITIONS,
   FOUNDER, COLONISTS, COLONY_COST, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, voyage, BOND_BLOCK, BOND_YEARS, OST_LOAN, OST_YEARS, bondCost, bondRate, bondRoom, creditPress, debtService, instalment, ostCost, ostRate, ostRefusal, totalDebt,
@@ -452,8 +452,9 @@ function authority(S: GameState) {
 /** Funding levels shown on a program's curve, in cr a year. */
 const CURVE = [0, 10, 20, 30, 40, 50, 60, 80, 100, 125, 150];
 /** The funding slider's label and what that funding buys once the program is fully grown. Also used while dragging. */
-export function fundText(k: ProgKey, fund: number) {
-  const f = fundingAt(k, fund), next = fundingAt(k, Math.min(PROG_FUND_MAX, fund + 10)) - f;
+/** What a work funding buys. m is how well whoever runs the program does its work (1 = a state bureau). */
+export function fundText(k: ProgKey, fund: number, m = 1) {
+  const f = fundingAt(k, fund) * m, next = fundingAt(k, Math.min(PROG_FUND_MAX, fund + 10)) * m - f;
   return {
     v: `${fund} cr a year · ${pct(f)}% of full effect`,
     e: esc(`Fully grown, this funding gives: ${PROG[k].effect(f)}.${fund < PROG_FUND_MAX ? ` Another 10 cr a year would add ${r1(next * 100)}% of the full effect.` : ''}`),
@@ -465,23 +466,37 @@ export function curve(k: ProgKey, fund: number) {
   return CURVE.map((f) => `<span class="${f === on ? 'on' : ''}"><i style="height:${Math.max(2, pct(fundingAt(k, f)) * 0.7)}%"></i><small>${f}</small></span>`).join('');
 }
 /** A program's yearly cost line: bureaucracy plus work. */
-export const progCostRow = (over: number, fund: number) => `<span>Costs ${r0(over + fund)} cr a year (${r1((over + fund) / 12)} a month)</span><span class="dim">bureaucracy ${r0(over)} · work ${fund}</span>`;
+const OVER_LABEL = (S: GameState, k: ProgKey) => { const by = S.progs[k]!.run; return by === 'bureau' ? 'bureaucracy' : by === 'grants' ? 'grants office' : 'margin'; };
+export const progCostRow = (S: GameState, k: ProgKey) => { const over = progOver(S, k), fund = S.progs[k]!.fund; return `<span>Costs ${r0(over + fund)} cr a year (${r1((over + fund) / 12)} a month)</span><span class="dim">${OVER_LABEL(S, k)} ${r0(over)} · work ${fund}</span>`; };
+const DELIVERY_LABEL = (by: string) => by === 'bureau' ? 'State bureau' : by === 'grants' ? 'Colonies' : CO[by as CoId].short;
+/** Who runs a program, and the buttons to hand it to someone else. */
+function delivery(S: GameState, k: ProgKey) {
+  const P = S.progs[k]!, D = deliverers(S, k);
+  const btn = D.map((by) => {
+    const on = P.run === by, no = on ? undefined : deliverBlock(S, k, by);
+    return `<button data-a="deliver" data-p="${k}" data-by="${by}" data-tip="deliver:${k}-${by}" aria-pressed="${on}"${dis(!!no)}>${DELIVERY_LABEL(by)}<small>${pct(deliveryEff(k, by))}% effect${on ? '' : ` · ${deliverCost(k)} authority`}</small></button>`;
+  }).join('');
+  const no = P.run === 'bureau' ? reviewBlock(S, k) : undefined;
+  return `<div class="rl" style="margin-top:12px"><span class="tt" data-tip="t:delivery">Who runs it</span></div><div class="seg" role="group" aria-label="Who runs ${PROG[k].name}" style="grid-template-columns:repeat(${D.length},minmax(0,1fr))">${btn}</div>
+    ${P.run === 'bureau' ? `<div class="btns"><button data-a="review" data-p="${k}" data-tip="review:${k}"${dis(!!no)}>Review its bureau (${REVIEW_AUTH} authority)</button></div>` : ''}`;
+}
 function programs(S: GameState) {
   const have = PROGS.filter((k) => S.progs[k]), not = PROGS.filter((k) => !S.progs[k]);
   const run = have.map((k) => {
     const P = S.progs[k]!, I = PROG[k], m = progMaturity(S, k);
     return `<div class="prog"><div class="h"><b class="tt" data-tip="prog:${k}">${I.name}</b><span class="small" style="margin:0">${pct(progE(S, k))}% strength${m < 1 ? ` · growing, full in ${days(Math.ceil((1 - m) * PROG_RAMP * YEAR))}` : ''}</span></div>
-      <div class="row" id="fund-${k}K">${progCostRow(P.over, P.fund)}</div>
+      <div class="row" id="fund-${k}K">${progCostRow(S, k)}</div>
       <p class="eff">${m < 1 ? 'Now, still growing' : 'Now'}: ${esc(I.effect(progE(S, k)))}.</p>
-      <div class="rl"><label for="fund-${k}">Funding for its work</label><b id="fund-${k}V">${fundText(k, P.fund).v}</b></div><input type="range" id="fund-${k}" data-in="fund" data-p="${k}" min="0" max="${PROG_FUND_MAX}" step="5" value="${P.fund}">
-      <p class="small" id="fund-${k}E">${fundText(k, P.fund).e}</p>
+      <div class="rl"><label for="fund-${k}">Funding for its work</label><b id="fund-${k}V">${fundText(k, P.fund, progMult(S, k)).v}</b></div><input type="range" id="fund-${k}" data-in="fund" data-p="${k}" min="0" max="${PROG_FUND_MAX}" step="5" value="${P.fund}">
+      <p class="small" id="fund-${k}E">${fundText(k, P.fund, progMult(S, k)).e}</p>
       <div class="curvel small">Share of the full effect at each funding level (cr a year):</div><div class="curve" id="fund-${k}C" aria-hidden="true">${curve(k, P.fund)}</div>
+      ${delivery(S, k)}
       <div class="btns"><button data-a="abolish" data-p="${k}"${dis(S.auth < abolishCost(k))}>Abolish (${abolishCost(k)} authority)</button></div></div>`;
   }).join('');
   const add = not.map((k) => `<div class="bid"><div class="h"><b class="tt" data-tip="prog:${k}">${PROG[k].name}</b></div><p class="small">${lk(PROG[k].desc)}</p>
     <p class="small">${lk(`It starts with its work funded at ${PROG[k].scale} cr a year, which buys ${pct(fundingAt(k, PROG[k].scale))}% of the full effect (${PROG[k].effect(fundingAt(k, PROG[k].scale))}), reached gradually over ${PROG_RAMP} years. Its bureaucracy costs another ${PROG_OVER} cr a year. You can change the funding at any time.`)}</p>
     <button data-a="establish" data-p="${k}"${dis(S.auth < PROG[k].est)}>Establish (${PROG[k].est} authority)</button></div>`).join('');
-  return `<h3 class="tt" data-tip="t:program">Programs</h3><p class="small" style="margin-top:0">${lk(`Institutions the state funds. Establishing one costs authority; abolishing one costs ${PROG_ABOLISH} times as much, and those it served resent it. Each has a bureaucracy whose cost grows ${pct(PROG_CREEP)}% a year by itself, and a budget for its work, where the first credits do the most.`)}</p>
+  return `<h3 class="tt" data-tip="t:program">Programs</h3><p class="small" style="margin-top:0">${lk(`Institutions the state funds. Establishing one costs authority; abolishing one costs ${PROG_ABOLISH} times as much, and those it served resent it. Each has a budget for its work, where the first credits do the most. A state bureau runs it at first, and its overhead grows ${pct(PROG_CREEP)}% a year by itself until you review it; some programs can be handed to a company under contract or to the colonies on grants instead.`)}</p>
     ${run || '<p class="dim">No programs yet.</p>'}${add ? `<details${have.length ? '' : ' open'}><summary>Establish a program</summary>${add}</details>` : ''}`;
 }
 

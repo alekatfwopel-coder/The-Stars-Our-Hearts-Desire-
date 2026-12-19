@@ -248,7 +248,7 @@ function yearEnd(S: G) {
   migrationYear(S);
   courtsYear(S);
   mintYear(S);
-  for (const P of Object.values(S.progs)) P!.over *= 1 + PROG_CREEP; // bureaucratic creep
+  for (const P of Object.values(S.progs)) if (P!.run === 'bureau') P!.over *= 1 + PROG_CREEP; // bureaucratic creep: only a state bureau grows by itself
   settleSpending(S);
   for (const P of Object.values(S.progs)) delete P!.bonus; // last year's extra funding is spent
   const unspent = S.budget - S.spent;

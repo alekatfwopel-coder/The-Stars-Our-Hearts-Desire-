@@ -100,17 +100,18 @@ export interface ProgInfo {
   effect: (e: number) => string; // what it does at strength e (0..1), in plain words
   est: number;    // authority to establish; abolishing costs PROG_ABOLISH times as much
   scale: number;  // cr a year of work funding that brings it to 63% strength (diminishing returns)
+  grants?: true;  // the colonies can run it on grants from the centre
 }
 const r1 = (v: number) => Math.round(v * 10) / 10, pc = (v: number) => Math.round(v * 100);
 export const PROG: Record<ProgKey, ProgInfo> = {
-  welfare: { name: 'Colonial relief', desc: 'Grain, medicine and hardship pay for the colonies. At full strength, goodwill +3 a year in every colony.', est: 20, scale: 40, effect: (e) => `goodwill +${r1(3 * e)} a year in every colony` },
-  industry: { name: 'Industrialisation', desc: 'State credit and engineers for colonial industry. At full strength, colonies grow more productive by 1.2% of their output a year, Hearth by 0.6%.', est: 30, scale: 50, effect: (e) => `colonies grow ${r1(1.2 * e)}% more productive a year, Hearth ${r1(0.6 * e)}%` },
+  welfare: { name: 'Colonial relief', desc: 'Grain, medicine and hardship pay for the colonies. At full strength, goodwill +3 a year in every colony.', est: 20, scale: 40, grants: true, effect: (e) => `goodwill +${r1(3 * e)} a year in every colony` },
+  industry: { name: 'Industrialisation', desc: 'State credit and engineers for colonial industry. At full strength, colonies grow more productive by 1.2% of their output a year, Hearth by 0.6%.', est: 30, scale: 50, grants: true, effect: (e) => `colonies grow ${r1(1.2 * e)}% more productive a year, Hearth ${r1(0.6 * e)}%` },
   research: { name: 'Research', desc: 'State laboratories and grants to scholars. At full strength, innovation everywhere +50%.', est: 30, scale: 50, effect: (e) => `innovation +${pc(0.5 * e)}% everywhere` },
   academy: { name: 'Naval academy', desc: 'Trains officers for the navy. At full strength, warships fight 30% harder.', est: 20, scale: 30, effect: (e) => `warships fight ${pc(0.3 * e)}% harder` },
-  constabulary: { name: 'Frontier constabulary', desc: 'Patrols the lanes near the Maw. At full strength, pirates grow 60% more slowly.', est: 20, scale: 30, effect: (e) => `pirates grow ${pc(0.6 * e)}% more slowly` },
+  constabulary: { name: 'Frontier constabulary', desc: 'Patrols the lanes near the Maw. At full strength, pirates grow 60% more slowly.', est: 20, scale: 30, grants: true, effect: (e) => `pirates grow ${pc(0.6 * e)}% more slowly` },
   civil: { name: 'Colonial civil service', desc: 'Clerks and inspectors in every colony. At full strength, colonies pay 80% of obligations outside their compact instead of half.', est: 30, scale: 40, effect: (e) => `colonies pay ${pc(0.5 + 0.3 * e)}% of obligations outside their compact, instead of 50%` },
   propaganda: { name: 'Public information office', desc: 'Pamphlets, broadcasts and parades for the government. At full strength, authority +10 a year.', est: 20, scale: 40, effect: (e) => `authority +${Math.round(10 * e)} a year` },
-  antari: { name: 'Office of Antari affairs', desc: 'Schools, courts and translators for the Antar. At full strength, goodwill +3 a year at Velan Reach, and House Ostrevan warms to you.', est: 20, scale: 25, effect: (e) => `goodwill +${r1(3 * e)} a year at Velan Reach, Ostrevan opinion +${r1(e)} a year` },
+  antari: { name: 'Office of Antari affairs', desc: 'Schools, courts and translators for the Antar. At full strength, goodwill +3 a year at Velan Reach, and House Ostrevan warms to you.', est: 20, scale: 25, grants: true, effect: (e) => `goodwill +${r1(3 * e)} a year at Velan Reach, Ostrevan opinion +${r1(e)} a year` },
 };
 export const PROGS = Object.keys(PROG) as ProgKey[];
 /** Abolishing a program costs this many times the authority it took to establish. */
@@ -122,6 +123,20 @@ export const PROG_CREEP = 0.06;
 export const PROG_FUND_MAX = 150;
 /** Years a new program takes to reach full effect. */
 export const PROG_RAMP = 2;
+/** A company running a program under contract keeps this share of its work funding as its margin. It never grows. */
+export const CONTRACT_MARGIN = 0.15;
+/** A company takes a contract only while its opinion of you is at least this. */
+export const CONTRACT_OP = 25;
+/** Programs run on grants to the colonies: a small fixed office at Hearth, and this share of the usual effect. */
+export const GRANT_OVER = 2;
+export const GRANT_EFF = 0.75;
+/** Handing a program to someone else costs authority (half its establishing cost) and half of how far it had grown. */
+export const DELIVER_COST = 0.5;
+/** A review of a program's bureau cuts its overhead back to PROG_OVER. It costs authority, can be repeated only
+ * every REVIEW_YEARS, and the Chancery resents each review for REVIEW_MEMORY years. */
+export const REVIEW_AUTH = 10;
+export const REVIEW_YEARS = 5;
+export const REVIEW_MEMORY = 3;
 /** How long a charter runs before it comes up for renewal. */
 export const CHARTER_YEARS = 10;
 /** After you change who runs an industry, it stays that way for this long. */
@@ -162,6 +177,7 @@ export interface CoInfo {
   homeBias: number;             // how much it favours lighting a gateway at its home colony
   wants: IndKey[];              // the industries whose charters it bids for
   fleet: number;                // how strong a fleet it sends under a wartime contract, against the usual (war.ts)
+  deliver: Partial<Record<ProgKey, number>>; // programs it will run under contract, and how well (1 = as well as a state bureau)
 }
 export const CO: Record<CoId, CoInfo> = {
   mer: {
@@ -175,7 +191,7 @@ export const CO: Record<CoId, CoInfo> = {
       arms: 'Sells you warships at 50 cr, built to its margin (80% quality), and lobbies for more. Some of its arms reach the pirates.',
       colonies: 'Founds company towns as soon as it has the cash, run for profit by its own men: mercantile, middling goodwill.',
     },
-    tip: 'meridian', backing: 200, revoke: [30, 12], homeBias: 5, wants: ['ships', 'lanes', 'arms', 'colonies'], fleet: 1,
+    tip: 'meridian', backing: 200, revoke: [30, 12], homeBias: 5, wants: ['ships', 'lanes', 'arms', 'colonies'], fleet: 1, deliver: { industry: 1, welfare: 0.85 },
   },
   ost: {
     name: 'House Ostrevan', short: 'Ostrevan', home: 3,
@@ -188,7 +204,7 @@ export const CO: Record<CoId, CoInfo> = {
       arms: 'Sells you warships at 62 cr at 95% quality, and keeps its arms out of pirate hands.',
       colonies: 'Founds colonies slowly, settled by Antari families loyal to the house. They are content, but they are Antari: they feel impositions half again as strongly.',
     },
-    tip: 'ostrevan', backing: 300, revoke: [35, 20], homeBias: 8, wants: ['ships', 'lanes', 'arms', 'colonies'], fleet: 1,
+    tip: 'ostrevan', backing: 300, revoke: [35, 20], homeBias: 8, wants: ['ships', 'lanes', 'arms', 'colonies'], fleet: 1, deliver: { welfare: 1, antari: 1.15 },
   },
   sab: {
     name: 'Sable Exchange', short: 'Sable Exchange', home: 8,
@@ -201,7 +217,7 @@ export const CO: Record<CoId, CoInfo> = {
       arms: 'Does not make arms.',
       colonies: 'Does not found colonies.',
     },
-    tip: 'sable', backing: 150, revoke: [25, 10], homeBias: 6, wants: ['ships', 'lanes'], fleet: 1,
+    tip: 'sable', backing: 150, revoke: [25, 10], homeBias: 6, wants: ['ships', 'lanes'], fleet: 1, deliver: { industry: 1.1, civil: 0.9 },
   },
   cor: {
     name: 'Corvane Fabricators', short: 'Corvane', home: 5,
@@ -214,7 +230,7 @@ export const CO: Record<CoId, CoInfo> = {
       arms: 'Sells you warships at 66 cr, better than your own arsenals make (110% quality), and keeps its arms from the pirates better than anyone.',
       colonies: 'Does not found colonies.',
     },
-    tip: 'corvane', backing: 0, revoke: [30, 15], homeBias: 0, wants: ['arms', 'ships'], fleet: 1,
+    tip: 'corvane', backing: 0, revoke: [30, 15], homeBias: 0, wants: ['arms', 'ships'], fleet: 1, deliver: { research: 1.15, academy: 0.9 },
   },
   lan: {
     name: 'Grey Lantern Company', short: 'Grey Lantern', home: 7,
@@ -227,7 +243,7 @@ export const CO: Record<CoId, CoInfo> = {
       arms: 'Sells you warships at 38 cr at 85% quality: the cheapest in the sector. Much of its stock reaches pirates and rebels.',
       colonies: 'Does not found colonies.',
     },
-    tip: 'lantern', backing: 0, revoke: [25, 15], homeBias: 0, wants: ['arms'], fleet: 1.6,
+    tip: 'lantern', backing: 0, revoke: [25, 15], homeBias: 0, wants: ['arms'], fleet: 1.6, deliver: { constabulary: 1.2, academy: 1 },
   },
 };
 export const COS = Object.keys(CO) as CoId[];
@@ -328,7 +344,7 @@ export const SYSTEMS = 10 + WILD.length;
 /** A new game. The seed decides everything random in it; the UI picks one, the sim never reads the clock. */
 export function newGame(seed: number): GameState {
   const S: GameState = {
-    v: 43, player: HOME, comms: 'company', fuel: 'company', mint: 'charter', infl: 0, emig: 'closed', migr: { moved: 0, left: 0, came: 0 }, regime: startRegime(), voyages: [], overflow: 'relief', navyFund: 0, war: null, neighbours: neighbours(), ties: startTies(), seed: seed | 0, cmds: [], rng: seed | 0, day: 0, frac: 0, years: 30,
+    v: 44, player: HOME, comms: 'company', fuel: 'company', mint: 'charter', infl: 0, emig: 'closed', migr: { moved: 0, left: 0, came: 0 }, regime: startRegime(), voyages: [], overflow: 'relief', navyFund: 0, war: null, neighbours: neighbours(), ties: startTies(), seed: seed | 0, cmds: [], rng: seed | 0, day: 0, frac: 0, years: 30,
     budget: 160, spent: 0, reserve: 0, debt: 0, loans: [], bonds: [], hist: [], defaulted: -1, adv: 0, auth: 30, tariff: 10, cotax: 0, toll: 10,
     ind: { ships: 'state', lanes: 'state', arms: 'state', colonies: 'state' }, charters: {}, progs: {}, cooldown: {}, foughtUntil: 0, flags: {},
     sys: [

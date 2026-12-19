@@ -1,13 +1,13 @@
 // Everything the player can do. Each action checks its own rules and returns
 // a short message for the UI to show (an error or a confirmation), or undefined.
 import { noBusiness } from './companies';
-import { AUTH_COST, CHARTER_YEARS, CO, FOUNDING, PROG, PROG_ABOLISH, PROG_FUND_MAX, PROG_OVER, PROG_RAMP, COS, GOV_NAMES, office, IND, LOCK_YEARS, OBL, IMPOSABLE, YEAR } from './data';
-import { atMaw, pirateBase, armsTerms, avail, clamp, COTAX_MAX, isCo, coOp, dist, emit, fleetRoute, fleetStr, grantText, grantVal, holder, laneCost, laneOf, darkOf, led, live, local, militia, negChance, note, sys, active } from './core';
+import { AUTH_COST, CHARTER_YEARS, CO, FOUNDING, PROG, PROG_ABOLISH, PROG_FUND_MAX, PROG_OVER, PROG_RAMP, CONTRACT_OP, DELIVER_COST, REVIEW_AUTH, REVIEW_YEARS, COS, GOV_NAMES, office, IND, LOCK_YEARS, OBL, IMPOSABLE, YEAR } from './data';
+import { atMaw, pirateBase, armsTerms, avail, clamp, COTAX_MAX, isCo, coOp, dist, emit, fleetRoute, fleetStr, grantText, grantVal, holder, laneCost, laneOf, darkOf, led, live, local, militia, negChance, note, sys, active, deliveryEff, present, progMaturity } from './core';
 import { rand, pickIndex } from './rng';
 import { FOUNDING_GROUPS, groupsFor } from './peoples';
 import { claimBlock, isClaim, takeClaim } from './claims';
 import { cargoCost, gateBlock, GATE_COST, GATE_OUTFIT, KIT_POP, launch, nearestGate } from './gateways';
-import type { CoId, Econ, GameState as G, Imposable, IndKey, Mode, Obl, Pressure, ProgKey, Sys, Trait } from './types';
+import type { CoId, Delivery, Econ, GameState as G, Imposable, IndKey, Mode, Obl, Pressure, ProgKey, Sys, Trait } from './types';
 import { appointsGov, art, installPuppet, mayImpose } from './autonomy';
 import { tariffCap } from './war';
 import { invadeBlock } from './conquest';
@@ -481,7 +481,7 @@ export function establish(S: G, k: ProgKey): Msg {
   if (S.progs[k]) return `${I.name} already exists.`;
   if (S.auth < I.est) return `Establishing ${I.name.toLowerCase()} needs ${I.est} authority; you have ${S.auth}.`;
   S.auth -= I.est;
-  S.progs[k] = { fund: I.scale, over: PROG_OVER, since: S.day };
+  S.progs[k] = { fund: I.scale, over: PROG_OVER, since: S.day, run: 'bureau', rev: -1 };
   note(S, `You established ${I.name.toLowerCase()}. It will take ${PROG_RAMP} years to reach full strength.`, 'good');
   return undefined;
 }
@@ -492,6 +492,64 @@ export function fundProgram(S: G, k: ProgKey, v: number): Msg {
   P.fund = clamp(Math.round(v / 5) * 5, 0, PROG_FUND_MAX);
   return undefined;
 }
+/** Who could run a program: the state bureau, the colonies on grants (some programs only), and the companies that do such work. */
+export const deliverers = (S: G, k: ProgKey): Delivery[] => [
+  'bureau', ...(PROG[k].grants ? ['grants' as const] : []), ...active(S).filter((co) => CO[co].deliver[k] !== undefined),
+];
+/** What it would cost to hand a program to someone else: half its establishing cost in authority. */
+export const deliverCost = (k: ProgKey) => Math.ceil(PROG[k].est * DELIVER_COST);
+export const deliveryName = (by: Delivery) => by === 'bureau' ? 'a state bureau' : by === 'grants' ? 'the colonies, on grants' : `${CO[by].short}, under contract`;
+/** Why a program can't be handed to someone, if it can't. */
+export function deliverBlock(S: G, k: ProgKey, by: Delivery): string | undefined {
+  const P = S.progs[k], I = PROG[k];
+  if (!P) return `${I.name} doesn't exist.`;
+  if (P.run === by) return `${I.name} is already run by ${deliveryName(by)}.`;
+  if (by === 'grants' && !I.grants) return `The colonies can't run ${I.name.toLowerCase()} themselves.`;
+  if (isCo(by)) {
+    if (!present(S, by)) return `${CO[by].name} has no office in your realm.`;
+    if (CO[by].deliver[k] === undefined) return `${CO[by].name} doesn't do that kind of work.`;
+    if (S.co[by].op < CONTRACT_OP) return `${CO[by].short} won't take a contract from you while its opinion of you is below ${CONTRACT_OP}.`;
+  }
+  if (S.auth < deliverCost(k)) return `Reorganising ${I.name.toLowerCase()} needs ${deliverCost(k)} authority; you have ${S.auth}.`;
+  return undefined;
+}
+/**
+ * Hand a program to a state bureau, a company under contract, or the colonies on grants. The reorganisation costs authority
+ * and sets the program back to half of how far it had grown. A new state bureau starts with a fresh, small overhead.
+ */
+export function deliver(S: G, k: ProgKey, by: Delivery): Msg {
+  const no = deliverBlock(S, k, by);
+  if (no) return no;
+  const P = S.progs[k]!, I = PROG[k], was = P.run;
+  S.auth -= deliverCost(k);
+  if (isCo(was)) coOp(S, was, -5);
+  P.since = S.day - (progMaturity(S, k) * PROG_RAMP * YEAR) / 2;
+  P.run = by;
+  if (by === 'bureau') { P.over = PROG_OVER; P.rev = -1; }
+  const eff = Math.round(deliveryEff(k, by) * 100);
+  note(S, `${I.name} is now run by ${deliveryName(by)}${eff !== 100 ? `, at ${eff}% of a state bureau's effect` : ''}.${isCo(was) ? ` ${CO[was].short} resents losing the contract.` : ''}`);
+  return undefined;
+}
+/** Why a program's bureau can't be reviewed now, if it can't. */
+export function reviewBlock(S: G, k: ProgKey): string | undefined {
+  const P = S.progs[k], I = PROG[k];
+  if (!P) return `${I.name} doesn't exist.`;
+  if (P.run !== 'bureau') return `${I.name} has no state bureau to review.`;
+  if (P.rev >= 0 && S.day - P.rev < REVIEW_YEARS * YEAR) return `${I.name} was reviewed less than ${REVIEW_YEARS} years ago.`;
+  if (P.over <= PROG_OVER + 0.5) return `${I.name}'s bureau is still lean.`;
+  if (S.auth < REVIEW_AUTH) return `A review needs ${REVIEW_AUTH} authority; you have ${S.auth}.`;
+  return undefined;
+}
+/** Review a program's bureau: its overhead falls back to what a new one costs. The Chancery resents it for a few years. */
+export function review(S: G, k: ProgKey): Msg {
+  const no = reviewBlock(S, k);
+  if (no) return no;
+  const P = S.progs[k]!, was = P.over;
+  S.auth -= REVIEW_AUTH;
+  P.over = PROG_OVER; P.rev = S.day;
+  note(S, `A review of ${PROG[k].name.toLowerCase()} cut its bureau's overhead from ${Math.round(was)} to ${PROG_OVER} cr a year. The Chancery is not pleased.`);
+  return undefined;
+}
 export const abolishCost = (k: ProgKey) => PROG[k].est * PROG_ABOLISH;
 /** Abolish a program: far harder than establishing it, and those it served remember. */
 export function abolish(S: G, k: ProgKey): Msg {
@@ -499,6 +557,8 @@ export function abolish(S: G, k: ProgKey): Msg {
   if (!S.progs[k]) return `${I.name} doesn't exist.`;
   if (S.auth < cost) return `Abolishing ${I.name.toLowerCase()} needs ${cost} authority; you have ${S.auth}. Its staff and clients will fight for it.`;
   S.auth -= cost;
+  const by = S.progs[k]!.run;
+  if (isCo(by)) coOp(S, by, -5);
   delete S.progs[k];
   if (k === 'welfare') for (const c of live(S)) led(S, c, 'The centre ended colonial relief', -6);
   if (k === 'antari') { for (const c of live(S).filter((x) => x.min)) led(S, c, 'The centre closed the Office of Antari affairs', -8); coOp(S, 'ost', -10); }

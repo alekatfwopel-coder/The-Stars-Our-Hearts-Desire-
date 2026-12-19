@@ -4,13 +4,13 @@
 // a monarchy (leaders reign for life; blocs pushed too far stage coups) and an assembly (a first minister chosen at
 // elections every few years; blocs pushed too far bring the ministry down). Reform changes one into the other by
 // consent; a revolution does it without.
-import { clamp, live, note, progE, sumP, totalDebt } from './core';
-import { AUTH_MAX, YEAR } from './data';
+import { clamp, isCo, live, note, progE, reviewed, runBy, sumP, totalDebt } from './core';
+import { AUTH_MAX, REVIEW_MEMORY, YEAR } from './data';
 import { CREED_AUTH, CREED_AUTH_MAX, creedCount } from './obligations';
 import { annualTariffEffect, tariffLabel } from './tariffs';
 import { COMMS } from './comms';
 import { rand, pickIndex } from './rng';
-import type { GameState as G, IndKey, Mode, Pressure } from './types';
+import type { GameState as G, IndKey, Mode, Pressure, ProgKey } from './types';
 
 export type GovType = 'monarchy' | 'assembly';
 export type BlocId = 'chancery' | 'navy' | 'families' | 'merchants' | 'colonials';
@@ -56,8 +56,11 @@ export function blocPress(S: G, b: BlocId): Pressure[] {
   if (b === 'chancery') {
     const ks = Object.keys(S.ind) as IndKey[];
     push(`Industries it runs (${ks.filter((k) => S.ind[k] === 'state').length} state monopolies; charters and open markets take its work)`, ks.reduce((a, k) => a + per(S.ind[k]), 0));
-    const n = Object.keys(S.progs).length;
+    const n = runBy(S, 'bureau').length, out = Object.keys(S.progs).length - n;
     if (n) push(`${n} program${n > 1 ? 's' : ''} for it to run`, n);
+    if (out) push(`${out} program${out > 1 ? 's' : ''} handed to companies or the colonies`, -0.5 * out);
+    const rv = reviewed(S).length;
+    if (rv) push(`Reviews that cut its offices (${rv} in the last ${REVIEW_MEMORY} years)`, -2 * rv);
     const unrest = live(S).filter((c) => c.gw < 25).length;
     if (unrest) push(`Unrest it must police (${unrest} colon${unrest > 1 ? 'ies' : 'y'})`, -Math.min(6, 2 * unrest));
     if (S.flags.council) push("Meridian's seat on your council", -5);
@@ -92,6 +95,8 @@ export function blocPress(S: G, b: BlocId): Pressure[] {
     if (S.mint === 'open') push('Private banks', 1);
     if (S.fuel !== 'company') push(S.fuel === 'open' ? 'An open fuel market' : 'Fuel rationed at state depots', S.fuel === 'open' ? 1 : -1);
     if (S.infl >= 0.5) push(`Inflation ${Math.round(S.infl * 10) / 10}%`, -S.infl / 5);
+    const ct = (Object.keys(S.progs) as ProgKey[]).filter((k) => isCo(S.progs[k]!.run)).length;
+    if (ct) push(`Program contracts for the companies (${ct})`, Math.min(1.5, 0.5 * ct));
     if (S.cotax > COTAX_FREE) push(`Profits tax at ${S.cotax}%`, -(S.cotax - COTAX_FREE) / 5);
   }
   if (b === 'colonials') {
@@ -99,6 +104,8 @@ export function blocPress(S: G, b: BlocId): Pressure[] {
     push(`The colonies' goodwill (${Math.round(avg)} on average)`, (avg - 55) / 4);
     const n = lv.reduce((a, c) => a + (c.imp.head ? 1 : 0) + (c.imp.levy ? 1 : 0), 0);
     if (n) push(`Head taxes and levies laid on colonies (${n})`, -Math.min(5, n));
+    const gr = runBy(S, 'grants').length;
+    if (gr) push(`Programs the colonies run on grants (${gr})`, Math.min(1.5, 0.5 * gr));
   }
   return L;
 }
