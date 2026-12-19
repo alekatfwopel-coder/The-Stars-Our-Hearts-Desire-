@@ -10,7 +10,7 @@ import { claimProd } from './claims';
 import { startRegime } from './government';
 import { startTies } from './ties';
 
-export const SAVE_VERSION = 41;
+export const SAVE_VERSION = 42;
 
 type Raw = Record<string, unknown> & { v: number };
 
@@ -84,6 +84,8 @@ const MIGRATIONS: Record<number, (s: Raw) => void> = {
   // v37: governments remember the wrongs they go to war over; wars record their cause and the loser's terms.
   // v38: occupation and conquest. No world has been taken in war yet, and no war holds any.
   // v39: the fuel sector (Meridian has always run the depots) and war weariness, which counts from the day a war began.
+  // v42: a tax on company profits, at nothing until you set one.
+  41: (s) => { s.cotax = 0; },
   // v41: more companies. Meridian and Ostrevan were always there; the newcomers have not yet opened offices.
   40: (s) => { const C = s.co as Record<string, Record<string, number>>; C.mer.since = 0; C.ost.since = 0; Object.assign(C, NEWCOMERS()); },
   // v40 counts days at each tariff. Older saves only record the current rate.

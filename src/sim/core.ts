@@ -176,6 +176,19 @@ export function dijk(W: number[][], s: number) {
   return { d, p };
 }
 
+/** The most the profits tax can be, in percent. */
+export const COTAX_MAX = 40;
+/** What a company earns in your realm a year that the profits tax can reach: everything but its trade abroad, after its charter fees. */
+export const taxable = (E: Pick<Econ, 'ci' | 'paid'>, co: CoId) => { const I = E.ci[co]; return Math.max(0, I.base + I.ships + I.arms + I.tolls + I.works + I.colonies - E.paid[co]); };
+/** Why a company keeps part of its profits from the taxman (fractions; at most 80% in all). */
+export function avoidPress(S: G, co: CoId): Pressure[] {
+  const L: Pressure[] = [], w = coPower(S, co);
+  if (w >= 1) L.push({ t: `Its weight (${Math.round(w)}): lawyers, and friends at court`, v: Math.min(0.4, w / 400) });
+  if (S.co[co].op < 25) L.push({ t: `It distrusts you (opinion ${Math.round(S.co[co].op)})`, v: 0.2 });
+  return L;
+}
+export const avoided = (S: G, co: CoId) => clamp(sumP(avoidPress(S, co)), 0, 0.8);
+
 /** Which part of a company's income comes from holding an industry's charter. */
 const earnsFrom = (k: IndKey) => (k === 'lanes' ? 'tolls' : k);
 /** Live colonies founded by a company. */
@@ -223,7 +236,7 @@ export function econ(S: G): Econ {
       }
     }
   }
-  const rev = { customs: customs(S), core: out[0] * 1.2, duty: 0, head: 0, mono: 0, arms: 0, tolls: toll.state, ...Object.fromEntries(COS.map((co) => [`fees_${co}`, 0])), outposts: 0, tribute: 0 } as Record<RevKey, number>;
+  const rev = { customs: customs(S), core: out[0] * 1.2, duty: 0, head: 0, mono: 0, arms: 0, tolls: toll.state, ...Object.fromEntries(COS.map((co) => [`fees_${co}`, 0])), cotax: 0, outposts: 0, tribute: 0 } as Record<RevKey, number>;
   const rm: Record<number, number> = {}, sk: Record<number, number> = {}, rp: Econ['rp'] = {}, t = S.tariff / 100;
   for (const s of S.sys) {
     if (s.k === 'site') {
@@ -246,7 +259,7 @@ export function econ(S: G): Econ {
     }
   }
   const pop = live(S).reduce((a, c) => a + c.pop, 0) + sys(S, 0).pop;
-  const ci = {} as Record<CoId, CoIncome>, paid = {} as Record<CoId, number>;
+  const ci = {} as Record<CoId, CoIncome>, paid = {} as Record<CoId, number>, tax = {} as Record<CoId, number>;
   for (const co of COS) {
     const I = CO[co], has = (k: IndKey) => holder(S, k) === co;
     if (!present(S, co)) { ci[co] = { base: 0, ships: 0, arms: 0, tolls: 0, works: 0, colonies: 0, abroad: 0 }; paid[co] = 0; continue; }
@@ -262,7 +275,11 @@ export function econ(S: G): Econ {
     // A charter holder pays you its share of what it earns from the chartered industry.
     paid[co] = chartersOf(S, co).reduce((a, k) => a + ci[co][earnsFrom(k)] * S.charters[k]!.share, 0);
   }
-  for (const co of COS) rev[`fees_${co}`] = paid[co];
+  for (const co of COS) {
+    rev[`fees_${co}`] = paid[co];
+    tax[co] = S.cotax && present(S, co) ? taxable({ ci, paid }, co) * (S.cotax / 100) * (1 - avoided(S, co)) : 0;
+    rev.cotax += tax[co];
+  }
   const nState = S.lanes.filter((l) => l.o === 'state' && l.keep !== false).length;
   const cost: Record<CostKey, number> = {
     fleet: S.fleet.ships.length * 5,
@@ -283,7 +300,7 @@ export function econ(S: G): Econ {
     depots: FUEL[S.fuel].upkeep,
   };
   const revT = Object.values(rev).reduce((a, b) => a + b, 0), costT = Object.values(cost).reduce((a, b) => a + b, 0);
-  return { out, tv, total, use, lt, toll, rev, rm, rp, sk, ci, paid, cost, revT, costT, net: revT - costT };
+  return { out, tv, total, use, lt, toll, rev, rm, rp, sk, ci, paid, tax, cost, revT, costT, net: revT - costT };
 }
 
 /** Why a colony's goodwill is moving, per year. The UI shows this list verbatim. */
@@ -368,6 +385,7 @@ export function coPress(S: G, co: CoId): Pressure[] {
   const I = CO[co];
   push('Settling back toward neutral', (50 - S.co[co].op) * I.settle);
   if (S.tariff > 12) push(`Tariffs at ${S.tariff}%`, -(S.tariff - 12) * 0.3 * I.care);
+  if (S.cotax) push(`Profits tax at ${S.cotax}%`, -(S.cotax / 20) * I.care);
   const mine = chartersOf(S, co).length, ns = indCount(S, 'state');
   if (mine) push('Charters it holds', mine * 1.5);
   const R = rivals(co).filter((r) => chartersOf(S, r).length), theirs = R.reduce((a, r) => a + chartersOf(S, r).length, 0);

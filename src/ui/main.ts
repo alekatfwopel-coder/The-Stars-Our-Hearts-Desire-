@@ -341,7 +341,7 @@ document.addEventListener('keydown', (e) => {
   if (['1', '2', '3'].includes(e.key) && !(t instanceof HTMLInputElement)) { ui.speed = [1, 2, 4][+e.key - 1]; renderAll(); }
 });
 document.addEventListener('input', (e) => {
-  const el = e.target as HTMLInputElement, k = el.dataset?.in as 'tariff' | 'toll' | 'fund' | undefined;
+  const el = e.target as HTMLInputElement, k = el.dataset?.in as 'tariff' | 'toll' | 'cotax' | 'fund' | undefined;
   if (!k) return;
   if (k === 'fund') {
     const p = el.dataset.p as ProgKey;

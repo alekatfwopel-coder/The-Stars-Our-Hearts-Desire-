@@ -2,7 +2,7 @@
 // a short message for the UI to show (an error or a confirmation), or undefined.
 import { noBusiness } from './companies';
 import { AUTH_COST, CHARTER_YEARS, CO, FOUNDING, PROG, PROG_ABOLISH, PROG_FUND_MAX, PROG_OVER, PROG_RAMP, COS, GOV_NAMES, office, IND, LOCK_YEARS, OBL, IMPOSABLE, YEAR } from './data';
-import { atMaw, pirateBase, armsTerms, avail, clamp, isCo, coOp, dist, emit, fleetRoute, fleetStr, grantText, grantVal, holder, laneCost, laneOf, darkOf, led, live, local, militia, negChance, note, sys, active } from './core';
+import { atMaw, pirateBase, armsTerms, avail, clamp, COTAX_MAX, isCo, coOp, dist, emit, fleetRoute, fleetStr, grantText, grantVal, holder, laneCost, laneOf, darkOf, led, live, local, militia, negChance, note, sys, active } from './core';
 import { rand, pickIndex } from './rng';
 import { FOUNDING_GROUPS, groupsFor } from './peoples';
 import { claimBlock, isClaim, takeClaim } from './claims';
@@ -231,8 +231,8 @@ export function settleCharter(S: G, k: IndKey, choice: 'renew' | 'open' | 'state
   note(S, `You gave the ${nm} charter to ${CO[choice].name} as ${I.name}'s ran out. It paid ${fee} cr.`);
 }
 
-export function setRate(S: G, which: 'tariff' | 'toll', v: number) {
-  S[which] = clamp(Math.round(v), 0, which === 'tariff' ? tariffCap(S) : 30);
+export function setRate(S: G, which: 'tariff' | 'toll' | 'cotax', v: number) {
+  S[which] = clamp(Math.round(v), 0, which === 'tariff' ? tariffCap(S) : which === 'cotax' ? COTAX_MAX : 30);
 }
 
 export function laneCheck(S: G, a: number, b: number): { ok: boolean; cost: number; why?: string } {

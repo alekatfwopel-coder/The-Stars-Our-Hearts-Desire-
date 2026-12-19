@@ -54,6 +54,7 @@ export const BOTS: Record<string, Bot> = {
   /** Keeps every monopoly, builds its own lanes, refuses Meridian, hunts pirates, funds industrialisation. */
   statist: (S) => {
     program(S, 'industry');
+    if (S.cotax !== 20) run(S, { type: 'rate', which: 'cotax', v: 20 }); // and taxes the companies' profits, which the Chancery likes to collect
     if (S.comms !== 'censor' && S.auth >= 40) run(S, { type: 'comms', to: 'censor' }); // runs the relays itself
     if (S.mint !== 'state' && S.comms === 'censor' && S.auth >= 40) run(S, { type: 'mint', to: 'state' }); // and the mint
     if (S.fuel !== 'state' && S.mint === 'state' && S.auth >= 40) run(S, { type: 'fuel', to: 'state' }); // and the fuel depots
@@ -87,6 +88,7 @@ export const BOTS: Record<string, Bot> = {
     if (S.mint !== 'open' && S.comms === 'free' && S.auth >= 30) run(S, { type: 'mint', to: 'open' }); // and the banks
     if (S.fuel !== 'open' && S.mint === 'open' && S.regime.type === 'assembly' && S.auth >= 30) run(S, { type: 'fuel', to: 'open' }); // and, once the assembly sits, fuel
     if (S.regime.type === 'monarchy' && Object.values(S.ind).every((m) => m === 'open') && S.auth >= 60) run(S, { type: 'reform' });
+    if (S.cotax !== 10) run(S, { type: 'rate', which: 'cotax', v: 10 }); // the open economy pays its way through a modest profits tax
   },
 
   /** Opens the trade markets like the liberal, keeps colonization in state hands, and borrows to found two colonies as early as it can. */

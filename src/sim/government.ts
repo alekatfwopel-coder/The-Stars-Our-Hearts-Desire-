@@ -39,6 +39,8 @@ export const BLOCS: Record<BlocId, { name: string; short: string; desc: string; 
   families: { name: 'The old families', short: 'Old families', many: true, desc: 'The landed families of Hearth and the first colonies. They want the old colonies content, no favours for the Antar, and no debts they will be taxed to pay.' },
 };
 
+/** The merchant interest tolerates a profits tax up to this rate; the Chancery likes collecting one at least this high. */
+export const COTAX_FREE = 10;
 /** How far a bloc's support drifts back toward 50 each year. */
 const DRIFT = 0.2;
 /** Authority a year per 5 points of a bloc's support above or below 50. */
@@ -61,6 +63,7 @@ export function blocPress(S: G, b: BlocId): Pressure[] {
     if (S.flags.council) push("Meridian's seat on your council", -5);
     if (S.comms === 'censor') push('The state relays it runs', 1);
     if (S.mint === 'state') push('The state mint it runs', 1);
+    if (S.cotax >= COTAX_FREE) push('A profits tax for it to collect', 1);
   }
   if (b === 'navy') {
     const n = S.fleet.ships.length;
@@ -89,6 +92,7 @@ export function blocPress(S: G, b: BlocId): Pressure[] {
     if (S.mint === 'open') push('Private banks', 1);
     if (S.fuel !== 'company') push(S.fuel === 'open' ? 'An open fuel market' : 'Fuel rationed at state depots', S.fuel === 'open' ? 1 : -1);
     if (S.infl >= 0.5) push(`Inflation ${Math.round(S.infl * 10) / 10}%`, -S.infl / 5);
+    if (S.cotax > COTAX_FREE) push(`Profits tax at ${S.cotax}%`, -(S.cotax - COTAX_FREE) / 5);
   }
   if (b === 'colonials') {
     const lv = live(S), avg = lv.length ? lv.reduce((a, c) => a + c.gw, 0) / lv.length : 0;

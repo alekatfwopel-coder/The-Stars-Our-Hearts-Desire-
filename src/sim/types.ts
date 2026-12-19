@@ -140,7 +140,7 @@ export interface Loan { id: number; left: number; rate: number; pay: number; day
 export interface Bond { id: number; amt: number; rate: number; due: number; day: number }
 
 export interface GameState {
-  v: 41;
+  v: 42;
   player: EmpId;
   comms: Comms;
   fuel: Fuel;                // who runs the fuel depots (fuel.ts)
@@ -171,6 +171,7 @@ export interface GameState {
   adv: number;               // advance taken against next year's budget
   auth: number;              // authority, 0..AUTH_MAX (100)
   tariff: number;            // percent
+  cotax: number;             // percent: the tax on companies' profits in your realm (core.ts, taxable)
   toll: number;              // percent, on state lanes
   ind: Record<IndKey, Mode>;
   charters: Partial<Record<IndKey, Charter>>;
@@ -209,12 +210,13 @@ export interface Econ {
   sk: Record<number, number>;
   ci: Record<CoId, CoIncome>;  // each company's income, per year, before charter fees
   paid: Record<CoId, number>; // charter fees each company pays you, per year
+  tax: Record<CoId, number>;  // profits tax each company pays you, per year, after what it avoids
   cost: Record<CostKey, number>;
   revT: number;
   costT: number;
   net: number;
 }
 export type CoIncome = Record<'base' | 'ships' | 'arms' | 'tolls' | 'works' | 'colonies' | 'abroad', number>;
-export type RevKey = 'customs' | 'core' | 'duty' | 'head' | 'mono' | 'arms' | 'tolls' | `fees_${CoId}` | 'outposts' | 'tribute';
+export type RevKey = 'customs' | 'core' | 'duty' | 'head' | 'mono' | 'arms' | 'tolls' | `fees_${CoId}` | 'cotax' | 'outposts' | 'tribute';
 export type CostKey = 'campaign' | 'indemnity' | 'infrastructure' | 'supply' | 'fleet' | 'lanes' | 'yards' | 'arsenal' | 'interest' | 'advance' | 'programs' | 'ostrevan' | 'bonds' | 'settlers' | 'garrison' | 'depots';
 export interface Pressure { t: string; v: number }
