@@ -1,11 +1,9 @@
 // The clock. advance() moves the world forward in whole days. Slow processes
 // (goodwill, growth, pirate strength, money) change a little every day; Meridian
 // and petitions act monthly; the budget rolls over yearly.
-import { BOND_YEARS, CO, CO_COLONY_CASH, FOUNDING, CO_COLONY_COST, COS, FLEET_SPEED, SETTLER_CHANCE, FRONTIER, FRONTIER_POP, PETITION_DAYS, PROG_CREEP, RENEW_NOTICE, YEAR, AUTH_MAX } from './data';
-import {
-  addLane, atMaw, imposed, pirateBase, raidsPerYear, armsFactor, clamp, coOp, coPress, consentPress, cols, dist, econ, emit, fleetAt, fleetStr, holder, innov, laneOf, led, lev,
-  militia, note, pirPress, pressures, progE, score, sumP, sys, voyage, yearOf,
-} from './core';
+import { openOffices } from './companies';
+import { BOND_YEARS, CO, CO_COLONY_CASH, FOUNDING, CO_COLONY_COST, FLEET_SPEED, SETTLER_CHANCE, FRONTIER, FRONTIER_POP, PETITION_DAYS, PROG_CREEP, RENEW_NOTICE, YEAR, AUTH_MAX } from './data';
+import { addLane, atMaw, imposed, pirateBase, raidsPerYear, armsFactor, clamp, coOp, coPress, consentPress, cols, dist, econ, emit, fleetAt, fleetStr, holder, innov, laneOf, led, lev, militia, note, pirPress, pressures, progE, score, sumP, sys, voyage, yearOf, active } from './core';
 import { expirePetitions, addPetition, maybePetition } from './petitions';
 import { bondRate, creditDaily, rollOver } from './credit';
 import { garrisonAt } from './conquest';
@@ -46,7 +44,7 @@ export function dailyStep(S: G) {
   S.acc.cost += (E.costT - E.cost.advance) * dt;
   creditDaily(S, dt);
   arrivals(S, (S, s, kit) => { land(S, s, kit); if (s.unaligned) addPetition(S, 'accession', { c: s.id }); });
-  for (const co of COS) {
+  for (const co of active(S)) {
     S.co[co].cash += (Object.values(E.ci[co]).reduce((a, b) => a + b, 0) - E.paid[co]) * dt;
     coOp(S, co, sumP(coPress(S, co)) * dt);
   }
@@ -167,8 +165,8 @@ function fleetStep(S: G) {
 function foundings(S: G) {
   const free = () => S.sys.filter((s) => openWorld(S, s)), m = S.ind.colonies;
   if (m === 'state' || !free().length) return;
-  for (const co of COS) {
-    const may = m === 'open' || holder(S, 'colonies') === co, C = S.co[co];
+  for (const co of active(S)) {
+    const may = (m === 'open' && CO[co].wants.includes('colonies')) || holder(S, 'colonies') === co, C = S.co[co];
     // Exclusive settlement rights attract outside investment. The house pools family capital.
     const backing = m === 'charter' ? CO[co].backing : 0;
     if (!may || C.cash < CO_COLONY_CASH - backing || S.voyages.some((v) => v.by === co && v.cargo.col) || rand(S) > 0.3) continue;
@@ -188,9 +186,9 @@ function foundings(S: G) {
 function monthly(S: G, E: Econ) {
   const m = S.co.mer;
   // Companies light gateways when the market is open, or when they hold the lane charter: one ship at a time each.
-  for (const co of COS) {
+  for (const co of active(S)) {
     const C = S.co[co];
-    if (mayLight(S, co) && S.day % CO[co].laneEvery === 0 && !S.voyages.some((v) => v.by === co && v.cargo.gate && !v.cargo.col)) {
+    if (CO[co].wants.includes('lanes') && mayLight(S, co) && S.day % CO[co].laneEvery === 0 && !S.voyages.some((v) => v.by === co && v.cargo.gate && !v.cargo.col)) {
       const c = bestGate(S, co, E);
       // A colonization charter holder saves for its next expedition once it is halfway there; until then it keeps building.
       const need = CO_COLONY_CASH - CO[co].backing;
@@ -209,10 +207,11 @@ function monthly(S: G, E: Econ) {
   const site = S.sys.find((s) => s.k === 'site' && !s.dev && S.lanes.some((l) => l.a === s.id || l.b === s.id));
   if (site) {
     const owns = (co: string) => (S.lanes.some((l) => l.o === co && (l.a === site.id || l.b === site.id)) ? 1 : 0);
-    const co = [...COS].sort((a, b) => owns(b) - owns(a) || S.co[b].cash - S.co[a].cash).find((c) => S.co[c].cash >= 80);
+    const co = active(S).sort((a, b) => owns(b) - owns(a) || S.co[b].cash - S.co[a].cash).find((c) => S.co[c].cash >= 80);
     if (co) { S.co[co].cash -= 80; site.dev = co; note(S, `${CO[co].short} opened ${site.res.toLowerCase()} works at ${site.name}.`); }
   }
   foundings(S);
+  openOffices(S);
   // Charters coming to an end go on the desk.
   for (const k of Object.keys(S.charters) as IndKey[]) if (S.charters[k]!.until - S.day <= RENEW_NOTICE) addPetition(S, 'renew', { k });
   for (const b of [...S.bonds]) {

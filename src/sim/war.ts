@@ -2,7 +2,7 @@
 // Each force at the front answers to its own commander: the navy goes where you send it, levied crews fight
 // hardest at home, company fleets will not fight the company's customers, and mercenaries follow the money.
 import { BRANCHES } from './abroad';
-import { avail, coll, dist, emit, fleetAt, hullStr, led, live, mercStr, militia, note, sys } from './core';
+import { avail, coll, dist, emit, fleetAt, hullStr, led, live, mercStr, militia, note, sys, present } from './core';
 import { CO, YEAR } from './data';
 import { relPress } from './diplomacy';
 import { annex, assaultTarget, defenders, GARRISON_COST, recallNavy } from './conquest';
@@ -37,7 +37,7 @@ export const ESCORT_COST = 60, ESCORT_OP = 40, ESCORT_QUIT = 25;
 
 export const levyOf = (S: G, c: Sys) => (c.imp.levy ? c.pop * 0.05 * coll(S, c, 'levy') : 0);
 /** A company fleet is sized by the company's wealth: 2, plus 1 per 200 cr in its coffers, up to 5. */
-export const escortStr = (S: G, co: CoId) => Math.min(5, 2 + Math.max(0, S.co[co].cash) / 200);
+export const escortStr = (S: G, co: CoId) => Math.min(5, 2 + Math.max(0, S.co[co].cash) / 200) * CO[co].fleet;
 /** Mercenaries stay loyal while you can pay: with your treasury in arrears, they sell their swords to the enemy. */
 export const unpaid = (S: G) => avail(S) < 0;
 export const truceDays = (S: G, id: Rival) => Math.max(0, (S.flags['peace_' + id] ?? 0) - S.day);
@@ -106,6 +106,7 @@ export function declare(S: G, id: Rival, incoming = false) {
 export function escortBlock(S: G, co: CoId) {
   const w = S.war, name = CO[co].short;
   if (!w) return 'Company fleets are hired only in wartime.';
+  if (!present(S, co)) return `${name} has no office in your realm.`;
   if (w.hired.includes(co)) return `${name} ships are already under contract.`;
   if (BRANCHES[co].where.includes(w.enemy)) return `${name} trades in ${EMPIRES[w.enemy].short} and will not fight its customers.`;
   if (S.co[co].op < ESCORT_OP) return `${name} will not risk its ships for you below ${ESCORT_OP} opinion.`;

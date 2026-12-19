@@ -160,6 +160,8 @@ export interface CoInfo {
   backing: number;              // outside capital that co-finances its colonies while it holds the colonization charter
   revoke: [number, number];     // opinion it loses when you take its charter early: into state hands, and otherwise
   homeBias: number;             // how much it favours lighting a gateway at its home colony
+  wants: IndKey[];              // the industries whose charters it bids for
+  fleet: number;                // how strong a fleet it sends under a wartime contract, against the usual (war.ts)
 }
 export const CO: Record<CoId, CoInfo> = {
   mer: {
@@ -173,7 +175,7 @@ export const CO: Record<CoId, CoInfo> = {
       arms: 'Sells you warships at 50 cr, built to its margin (80% quality), and lobbies for more. Some of its arms reach the pirates.',
       colonies: 'Founds company towns as soon as it has the cash, run for profit by its own men: mercantile, middling goodwill.',
     },
-    tip: 'meridian', backing: 200, revoke: [30, 12], homeBias: 5,
+    tip: 'meridian', backing: 200, revoke: [30, 12], homeBias: 5, wants: ['ships', 'lanes', 'arms', 'colonies'], fleet: 1,
   },
   ost: {
     name: 'House Ostrevan', short: 'Ostrevan', home: 3,
@@ -186,10 +188,55 @@ export const CO: Record<CoId, CoInfo> = {
       arms: 'Sells you warships at 62 cr at 95% quality, and keeps its arms out of pirate hands.',
       colonies: 'Founds colonies slowly, settled by Antari families loyal to the house. They are content, but they are Antari: they feel impositions half again as strongly.',
     },
-    tip: 'ostrevan', backing: 300, revoke: [35, 20], homeBias: 8,
+    tip: 'ostrevan', backing: 300, revoke: [35, 20], homeBias: 8, wants: ['ships', 'lanes', 'arms', 'colonies'], fleet: 1,
+  },
+  sab: {
+    name: 'Sable Exchange', short: 'Sable Exchange', home: 8,
+    desc: 'A trading house of the Kessa Free Ports, with its office at Sable Gate. It carries freight, discounts bills and builds fast, light hulls. It minds tariffs more than anyone, and forgets a quarrel as soon as the money flows again.',
+    fee: 30, share: 0.3, base: [4, 0.012], shipsCut: 0.08, freight: 1.05, innov: 1.15, arms: { c: 55, q: 0.8 }, leak: 1.2,
+    laneEvery: 120, settle: 0.15, care: 1.2,
+    run: {
+      ships: 'Trade runs at 105%: Free Port hulls are light and fast, and the economy innovates a little faster. It takes 8% of all trade in yard fees.',
+      lanes: 'Sends a gateway ship every four months to the links that carry the most freight, at low tolls.',
+      arms: 'Does not make arms.',
+      colonies: 'Does not found colonies.',
+    },
+    tip: 'sable', backing: 150, revoke: [25, 10], homeBias: 6, wants: ['ships', 'lanes'], fleet: 1,
+  },
+  cor: {
+    name: 'Corvane Fabricators', short: 'Corvane', home: 5,
+    desc: 'Integrate fabricators, with a works at Brisk. They make the parts every cyborg in the sector depends on, and the best warships and hulls money can buy. They keep their designs, and their arms, to themselves.',
+    fee: 35, share: 0.3, base: [5, 0.008], shipsCut: 0.09, freight: 0.85, innov: 1.5, arms: { c: 66, q: 1.1 }, leak: 0.9,
+    laneEvery: 360, settle: 0.08, care: 0.8,
+    run: {
+      ships: 'Trade runs at 85%: its hulls are dear, but the economy innovates half again as fast. It takes 9% of all trade in yard fees.',
+      lanes: 'Does not build lanes.',
+      arms: 'Sells you warships at 66 cr, better than your own arsenals make (110% quality), and keeps its arms from the pirates better than anyone.',
+      colonies: 'Does not found colonies.',
+    },
+    tip: 'corvane', backing: 0, revoke: [30, 15], homeBias: 0, wants: ['arms', 'ships'], fleet: 1,
+  },
+  lan: {
+    name: 'Grey Lantern Company', short: 'Grey Lantern', home: 7,
+    desc: 'A Haskari mercenary company quartered at Corvo. It keeps its oaths to the letter and owes nothing else. It sells cheap arms and hired ships to anyone who pays, and its stock leaks to whoever pays next.',
+    fee: 30, share: 0.2, base: [3, 0.005], shipsCut: 0, freight: 1, innov: 1, arms: { c: 38, q: 0.85 }, leak: 1.4,
+    laneEvery: 360, settle: 0.1, care: 0.5,
+    run: {
+      ships: 'Does not build hulls.',
+      lanes: 'Does not build lanes.',
+      arms: 'Sells you warships at 38 cr at 85% quality: the cheapest in the sector. Much of its stock reaches pirates and rebels.',
+      colonies: 'Does not found colonies.',
+    },
+    tip: 'lantern', backing: 0, revoke: [25, 15], homeBias: 0, wants: ['arms'], fleet: 1.6,
   },
 };
 export const COS = Object.keys(CO) as CoId[];
+/** The companies not yet in your realm at the start: their state until they open an office (companies.ts). */
+export const NEWCOMERS = () => ({
+  sab: { cash: 100, op: 50, toll: 6, panicUntil: 0, prem: 0, since: -1 },
+  cor: { cash: 120, op: 50, toll: 10, panicUntil: 0, prem: 0, since: -1 },
+  lan: { cash: 80, op: 50, toll: 10, panicUntil: 0, prem: 0, since: -1 },
+});
 /** Fleet speed in map units per year. */
 export const FLEET_SPEED = { lane: 1600, off: 700 };
 
@@ -242,6 +289,7 @@ export const WILD = [
 /** Colonists for a new colony cost this much up front: the ship, the people, their supplies. Far more than a year's budget, on purpose.
  * Construction materials and a gateway are extra (gateways.ts). */
 export const COLONY_COST = 650;
+const TOWN = (who: string) => ({ consent: 42, gw: 55, compact: C(true, false, false, true), trait: 'mercantile' as Trait, min: false, led: `Founded by ${who}`, pop: 1.5, grow: 0.7 });
 /** How a new colony starts, by who founded it. */
 // pop: colonists who land (millions). grow: how much of the frontier growth rate (FRONTIER) it gets: the state backs its
 // colonies for years; companies less; free settlers are on their own.
@@ -250,9 +298,11 @@ export const FOUNDING: Record<Owner, { consent: number; gw: number; compact: Rec
   mer: { consent: 42, gw: 55, compact: C(true, false, false, true), trait: 'mercantile', min: false, led: 'Founded as a Meridian company town', pop: 1.5, grow: 0.7 },
   ost: { consent: 45, gw: 62, compact: C(true, false, false, true), trait: 'loyalist', min: true, led: 'Settled by Antari families of House Ostrevan', pop: 1.5, grow: 0.7 },
   ind: { consent: 25, gw: 50, compact: { ...C(true, false, false, false), appoint: false }, trait: 'autonomist', min: false, led: 'Founded by free settlers, who owe the centre nothing', pop: 0.8, grow: 0.4 },
+  // The newcomers don't found colonies (CO[co].wants), but a world they somehow came to own would start as a company town.
+  sab: TOWN('Sable Exchange'), cor: TOWN('Corvane Fabricators'), lan: TOWN('Grey Lantern Company'),
 };
 /** Who founded a colony, in words. */
-export const FOUNDER: Record<Owner, string> = { state: 'the state', mer: 'the Meridian Combine', ost: 'House Ostrevan', ind: 'free settlers' };
+export const FOUNDER: Record<Owner, string> = { state: 'the state', mer: 'the Meridian Combine', ost: 'House Ostrevan', ind: 'free settlers', sab: 'the Sable Exchange', cor: 'Corvane Fabricators', lan: 'the Grey Lantern Company' };
 /** A company founds a colony when it has this much cash to spare; it costs it this much. */
 export const CO_COLONY_CASH = 650;
 export const CO_COLONY_COST = 500;
@@ -276,7 +326,7 @@ export const SYSTEMS = 10 + WILD.length;
 /** A new game. The seed decides everything random in it; the UI picks one, the sim never reads the clock. */
 export function newGame(seed: number): GameState {
   const S: GameState = {
-    v: 40, player: HOME, comms: 'company', fuel: 'company', mint: 'charter', infl: 0, emig: 'closed', migr: { moved: 0, left: 0, came: 0 }, regime: startRegime(), voyages: [], overflow: 'relief', navyFund: 0, war: null, neighbours: neighbours(), ties: startTies(), seed: seed | 0, cmds: [], rng: seed | 0, day: 0, frac: 0, years: 30,
+    v: 41, player: HOME, comms: 'company', fuel: 'company', mint: 'charter', infl: 0, emig: 'closed', migr: { moved: 0, left: 0, came: 0 }, regime: startRegime(), voyages: [], overflow: 'relief', navyFund: 0, war: null, neighbours: neighbours(), ties: startTies(), seed: seed | 0, cmds: [], rng: seed | 0, day: 0, frac: 0, years: 30,
     budget: 160, spent: 0, reserve: 0, debt: 0, loans: [], bonds: [], hist: [], defaulted: -1, adv: 0, auth: 30, tariff: 10, toll: 10,
     ind: { ships: 'state', lanes: 'state', arms: 'state', colonies: 'state' }, charters: {}, progs: {}, cooldown: {}, foughtUntil: 0, flags: {},
     sys: [
@@ -300,8 +350,9 @@ export function newGame(seed: number): GameState {
     mercs: { str: 0, until: 0 },
     pir: { str: 3, refuge: null, until: 0 },
     co: {
-      mer: { cash: 120, op: 50, toll: 12, panicUntil: 0, prem: 0 },
-      ost: { cash: 80, op: 50, toll: 8, panicUntil: 0, prem: 0 },
+      mer: { cash: 120, op: 50, toll: 12, panicUntil: 0, prem: 0, since: 0 },
+      ost: { cash: 80, op: 50, toll: 8, panicUntil: 0, prem: 0, since: 0 },
+      ...NEWCOMERS(),
     },
     pets: [
       { id: 1, type: 'charter', p: { k: 'ships', co: 'mer' }, due: PETITION_DAYS },

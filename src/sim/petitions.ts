@@ -1,13 +1,14 @@
 // Petitions: requests from colonies and Meridian that wait on the player's desk.
 // A petition is stored as {type, params}; its text and options are rebuilt from
 // the current state each time, so they always show live numbers.
+import { noBusiness } from './companies';
 import { EMPIRES } from './region';
 import { canTrade, RIVALS, tradeIncome } from './neighbours';
 import { diplomacy } from './diplomacy';
 import { tradesIn } from './abroad';
 import { declarationBlock, declare, peaceTerms, WAR_WARN } from './war';
-import { AID_REASON, BOND_YEARS, CHARTER_YEARS, CO, COS, IND, OBL, IMPOSABLE, PETITION_DAYS, YEAR } from './data';
-import { avail, coOp, coPower, emit, fleetAt, fleetEta, holder, lev, led, live, negChance, note, rateAt, sys } from './core';
+import { AID_REASON, BOND_YEARS, CHARTER_YEARS, CO, IND, OBL, IMPOSABLE, PETITION_DAYS, YEAR } from './data';
+import { avail, coOp, coPower, emit, fleetAt, fleetEta, holder, lev, led, live, negChance, note, rateAt, sys, active } from './core';
 import { award, bid, borrow, challenger, changeBlock, changeCost, charterIndustry, grantExemption, creditFrozen, networkPrice, moveFleet, renewFee, settleCharter } from './actions';
 import { bondRate, defaultOn, redeem, rollOver } from './credit';
 import { rand, pickIndex } from './rng';
@@ -37,7 +38,7 @@ export const PETITIONS: Record<string, (S: G, p: PetitionParams) => PetitionView
     };
   },
   treaty: (S, p) => {
-    const id = p.realm!, g = S.neighbours[id], there = COS.filter((co) => tradesIn(co, id));
+    const id = p.realm!, g = S.neighbours[id], there = active(S).filter((co) => tradesIn(co, id));
     const urge = there.length ? ` ${there.map((co) => CO[co].short).join(' and ')}, which ${there.length > 1 ? 'trade' : 'trades'} with us, ${there.length > 1 ? 'urge' : 'urges'} you to sign.` : '';
     return {
       who: EMPIRES[id].name, k: 'col', title: 'An offer of reciprocal trade',
@@ -373,9 +374,9 @@ export function maybePetition(S: G) {
   if (rand(S) > 0.17) return;
   const C: [string, PetitionParams, number][] = [], m = S.co.mer;
   const nonCh = (Object.keys(S.ind) as IndKey[]).filter((k) => S.ind[k] !== 'charter' && (S.cooldown[k] ?? 0) <= S.day);
-  for (const co of COS) {
+  for (const co of active(S)) {
     const c = S.co[co];
-    const open = nonCh.filter((k) => S.day - (S.flags[`declined_${co}_${k}`] ?? -1e9) >= OFFER_PAUSE * YEAR); // a refused company waits before asking again
+    const open = nonCh.filter((k) => !noBusiness(S, co, k) && S.day - (S.flags[`declined_${co}_${k}`] ?? -1e9) >= OFFER_PAUSE * YEAR); // a refused company waits before asking again
     const recent = S.day - (S.flags[`declined_${co}`] ?? -1e9) < YEAR;
     if (open.length && !recent && c.op >= 30 && c.cash >= CO[co].fee + OFFER_EXTRA) C.push(['charter', { k: open[pickIndex(S, open.length)], co }, co === 'mer' ? 1.6 : 1]);
   }

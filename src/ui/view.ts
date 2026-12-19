@@ -15,6 +15,7 @@ import {
   groupName, groupSize, mood, local, upkeep, laneKey, laneTolls, relightBlock, yearsLeft, RELIGHT_COST, DARK_LANES as TRUNK_LANES,
   cargoCost, gateBlock, gateBound, nearestGate, trunkWakes, shipPos, GATE_COST, GATE_OUTFIT, KIT_COST, KIT_POP, KIT_SUPPORT_YEARS, OWNER_NAME, fleetRoute,
   type ProgKey, type CoId, type EmpId, type Econ, type EventType, type GameState, type Imposable, type IndKey, type Obl, type Pressure, type RealmWorld, type Sys,
+  active, present, ARRIVAL,
 } from '../sim';
 import { nextHint } from './guide';
 import { seals } from './insignia';
@@ -221,7 +222,7 @@ export function hint(S: GameState, ui: UI) {
 export function glance(S: GameState, ui: UI) {
   return cols(S).map((c) => `<button class="gl${ui.attn.sys.includes(c.id) ? ' attn' : ''}" data-a="sel" data-id="${c.id}" data-tip="gw:${c.id}"><span class="dim">${esc(c.name)} goodwill</span><b class="n">${c.sec ? 'Gone' : r0(c.gw)}</b><small class="${c.sec ? 'neg' : c.trend >= 0 ? 'pos' : 'neg'}">${c.sec ? 'Independent' : sg(c.trend) + ' a year'}</small></button>`).join('')
     + `<button class="gl" data-a="sel" data-id="9" data-tip="pir"><span class="dim">Pirate strength</span><b class="n">${r1(S.pir.str)}</b><small class="dim">${S.pir.str < 2 ? 'Too weak to raid' : 'Raiding'}</small></button>`
-    + COS.map((co) => `<button class="gl" data-a="tab" data-t="pol" data-f="co-${co}" data-tip="op:${co}"><span class="dim">${CO[co].short} opinion</span><b class="n">${r0(S.co[co].op)}</b><small class="dim">Weight ${r0(coPower(S, co))}</small></button>`).join('');
+    + active(S).map((co) => `<button class="gl" data-a="tab" data-t="pol" data-f="co-${co}" data-tip="op:${co}"><span class="dim">${CO[co].short} opinion</span><b class="n">${r0(S.co[co].op)}</b><small class="dim">Weight ${r0(coPower(S, co))}</small></button>`).join('');
 }
 
 /* ---------- panel ---------- */
@@ -257,7 +258,7 @@ export function alerts(S: GameState, ui: UI) {
   return notices.join('');
 }
 
-const papers = { industries:'Industries', rates:'Rates', auth:'Authority', programs:'Programs', books:'Accounts', treasury:'Treasury', 'co-mer':'Meridian', 'co-ost':'Ostrevan' };
+const papers = { industries:'Industries', rates:'Rates', auth:'Authority', programs:'Programs', books:'Accounts', treasury:'Treasury', companies:'Companies' };
 export function panel(S: GameState, ui: UI, E: Econ) {
   switch (ui.tab) {
     case 'sys': return system(S, ui, E);
@@ -290,9 +291,9 @@ function warPanel(S: GameState) {
   const c = sys(S, w.front), f = forces(S, w);
   const list = f.parts.map(p => `<div class="row"><span class="tt" data-tip="force:${p.k}">${esc(p.t)}</span><span>${r1(p.v)}</span></div><p class="small">${lk(p.why)}</p>`).join('')
     + (f.turncoats ? `<div class="row"><span class="tt" data-tip="force:mercs">Turncoat mercenaries</span><span class="neg">+${r1(f.turncoats)} to the enemy</span></div>` : '');
-  const hire = COS.map(co => { const why = escortBlock(S, co);
+  const hire = active(S).map(co => { const why = escortBlock(S, co);
     return why && w.hired.includes(co) ? '' : `<button data-a="escort" data-co="${co}"${why ? ` disabled title="${esc(why)}"` : ''}>Hire the ${CO[co].short} fleet (${ESCORT_COST} cr, strength ${r1(escortStr(S, co))})</button>`; }).join('');
-  const why = COS.map(co => escortBlock(S, co)).filter((x): x is string => !!x && !x.includes('already') && !x.startsWith('A contract')).map(x => `<p class="small">${lk(x)}</p>`).join('');
+  const why = active(S).map(co => escortBlock(S, co)).filter((x): x is string => !!x && !x.includes('already') && !x.startsWith('A contract')).map(x => `<p class="small">${lk(x)}</p>`).join('');
   return `<div class="card"><h3 data-tip="t:war">${EMPIRES[w.enemy].short} at ${c.name} · ${w.wins}–${w.losses}</h3>
     <p class="small">Over: ${w.cause.map(esc).join('; ')}.</p>
     ${f.at ? `<p class="tt" data-tip="t:conquest">The navy stands at ${esc(f.at.name)}: the next battle is an assault on it, against ${f.enemy} warships and ${r1(f.defence)} of its defenders. Win, and you hold it until the peace.</p>` : ''}
@@ -313,7 +314,7 @@ function chamber(S: GameState, ui: UI) {
   const voices = [
     {id:'hearth', name:'Hearth', icon:0, stat: `${S.auth} authority`, tip:'auth',
       detail: `${r0(budgetLeft(S))} cr left this year. ${r0(S.reserve)} cr in reserve.`, target:'books'},
-    ...COS.map((co,i) => ({id:co, name:CO[co].short, icon:i+1, stat:`${r0(S.co[co].op)} opinion`, tip:'op:'+co,
+    ...active(S).map((co) => ({id:co, name:CO[co].short, icon:COS.indexOf(co)+1, stat:`${r0(S.co[co].op)} opinion`, tip:'op:'+co,
       detail:`${CO[co].name} · ${r0(coPower(S,co))} political weight · ${r0(S.co[co].cash)} cr in cash`, target:'co-'+co})),
     ...(c ? [{id:'local',name:c.name,icon:2,stat:`${r0(c.gw)} goodwill`,tip:'gw:'+c.id,
       detail:`${c.name} · Governor ${c.gov.name} · ${constituency(c.gov)}`,target:''}] : [])
@@ -374,11 +375,35 @@ const MOOD: Record<CoId, { hostile: string; cold: string; warm: string }> = {
     cold: 'Cold. It funds the autonomists in Velan Reach and will not bid for your charters.',
     warm: 'Friendly. It wants more charters and honour for its house.',
   },
+  sab: {
+    hostile: 'Hostile. It will not bid for your charters, and its brokers steer Free Port freight away from your worlds.',
+    cold: 'Cold. It will not bid for your charters until your tariffs come down.',
+    warm: 'Friendly. It wants the shipyards and the lanes, and low tariffs to fill them.',
+  },
+  cor: {
+    hostile: 'Hostile. It will not bid for your charters, and the Integrate hears of it.',
+    cold: 'Cold. It will not bid for your charters.',
+    warm: 'Friendly. It wants your arms contracts, and patience with its prices.',
+  },
+  lan: {
+    hostile: 'Hostile. It will not sell to you, and its stock goes to whoever pays.',
+    cold: 'Cold. It will not take your contracts.',
+    warm: 'Friendly. Its captains will sail for you when you are at war.',
+  },
 };
 const WEIGHT: Record<CoId, string> = {
   mer: 'Weight comes from charters, cash, lanes and works. At 70 Meridian starts making demands; at 110 it wants a seat on your council.',
   ost: 'Weight comes from charters, cash, lanes and works. At 60 the house asks your court to honour its ancient precedence.',
+  sab: 'Weight comes from charters, cash, lanes and works.',
+  cor: 'Weight comes from charters, cash, lanes and works.',
+  lan: 'Weight comes from charters, cash, lanes and works.',
 };
+/** The companies that have not yet opened an office in your realm, and what would bring them. */
+function newcomers(S: GameState) {
+  const away = COS.filter((co) => !present(S, co));
+  if (!away.length) return '';
+  return `<div class="card"><h3>Companies not yet here</h3>${away.map((co) => `<div class="who ${co}"><span class="tt" data-tip="t:${CO[co].tip}">${CO[co].name}</span></div><p class="small">${esc(ARRIVAL[co]?.why ?? '')} It would bid for ${CO[co].wants.map((k) => IND[k].toLowerCase()).join(' and ')} charters.</p>`).join('')}</div>`;
+}
 function company(S: GameState, co: CoId) {
   const C = S.co[co], I = CO[co], held = chartersOf(S, co);
   const mood = hostile(S, co) ? MOOD[co].hostile : C.op < 25 ? MOOD[co].cold : C.op > 70 ? MOOD[co].warm : 'Businesslike.';
@@ -477,7 +502,7 @@ function policy(S: GameState, ui: UI, E: Econ) {
   <div class="card" id="programs">${programs(S)}</div>
   <div class="card" id="books">${books(E)}</div>
   <div class="card" id="treasury">${treasury(S)}</div>
-  ${COS.map((co) => `<div id="co-${co}">${company(S, co)}</div>`).join('')}`;
+  <div id="companies">${active(S).map((co) => `<div id="co-${co}">${company(S, co)}</div>`).join('')}${newcomers(S)}</div>`;
 }
 
 /** The mint and credit sector: who issues money, and the printing press under a state mint. */
@@ -614,7 +639,7 @@ function gateBtn(S: GameState, s: Sys) {
   return `<button data-a="gateway" data-id="${s.id}" data-tip="t:gate"${dis(!!why || avail(S) < GATE_COST)}${why ? ` title="${esc(why)}"` : ''}>Send a gateway (${GATE_COST} cr, ${days(eta)})${near && !why ? `: links to ${esc(near.name)}${wakes ? ' and the Old Trunk' : ''}` : ''}</button>`;
 }
 
-const LANE_BY: Record<string, string> = { state: 'State', mer: 'Meridian', ost: 'Ostrevan', ind: 'Haulers' };
+const LANE_BY: Record<string, string> = { state: 'State', ind: 'Haulers', ...Object.fromEntries(COS.map((co) => [co, CO[co].short])) };
 /** The lanes at a system, lit and dark, with what keeps each one up and what you can do about it. */
 function laneCard(S: GameState, E: Econ, s: Sys) {
   const L = S.lanes.filter((l) => l.a === s.id || l.b === s.id), D = S.dark.filter((d) => d.a === s.id || d.b === s.id);

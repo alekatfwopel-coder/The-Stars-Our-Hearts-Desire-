@@ -38,6 +38,10 @@ export const indCount = (S: G, m: Mode) => TRADE_INDS.filter((k) => S.ind[k] ===
 /** The company holding an industry's charter, or null. */
 export const holder = (S: G, k: IndKey): CoId | null => S.charters[k]?.co ?? null;
 export const chartersOf = (S: G, co: CoId) => (Object.keys(S.charters) as IndKey[]).filter((k) => S.charters[k]!.co === co);
+/** Has this company begun business in your realm? Newcomers open an office during the game (companies.ts). */
+export const present = (S: G, co: CoId) => S.co[co].since >= 0;
+/** The companies doing business in your realm now, in their usual order. */
+export const active = (S: G) => COS.filter((co) => present(S, co));
 /** The other companies: those competing with this one for your charters. */
 export const rivals = (co: CoId): CoId[] => COS.filter((x) => x !== co);
 /** Is this owner a company (not the state, nor independent haulers)? */
@@ -245,6 +249,7 @@ export function econ(S: G): Econ {
   const ci = {} as Record<CoId, CoIncome>, paid = {} as Record<CoId, number>;
   for (const co of COS) {
     const I = CO[co], has = (k: IndKey) => holder(S, k) === co;
+    if (!present(S, co)) { ci[co] = { base: 0, ships: 0, arms: 0, tolls: 0, works: 0, colonies: 0, abroad: 0 }; paid[co] = 0; continue; }
     ci[co] = {
       base: I.base[0] + total * I.base[1],
       ships: has('ships') ? total * I.shipsCut : 0,

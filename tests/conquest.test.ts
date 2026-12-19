@@ -39,6 +39,7 @@ it('fights the battle where the navy stands, and holds a world it takes until th
   expect(f.at?.id).toBe(t.id);
   expect(f.defence).toBeCloseTo(t.pop * 0.1);
   expect(f.parts.find((p) => p.k === 'mercs')!.v).toBe(200);
+  S.rng = 7; // a battle at 96% odds can still be lost; this draw wins it
   advance(S, 1);
   expect(S.war!.held).toEqual([t.id]);
   expect(S.log.some((l) => l.t.startsWith(`${t.name} taken`))).toBe(true);

@@ -1,5 +1,5 @@
 /* Shared typography and office interiors. */
-:root{--bg:#130f1b;--pan:#231b2a;--pan2:#352736;--line:#554055;--ink:#fbede5;--dim:#d0bbcb;--st:#edc58a;--mer:#6edfd7;--ost:#c9a6f9;--good:#81daba}
+:root{--bg:#130f1b;--pan:#231b2a;--pan2:#352736;--line:#554055;--ink:#fbede5;--dim:#d0bbcb;--st:#edc58a;--mer:#6edfd7;--ost:#c9a6f9;--sab:#f4cf78;--cor:#a9bcff;--lan:#eda07a;--good:#81daba}
 body{font:15px/1.5 system-ui,sans-serif;background:radial-gradient(ellipse at 30% 0,#422744,transparent 67%),var(--bg)}
 #crest{width:43px;color:var(--st)}
 #crest svg,.delegates svg,.folio svg{display:block}
@@ -28,6 +28,9 @@ button:hover:not(:disabled){border-color:var(--mer)}
 .delegates button{--hue:var(--st);padding:0 0 10px;overflow:hidden;line-height:1.3;font-weight:600;font-size:14px;overflow-wrap:anywhere}
 .delegates [data-voice=mer]{--hue:var(--mer)}
 .delegates [data-voice=ost]{--hue:var(--ost)}
+.delegates [data-voice=sab]{--hue:var(--sab)}
+.delegates [data-voice=cor]{--hue:var(--cor)}
+.delegates [data-voice=lan]{--hue:var(--lan)}
 .delegates [data-voice=local]{--hue:#e7a2b7}
 .delegates span{display:grid;place-items:center;color:var(--hue);padding:8px;margin-bottom:7px;background:repeating-radial-gradient(ellipse at 50% 110%,transparent 0 10px,color-mix(in srgb,currentColor 17%,transparent) 11px,transparent 12px),linear-gradient(transparent,color-mix(in srgb,currentColor 14%,transparent))}
 .delegates svg{width:54px}
