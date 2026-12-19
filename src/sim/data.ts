@@ -112,6 +112,10 @@ export const PROG: Record<ProgKey, ProgInfo> = {
   civil: { name: 'Colonial civil service', desc: 'Clerks and inspectors in every colony. At full strength, colonies pay 80% of obligations outside their compact instead of half.', est: 30, scale: 40, effect: (e) => `colonies pay ${pc(0.5 + 0.3 * e)}% of obligations outside their compact, instead of 50%` },
   propaganda: { name: 'Public information office', desc: 'Pamphlets, broadcasts and parades for the government. At full strength, authority +10 a year.', est: 20, scale: 40, effect: (e) => `authority +${Math.round(10 * e)} a year` },
   antari: { name: 'Office of Antari affairs', desc: 'Schools, courts and translators for the Antar. At full strength, goodwill +3 a year at Velan Reach, and House Ostrevan warms to you.', est: 20, scale: 25, grants: true, effect: (e) => `goodwill +${r1(3 * e)} a year at Velan Reach, Ostrevan opinion +${r1(e)} a year` },
+  revenue: { name: 'Revenue service', desc: 'Customs officers, assessors and auditors of the public accounts. At full strength, customs, duties, monopolies and head taxes bring in 15% more, companies avoid 30 points less of the profits tax, skimming governors keep 10% of remittances instead of a quarter, and half the hidden skimmers are exposed each year. Only the state can run it.', est: 25, scale: 25, effect: (e) => `customs, duties, monopolies and head taxes +${r1(15 * e)}%; companies avoid ${pc(0.3 * e)} points less tax; skimming governors keep ${Math.round(25 - 15 * e)}% instead of 25%, and ${pc(0.5 * e)}% of hidden ones are exposed a year` },
+  bank: { name: 'Colonial development bank', desc: 'Cheap credit for the colonies that are falling behind. At full strength, every colony less productive than the average grows 1.5% more productive a year.', est: 25, scale: 50, grants: true, effect: (e) => `colonies below the average productivity grow ${r1(1.5 * e)}% more productive a year` },
+  settlement: { name: 'Settlement office', desc: 'Recruits, outfits and settles colonists. At full strength, your colony expeditions cost 25% less, and your young colonies cost 40% less to support.', est: 20, scale: 40, effect: (e) => `colony expeditions cost ${pc(0.25 * e)}% less, young colonies ${pc(0.4 * e)}% less to support` },
+  trade: { name: 'Board of trade', desc: 'Charts, harbour rules, standard weights and a court for merchants\' disputes. At full strength, trade flows 8% more efficiently.', est: 25, scale: 40, effect: (e) => `trade ${r1(8 * e)}% more efficient` },
 };
 export const PROGS = Object.keys(PROG) as ProgKey[];
 /** Abolishing a program costs this many times the authority it took to establish. */
@@ -137,6 +141,15 @@ export const DELIVER_COST = 0.5;
 export const REVIEW_AUTH = 10;
 export const REVIEW_YEARS = 5;
 export const REVIEW_MEMORY = 3;
+/** New programs (see PROG): what each does at full strength. */
+export const REVENUE_COLLECT = 0.15; // more collected in customs, duties, monopolies and head taxes
+export const REVENUE_AVOID = 0.3;   // points of tax avoidance the revenue service takes away
+export const REVENUE_SKIM = 0.15;   // share of remittances a skimming governor no longer keeps
+export const REVENUE_EXPOSE = 0.5;  // chance a year that it exposes a hidden skimming governor
+export const BANK_GROW = 0.015;     // productivity a year for colonies below the average
+export const SETTLE_CUT = 0.25;     // off the cost of your colony expeditions
+export const SETTLE_SUPPORT = 0.4;  // off the cost of supporting your young colonies
+export const TRADE_EFF = 0.08;      // more efficient trade
 /** How long a charter runs before it comes up for renewal. */
 export const CHARTER_YEARS = 10;
 /** After you change who runs an industry, it stays that way for this long. */
@@ -191,7 +204,7 @@ export const CO: Record<CoId, CoInfo> = {
       arms: 'Sells you warships at 50 cr, built to its margin (80% quality), and lobbies for more. Some of its arms reach the pirates.',
       colonies: 'Founds company towns as soon as it has the cash, run for profit by its own men: mercantile, middling goodwill.',
     },
-    tip: 'meridian', backing: 200, revoke: [30, 12], homeBias: 5, wants: ['ships', 'lanes', 'arms', 'colonies'], fleet: 1, deliver: { industry: 1, welfare: 0.85 },
+    tip: 'meridian', backing: 200, revoke: [30, 12], homeBias: 5, wants: ['ships', 'lanes', 'arms', 'colonies'], fleet: 1, deliver: { industry: 1, welfare: 0.85, bank: 1, trade: 1 },
   },
   ost: {
     name: 'House Ostrevan', short: 'Ostrevan', home: 3,
@@ -204,7 +217,7 @@ export const CO: Record<CoId, CoInfo> = {
       arms: 'Sells you warships at 62 cr at 95% quality, and keeps its arms out of pirate hands.',
       colonies: 'Founds colonies slowly, settled by Antari families loyal to the house. They are content, but they are Antari: they feel impositions half again as strongly.',
     },
-    tip: 'ostrevan', backing: 300, revoke: [35, 20], homeBias: 8, wants: ['ships', 'lanes', 'arms', 'colonies'], fleet: 1, deliver: { welfare: 1, antari: 1.15 },
+    tip: 'ostrevan', backing: 300, revoke: [35, 20], homeBias: 8, wants: ['ships', 'lanes', 'arms', 'colonies'], fleet: 1, deliver: { welfare: 1, antari: 1.15, settlement: 1 },
   },
   sab: {
     name: 'Sable Exchange', short: 'Sable Exchange', home: 8,
@@ -217,7 +230,7 @@ export const CO: Record<CoId, CoInfo> = {
       arms: 'Does not make arms.',
       colonies: 'Does not found colonies.',
     },
-    tip: 'sable', backing: 150, revoke: [25, 10], homeBias: 6, wants: ['ships', 'lanes'], fleet: 1, deliver: { industry: 1.1, civil: 0.9 },
+    tip: 'sable', backing: 150, revoke: [25, 10], homeBias: 6, wants: ['ships', 'lanes'], fleet: 1, deliver: { industry: 1.1, civil: 0.9, bank: 1.15, trade: 1.15 },
   },
   cor: {
     name: 'Corvane Fabricators', short: 'Corvane', home: 5,

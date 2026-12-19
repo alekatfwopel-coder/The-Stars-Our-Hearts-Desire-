@@ -1,8 +1,8 @@
 // Hyperlanes are built by lighting gateways, like a railroad growing one station at a time. A ship carries a gateway
 // to a world; when it arrives the gateway is lit and linked to the nearest other lit gateway. Colony ships have three
 // slots: colonists, construction materials and a gateway.
-import { CO, COS, COLONY_COST, COLONY_OUTFIT, FLEET_SPEED, YEAR } from './data';
-import { addLane, dist, fleetRoute, holder, laneOf, note, sys } from './core';
+import { CO, COS, COLONY_OUTFIT, FLEET_SPEED, YEAR } from './data';
+import { addLane, colonyCost, dist, fleetRoute, holder, laneOf, note, sys } from './core';
 import type { CoId, Econ, GameState as G, Owner, Sys } from './types';
 import { beaconLit } from './antar';
 import { isClaim } from './claims';
@@ -19,7 +19,8 @@ export const GATE_OUTFIT = 30;
 export interface Cargo { col: boolean; kit: boolean; gate: boolean }
 export interface Voyage { id: number; by: Owner; from: number; to: number; cargo: Cargo; leave: number; arrive: number; path: number[] }
 
-export const cargoCost = (c: Cargo) => (c.col ? COLONY_COST : 0) + (c.kit ? KIT_COST : 0) + (c.gate ? GATE_COST : 0);
+/** What an expedition costs you: colonists (less with a settlement office), construction materials, a gateway. */
+export const cargoCost = (S: G, c: Cargo) => (c.col ? colonyCost(S) : 0) + (c.kit ? KIT_COST : 0) + (c.gate ? GATE_COST : 0);
 export const OWNER_NAME: Record<Owner, string> = { state: 'Your', ind: 'Independent', ...Object.fromEntries(COS.map((co) => [co, `${CO[co].short}'s`])) } as Record<Owner, string>;
 
 /** Who may light gateways: under a state monopoly only you, under a charter only the holder, under an open market anyone. */

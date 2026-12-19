@@ -2,13 +2,13 @@
 // month of game time. They are deliberately simple: the point is to catch a
 // single strategy becoming dominant, not to play well. Like the player, they act only through commands (run).
 import { integrateBlock, armsTerms, declare, econ, fleetAt, forces, invadeBlock, mayImpose, relPress,
-  avail, openWorld, totalDebt, gateBlock, GATE_COST, BOND_BLOCK, bondRoom, chartersOf, COLONY_COST, OST_LOAN, ostRefusal, PROG, voyage, deliverBlock, deliverCost, deliverers, deliveryEff, reviewBlock, REVIEW_AUTH, type ProgKey, newGame, advance, rivals, challenger, run, score, YEAR, EMPIRES, RIVALS, foreignColonies, outlook, type Rival, type CoId, type GameState, type IndKey, type Petition, type Rung,
+  avail, openWorld, totalDebt, gateBlock, GATE_COST, BOND_BLOCK, bondRoom, chartersOf, colonyCost, OST_LOAN, ostRefusal, PROG, voyage, deliverBlock, deliverCost, deliverers, deliveryEff, reviewBlock, REVIEW_AUTH, type ProgKey, newGame, advance, rivals, challenger, run, score, YEAR, EMPIRES, RIVALS, foreignColonies, outlook, type Rival, type CoId, type GameState, type IndKey, type Petition, type Rung,
 } from '../src/sim';
 
 export type Bot = (S: GameState) => void;
 
 /** Establish a program once there is authority to spare. */
-const program = (S: GameState, p: 'welfare' | 'industry') => { if (!S.progs[p] && S.auth >= PROG[p].est + 20) run(S, { type: 'establish', p }); };
+const program = (S: GameState, p: ProgKey) => { if (!S.progs[p] && S.auth >= PROG[p].est + 20) run(S, { type: 'establish', p }); };
 /** Hand a program to the company that does that work best, once there is authority to spare. */
 const contract = (S: GameState, p: ProgKey) => {
   const P = S.progs[p];
@@ -27,7 +27,7 @@ const settle = (S: GameState, max: number, claims = false) => {
   if (founded >= max || S.voyages.some((v) => v.by === 'state' && v.cargo.col)) return;
   const to = S.sys.filter((s) => (claims ? openWorld(S, s) : s.k === 'wild' && s.found < 0)).sort((a, b) => voyage(S, a.id) - voyage(S, b.id))[0];
   if (!to) return;
-  const need = () => COLONY_COST + GATE_COST - avail(S);
+  const need = () => colonyCost(S) + GATE_COST - avail(S);
   if (Math.floor(S.reserve) + bondRoom(S) + (ostRefusal(S) ? 0 : OST_LOAN) + 300 < need()) return;
   while (need() > 0 && S.reserve >= 1) run(S, { type: 'draw' });
   while (need() > 0 && bondRoom(S) >= BOND_BLOCK) run(S, { type: 'bonds' });
@@ -64,6 +64,7 @@ export const BOTS: Record<string, Bot> = {
   /** Keeps every monopoly, builds its own lanes, refuses Meridian, hunts pirates, funds industrialisation. */
   statist: (S) => {
     program(S, 'industry');
+    if (S.progs.industry && S.lastRev > 350) program(S, 'revenue'); // then, once there is revenue worth guarding, a revenue service
     reviews(S); // and keeps its bureaus lean
     if (S.cotax !== 20) run(S, { type: 'rate', which: 'cotax', v: 20 }); // and taxes the companies' profits, which the Chancery likes to collect
     if (S.comms !== 'censor' && S.auth >= 40) run(S, { type: 'comms', to: 'censor' }); // runs the relays itself
@@ -100,11 +101,13 @@ export const BOTS: Record<string, Bot> = {
     if (S.fuel !== 'open' && S.mint === 'open' && S.regime.type === 'assembly' && S.auth >= 30) run(S, { type: 'fuel', to: 'open' }); // and, once the assembly sits, fuel
     if (S.regime.type === 'monarchy' && Object.values(S.ind).every((m) => m === 'open') && S.auth >= 60) run(S, { type: 'reform' });
     if (S.cotax !== 10) run(S, { type: 'rate', which: 'cotax', v: 10 }); // the open economy pays its way through a modest profits tax
+    if (S.regime.type === 'assembly') { program(S, 'trade'); contract(S, 'trade'); } // once the assembly sits, a board of trade run by whichever company does it best
   },
 
   /** Opens the trade markets like the liberal, keeps colonization in state hands, and borrows to found two colonies as early as it can. */
   settler: (S) => {
     opener(S, ['ships', 'arms', 'lanes']);
+    program(S, 'settlement'); // a settlement office makes its expeditions cheaper
     settle(S, 2);
   },
 
@@ -122,6 +125,8 @@ export const BOTS: Record<string, Bot> = {
     if (free && !S.pets.some((p) => p.type === 'accession')) run(S, { type: 'accession', id: free.id });
     const low = lowest(S);
     if (low && low.gw < 40 && avail(S) >= 40) run(S, { type: 'grant', id: low.id });
+    program(S, 'bank'); // a development bank for the colonies that fall behind, run by the colonies themselves
+    if (S.progs.bank?.run === 'bureau' && S.auth >= 35) run(S, { type: 'deliver', p: 'bank', by: 'grants' });
   },
 
   /**

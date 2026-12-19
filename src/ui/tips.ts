@@ -7,7 +7,7 @@
 import {
   ARRIVAL, INVEST_RESERVE, INVEST_OP, FLIGHT_OP, INVEST_PROD, FLIGHT_SHARE, surplus, investWhere, investTargets, reserveOf, COTAX_MAX, COTAX_FREE, active, avoided, avoidPress, taxable, econ, AUTH_COST, AUTH_MAX, CHARTER_YEARS, PROG, PROG_CREEP, PROG_OVER, PROG_RAMP, CONTRACT_MARGIN, CONTRACT_OP, GRANT_OVER, GRANT_EFF, REVIEW_AUTH, REVIEW_YEARS, REVIEW_MEMORY, abolishCost, fundingAt, progE, progFunding, progMaturity, progMult, progOver, deliverBlock, deliverCost, deliveryEff, deliveryName, reviewBlock, isCo, type Delivery, CO, COS, IND, IND_INFO, LOCK_YEARS, MODE_LABEL, OBL, PETITION_DAYS, TRAIT, armsTerms, authPress,
   avail, bid, changeCost, coPress, consentPress, OVERFLOW, patrolReport, fleetStr, hullStr, imposed, lev, levyStr, mercStr, militia, negChance, negPress, pirPress,
-  powerPress, pressures, rate, score, standing, ratePress, sumP, sys, FOUNDER, BOND_BLOCK, BOND_YEARS, COLONISTS, COLONY_COST, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, voyage, DEFAULT_YEARS, OST_LOAN, OST_MIN_OP, OST_YEARS, bondRate, creditPress, debtService, ostRate, totalDebt,
+  powerPress, pressures, rate, score, standing, ratePress, sumP, sys, FOUNDER, BOND_BLOCK, BOND_YEARS, COLONISTS, COLONY_COST, colonyCost, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, voyage, DEFAULT_YEARS, OST_LOAN, OST_MIN_OP, OST_YEARS, bondRate, creditPress, debtService, ostRate, totalDebt,
   ARMS_WAR, WAR_WARN, WEARY_BASE, WEARY_YEAR, WEARY_MAX, FUEL, FUEL_COST, TRIBUTE, TRIBUTE_GARRISON, CONQUERED_GW, GARRISON_COST, GARRISON_STR, HELD_GRUDGE, REACH, RULE_FADE, RULE_GRIEF, TAKEN_GRUDGE, ESCORT_COST, ESCORT_OP, ESCORT_QUIT, LEVY_FAR, LEVY_HOME, LEVY_NEAR, forces, type ForceKind,
   upkeep, laneTolls, yearsLeft, LANE_UPKEEP, DECAY, HAUL_TRADE, RELIGHT_COST,
   COMMS, COMMS_COST, MINT, MINT_COST,
@@ -348,7 +348,7 @@ export function tip(S: GameState, E: Econ, key: string): Tip | null {
       if (!P) return { title: `${I.name} (not established)`, body: `<p>${lk(I.desc)}</p>` + row('Starting work funding', `${I.scale} cr a year: ${pct(progFunding0(k))}% of full effect`) + row('To establish', `${I.est} authority`) + row('To abolish later', `${abolishCost(k)} authority`) + more('program') };
       return {
         title: `${I.name}: ${pct(progE(S, k))}% strength`,
-        body: `<p>${lk(I.desc)}</p>` + row('Now', I.effect(progE(S, k))) + row('Work funding', `${P.fund} cr a year`) + row('What that funding achieves', `${pct(progFunding(S, k))}%`)
+        body: `<p>${lk(I.desc)}</p>` + `<p><b>Now:</b> ${esc(I.effect(progE(S, k)))}.</p>` + row('Work funding', `${P.fund} cr a year`) + row('What that funding achieves', `${pct(progFunding(S, k))}%`)
           + row('Grown since it was established or last reorganised', `${pct(progMaturity(S, k))}%`) + total('Strength', `${pct(progE(S, k))}%`)
           + (progMult(S, k) !== 1 ? row(`Run by ${deliveryName(P.run)}`, `×${pct(progMult(S, k))}%`) : '')
           + (P.run === 'bureau' ? row(lk('Bureaucracy'), `${r1(P.over)} cr a year, +${pct(PROG_CREEP)}% every year`, 'neg') : row(P.run === 'grants' ? 'Grants office' : `${CO[P.run].short}'s margin`, `${r1(progOver(S, k))} cr a year, never growing`, 'neg'))
@@ -501,7 +501,7 @@ function sysTip(S: GameState, E: Econ, id: number): Tip | null {
     if (s.found >= 0) return { title: `${s.name}: colonists on the way`, body: row('Sent by', FOUNDER[s.by ?? 'state']) + row('They land in', `${s.found - S.day} days`) + `<p>${lk(s.desc)}</p>` + more('colony') };
     return {
       title: `${s.name}: unsettled`,
-      body: row('To found a colony', `${COLONY_COST} cr`) + row('Then, for ' + COLONY_SUPPORT_YEARS + ' years', `${COLONY_SUPPORT} cr a year`) + row('Colonists land after', `${voyage(S, s.id)} days`)
+      body: row('To found a colony', `${colonyCost(S)} cr`) + row('Then, for ' + COLONY_SUPPORT_YEARS + ' years', `${COLONY_SUPPORT} cr a year`) + row('Colonists land after', `${voyage(S, s.id)} days`)
         + row('How productive its people will be', `${s.prod}× a worker at Hearth`) + `<p>${lk(s.desc)}</p>` + more('colony'),
     };
   }

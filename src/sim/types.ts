@@ -22,7 +22,7 @@ export type Mode = 'state' | 'charter' | 'open';
 /** The companies. Meridian is a human combine; Ostrevan is an old Antari house. The Sable Exchange (a Free Port trading house),
  * Corvane Fabricators (Integrate) and the Grey Lantern Company (Haskari mercenaries) open offices during the game (companies.ts). */
 export type CoId = 'mer' | 'ost' | 'sab' | 'cor' | 'lan';
-export type ProgKey = 'welfare' | 'industry' | 'research' | 'academy' | 'constabulary' | 'civil' | 'propaganda' | 'antari';
+export type ProgKey = 'welfare' | 'industry' | 'research' | 'academy' | 'constabulary' | 'civil' | 'propaganda' | 'antari' | 'revenue' | 'bank' | 'settlement' | 'trade';
 export type Owner = 'state' | CoId | 'ind';
 export type Trait = 'loyalist' | 'mercantile' | 'autonomist' | 'corrupt';
 export type Tone = 'info' | 'good' | 'bad';

@@ -4,7 +4,7 @@ import {
   AUTH_COST, AUTH_MAX, CHARTER_YEARS, PROG, PROGS, PROG_ABOLISH, PROG_CREEP, PROG_FUND_MAX, PROG_RAMP, PROG_OVER, abolishCost, fundingAt, progE, progMaturity, progMult, progOver, deliverers, deliverBlock, deliverCost, deliveryEff, reviewBlock, REVIEW_AUTH, CO, COS, authPress, IND, IND_INFO, LOCK_YEARS, MODE_LABEL, changeCost, OBL, OBL_DESC, TRAIT, YEAR, armsTerms, assaultOdds, avail, bid, charterPay,
   score, forces, invadeBlock, defenders, GARRISON_COST, warRisk, demandText, peaceBlock, tariffCap, escortBlock, escortStr, ESCORT_COST, declarationBlock, frontier, ambition, constituency, creditFrozen, chartersOf, coPower, coPress, cols, dayOfYear, budgetLeft, OVERFLOW, OVERFLOWS, fleetAt, fleetEta, fleetStr, grantLabel, grantVal, holder, hostile, hullStr, imposed, lev,
   levyStr, mercStr, militia, negChance, pirPress, pirateBase, patrolReport, pressures, rate, restoreOdds, sumP, sys, yearOf, PETITIONS,
-  FOUNDER, COLONISTS, COLONY_COST, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, voyage, BOND_BLOCK, BOND_YEARS, OST_LOAN, OST_YEARS, bondCost, bondRate, bondRoom, creditPress, debtService, instalment, ostCost, ostRate, ostRefusal, totalDebt,
+  FOUNDER, COLONISTS, colonyCost, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, voyage, BOND_BLOCK, BOND_YEARS, OST_LOAN, OST_YEARS, bondCost, bondRate, bondRoom, creditPress, debtService, instalment, ostCost, ostRate, ostRefusal, totalDebt,
   EMPIRES, HOME, REALM, midName, REALM_LANES, DARK_LANES, REGION_BOX, realmWorld, emptyClaims, foreignColonies, foreignWorld, currentWorld, canTrade, tradeIncome, dispatchCost, outlook, relPress, POLICY, others, tie, borders, foreignTariff, tariffOnYou, BRANCHES, abroadIncome, tradesIn, canNap, canOpenLanes, transit, LANES_AT, NAP_AT, NAP_COST,
   COMMS, COMMS_LIST, COMMS_COST, COMMS_LOCK, commsBlock, FUEL, FUEL_LIST, FUEL_COST, FUEL_LOCK, fuelBlock,
   MINT, MINT_LIST, MINT_COST, MINT_LOCK, PRINT_STEP, PRINT_MAX, INFL_PER_CR, mintBlock, printBlock, printed,
@@ -477,8 +477,10 @@ function delivery(S: GameState, k: ProgKey) {
     return `<button data-a="deliver" data-p="${k}" data-by="${by}" data-tip="deliver:${k}-${by}" aria-pressed="${on}"${dis(!!no)}>${DELIVERY_LABEL(by)}<small>${pct(deliveryEff(k, by))}% effect${on ? '' : ` · ${deliverCost(k)} authority`}</small></button>`;
   }).join('');
   const no = P.run === 'bureau' ? reviewBlock(S, k) : undefined;
+  const rv = P.run === 'bureau' ? `<div class="btns"><button data-a="review" data-p="${k}" data-tip="review:${k}"${dis(!!no)}>Review its bureau (${REVIEW_AUTH} authority)</button></div>` : '';
+  if (D.length === 1) return `<p class="small">${lk('Only a state bureau can run it: no company does this work, and the colonies cannot run it on grants.')}</p>${rv}`;
   return `<div class="rl" style="margin-top:12px"><span class="tt" data-tip="t:delivery">Who runs it</span></div><div class="seg" role="group" aria-label="Who runs ${PROG[k].name}" style="grid-template-columns:repeat(${D.length},minmax(0,1fr))">${btn}</div>
-    ${P.run === 'bureau' ? `<div class="btns"><button data-a="review" data-p="${k}" data-tip="review:${k}"${dis(!!no)}>Review its bureau (${REVIEW_AUTH} authority)</button></div>` : ''}`;
+    ${rv}`;
 }
 function programs(S: GameState) {
   const have = PROGS.filter((k) => S.progs[k]), not = PROGS.filter((k) => !S.progs[k]);
@@ -681,10 +683,10 @@ function laneCard(S: GameState, E: Econ, s: Sys) {
 /** The colony ship card for an unsettled world of yours, or another empire's claim within reach. */
 function colonyCard(S: GameState, ui: UI, s: Sys, fleetBtn: string) {
     const v = voyage(S, s.id), chartered = S.ind.colonies === 'charter', noGate = gateBlock(S, s.id);
-    const cg = { col: true, kit: ui.cargo.kit, gate: ui.cargo.gate && !noGate }, cost = cargoCost(cg), short = cost - avail(S), near = nearestGate(S, s.id);
+    const cg = { col: true, kit: ui.cargo.kit, gate: ui.cargo.gate && !noGate }, cost = cargoCost(S, cg), short = cost - avail(S), near = nearestGate(S, s.id);
     const wakes = trunkWakes(S, s.id).filter((w) => w !== near).map((w) => w.name);
     const ship = `<h4 class="tt" data-tip="t:colony">Colony ship</h4>
-      <div class="seg"><button disabled aria-pressed="true">Colonists<small>${COLONY_COST} cr</small></button>
+      <div class="seg"><button disabled aria-pressed="true">Colonists<small>${colonyCost(S)} cr</small></button>
         <button data-a="cargo" data-k="kit" aria-pressed="${cg.kit}">Materials<small>+${KIT_COST} cr</small></button>
         <button data-a="cargo" data-k="gate" data-tip="t:gate" aria-pressed="${cg.gate}"${dis(!!noGate)}>Gateway<small>+${GATE_COST} cr</small></button></div>
       <p class="small">${lk(`${r1(COLONISTS * (cg.kit ? KIT_POP : 1))} million colonists${cg.kit ? ', with materials to build: support needed for ' + KIT_SUPPORT_YEARS + ' years, not ' + COLONY_SUPPORT_YEARS : ''}. ${

@@ -453,7 +453,7 @@ export function colonize(S: G, id: number, kit = false, gate = true): Msg {
   if (s.k === 'foreign') { const why = claimBlock(S, s); if (why) return why; }
   if (s.found >= 0) return 'An expedition is already on its way.';
   if (S.ind.colonies === 'charter') return `The colonization charter gives that right to ${CO[holder(S, 'colonies')!].name} alone.`;
-  const cargo = { col: true, kit, gate: gate && !gateBlock(S, id) }, cost = cargoCost(cargo);
+  const cargo = { col: true, kit, gate: gate && !gateBlock(S, id) }, cost = cargoCost(S, cargo);
   if (avail(S) < cost) return `This colony ship costs ${cost} cr: more than you have, even with the reserve. Borrow first.`;
   S.spent += cost;
   launch(S, 'state', 0, id, cargo);

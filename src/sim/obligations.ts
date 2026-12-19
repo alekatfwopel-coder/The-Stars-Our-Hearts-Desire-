@@ -3,7 +3,9 @@
 // - appeals to your courts: they expose a skimming governor within the year;
 // - emergency aid: in a year your costs outrun your revenue, colonies that owe it send help before you borrow;
 // - your governor: whether you appoint (and may audit and recall) the colony's governor (autonomy.ts: appointsGov).
-import { imposed, led, live, note } from './core';
+import { imposed, led, live, note, progE } from './core';
+import { REVENUE_EXPOSE } from './data';
+import { rand } from './rng';
 import type { GameState as G } from './types';
 
 /** Rebels arm this much slower where the official creed is taught. */
@@ -21,6 +23,12 @@ export function courtsYear(S: G) {
   for (const c of live(S)) if (imposed(S, c, 'courts') && c.gov.skimming && !c.gov.known) {
     c.gov.known = true;
     note(S, `Appeals to your courts from ${c.name} exposed Governor ${c.gov.name}, who has been keeping a quarter of the colony's remittances.`, 'bad');
+  }
+  // The revenue service's auditors find some of the rest.
+  const e = progE(S, 'revenue');
+  if (e > 0) for (const c of live(S)) if (c.gov.skimming && !c.gov.known && rand(S) < REVENUE_EXPOSE * e) {
+    c.gov.known = true;
+    note(S, `Your revenue service found that Governor ${c.gov.name} of ${c.name} has been skimming the colony's remittances.`, 'bad');
   }
 }
 
