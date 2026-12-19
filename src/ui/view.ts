@@ -215,7 +215,7 @@ export function map(S: GameState, ui: UI, E: Econ) {
 export function hint(S: GameState, ui: UI) {
   if (ui.layer === 'navy') return `<span><span class="tt" data-tip="t:militia">Militia</span> strength · <b class="k-pir">Pirate reach and contested ports</b> · <span class="tt" data-tip="fleet">Fleet stores ${r0(S.fleet.stores)} days</span></span>`;
   if (ui.layer !== 'trade') return `<span>Rings show goodwill · <span class="tt" data-tip="t:gate">Turquoise dots are gateways</span> · <b class="k-pir">Pirate reach</b> · Drag to pan, scroll to zoom</span>`;
-  return `<span>Lanes: <b class="k-state">state</b> · <b class="k-mer">Meridian</b> · <b class="k-ost">Ostrevan</b> · <b class="k-ind">independent</b>. Thicker means more traffic. <span class="tt" data-tip="t:dark">Dashed</span> = the Old Trunk, which wakes where <span class="tt" data-tip="t:gate">gateways</span> burn at both ends. Population in millions.</span>`;
+  return `<span>Lanes: <b class="k-state">state</b> · ${COS.map((co) => `<b class="k-${co}">${CO[co].short}</b>`).join(' · ')} · <b class="k-ind">independent</b>. Thicker means more traffic. <span class="tt" data-tip="t:dark">Dashed</span> = the Old Trunk, which wakes where <span class="tt" data-tip="t:gate">gateways</span> burn at both ends. Population in millions.</span>`;
 }
 
 export function glance(S: GameState, ui: UI) {
@@ -337,7 +337,7 @@ function desk(S: GameState, ui: UI) {
   return h;
 }
 
-const RL: Record<string, string> = { customs: 'Treaty receipts', core: 'Core taxes at Hearth', duty: 'Trade duties', head: 'Head tax', mono: 'Shipyard monopoly fees', arms: 'State arms sales', tolls: 'State lane tolls', fees_mer: 'Charter fees from Meridian', fees_ost: 'Charter fees from House Ostrevan', outposts: 'State outposts', tribute: 'Tribute from conquered worlds' };
+const RL: Record<string, string> = { customs: 'Treaty receipts', core: 'Core taxes at Hearth', duty: 'Trade duties', head: 'Head tax', mono: 'Shipyard monopoly fees', arms: 'State arms sales', tolls: 'State lane tolls', ...Object.fromEntries(COS.map((co) => [`fees_${co}`, `Charter fees from ${CO[co].name}`])), outposts: 'State outposts', tribute: 'Tribute from conquered worlds' };
 const CL: Record<string, string> = { campaign: 'Campaign', indemnity: 'Indemnities', infrastructure: 'Frontier and port upkeep', fleet: 'Fleet upkeep', supply: 'Blockade supply', lanes: 'Lane administration', yards: 'Running state shipyards', arsenal: 'Running state arsenals', interest: 'Interest to Meridian', advance: 'Repaying advances (at year end)', programs: 'Programs', ostrevan: 'Ostrevan loans', bonds: 'Bond interest', settlers: 'Colony support', garrison: 'Garrisons on conquered worlds', depots: 'Running state fuel depots' };
 export function books(E: Econ) {
   const rv = Object.entries(E.rev).filter((x) => x[1] >= 0.5), cs = Object.entries(E.cost).filter((x) => x[1] >= 0.5);
@@ -382,7 +382,7 @@ const WEIGHT: Record<CoId, string> = {
 function company(S: GameState, co: CoId) {
   const C = S.co[co], I = CO[co], held = chartersOf(S, co);
   const mood = hostile(S, co) ? MOOD[co].hostile : C.op < 25 ? MOOD[co].cold : C.op > 70 ? MOOD[co].warm : 'Businesslike.';
-  return `<div class="card"><div class="who ${co}"><span>${I.name}</span></div><p class="small" style="margin-top:0">${lk(I.desc, co === 'mer' ? 'meridian' : 'ostrevan')}</p>
+  return `<div class="card"><div class="who ${co}"><span>${I.name}</span></div><p class="small" style="margin-top:0">${lk(I.desc, I.tip)}</p>
     <div class="big" data-tip="op:${co}"><b>${r0(C.op)}</b><span class="dim">opinion of you</span></div><div class="bar" style="margin:8px 0"><i style="width:${C.op}%;background:var(--${co})"></i></div>
     <p class="small">${mood}</p>${rows(coPress(S, co))}
     <div class="row"><span>Cash</span><span>${r0(C.cash)} cr</span></div>

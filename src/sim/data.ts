@@ -156,6 +156,10 @@ export interface CoInfo {
   settle: number;               // how fast its opinion returns to neutral (lower = longer memory)
   care: number;                 // how much it minds high tariffs, state monopolies and charters given to its rival
   run: Record<IndKey, string>;  // how it runs each industry, for the bids
+  tip: string;                  // its glossary entry (src/ui/tips.ts)
+  backing: number;              // outside capital that co-finances its colonies while it holds the colonization charter
+  revoke: [number, number];     // opinion it loses when you take its charter early: into state hands, and otherwise
+  homeBias: number;             // how much it favours lighting a gateway at its home colony
 }
 export const CO: Record<CoId, CoInfo> = {
   mer: {
@@ -169,6 +173,7 @@ export const CO: Record<CoId, CoInfo> = {
       arms: 'Sells you warships at 50 cr, built to its margin (80% quality), and lobbies for more. Some of its arms reach the pirates.',
       colonies: 'Founds company towns as soon as it has the cash, run for profit by its own men: mercantile, middling goodwill.',
     },
+    tip: 'meridian', backing: 200, revoke: [30, 12], homeBias: 5,
   },
   ost: {
     name: 'House Ostrevan', short: 'Ostrevan', home: 3,
@@ -181,6 +186,7 @@ export const CO: Record<CoId, CoInfo> = {
       arms: 'Sells you warships at 62 cr at 95% quality, and keeps its arms out of pirate hands.',
       colonies: 'Founds colonies slowly, settled by Antari families loyal to the house. They are content, but they are Antari: they feel impositions half again as strongly.',
     },
+    tip: 'ostrevan', backing: 300, revoke: [35, 20], homeBias: 8,
   },
 };
 export const COS = Object.keys(CO) as CoId[];

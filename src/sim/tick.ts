@@ -170,7 +170,7 @@ function foundings(S: G) {
   for (const co of COS) {
     const may = m === 'open' || holder(S, 'colonies') === co, C = S.co[co];
     // Exclusive settlement rights attract outside investment. The house pools family capital.
-    const backing = m === 'charter' ? (co === 'ost' ? 300 : 200) : 0;
+    const backing = m === 'charter' ? CO[co].backing : 0;
     if (!may || C.cash < CO_COLONY_CASH - backing || S.voyages.some((v) => v.by === co && v.cargo.col) || rand(S) > 0.3) continue;
     const w = free().sort((a, b) => voyage(S, a.id) - voyage(S, b.id))[0];
     if (!w) return;
@@ -193,7 +193,7 @@ function monthly(S: G, E: Econ) {
     if (mayLight(S, co) && S.day % CO[co].laneEvery === 0 && !S.voyages.some((v) => v.by === co && v.cargo.gate && !v.cargo.col)) {
       const c = bestGate(S, co, E);
       // A colonization charter holder saves for its next expedition once it is halfway there; until then it keeps building.
-      const need = CO_COLONY_CASH - (co === 'ost' ? 300 : 200);
+      const need = CO_COLONY_CASH - CO[co].backing;
       const saving = holder(S, 'colonies') === co && S.sys.some(s => openWorld(S, s)) && C.cash >= need / 2;
       const r = !saving && C.cash >= RELIGHT_COST + 30 ? bestRelight(S, co, E) : null;
       if (r) {

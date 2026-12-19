@@ -4,7 +4,7 @@
 //   or the treasury could not pay its suppliers at the year's close.
 //   A company pays LANE_UPKEEP a year for each of its lanes from its cash, and lets a lane go when its tolls don't cover that.
 //   Independent haulers keep up a lane only while it carries enough trade.
-import { addLane, avail, econ, laneOf, led, local, note, sys } from './core';
+import { addLane, avail, econ, isCo, laneOf, led, local, note, sys } from './core';
 import { CO, YEAR } from './data';
 import { mayLight } from './gateways';
 import { addPetition } from './petitions';
@@ -50,7 +50,7 @@ export function laneYear(S: G) {
   for (const l of [...S.lanes]) {
     const u = upkeep(S, E, l), a = sys(S, l.a), b = sys(S, l.b);
     if (u.paid) {
-      if (l.o === 'mer' || l.o === 'ost') S.co[l.o].cash -= LANE_UPKEEP;
+      if (isCo(l.o)) S.co[l.o].cash -= LANE_UPKEEP;
       l.cond = Math.min(100, l.cond + REPAIR);
       continue;
     }
@@ -108,7 +108,7 @@ export const TAKEOVER = 25;
 export function takeOver(S: G, c: number, b: number) {
   const l = laneOf(S, c, b);
   if (!l || l.o === 'state') return;
-  if (l.o === 'mer' || l.o === 'ost') S.co[l.o].cash += TAKEOVER;
+  if (isCo(l.o)) S.co[l.o].cash += TAKEOVER;
   S.spent += TAKEOVER;
   l.o = 'state'; delete l.keep;
   led(S, sys(S, c), 'The centre saved our lane', 4);

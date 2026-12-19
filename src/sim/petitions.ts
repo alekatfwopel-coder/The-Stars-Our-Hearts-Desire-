@@ -7,8 +7,8 @@ import { diplomacy } from './diplomacy';
 import { tradesIn } from './abroad';
 import { declarationBlock, declare, peaceTerms, WAR_WARN } from './war';
 import { AID_REASON, BOND_YEARS, CHARTER_YEARS, CO, COS, IND, OBL, IMPOSABLE, PETITION_DAYS, YEAR } from './data';
-import { avail, coOp, coPower, emit, fleetAt, fleetEta, holder, lev, led, live, negChance, note, rateAt, rival, sys } from './core';
-import { award, bid, borrow, changeBlock, changeCost, charterIndustry, grantExemption, creditFrozen, networkPrice, moveFleet, renewFee, settleCharter } from './actions';
+import { avail, coOp, coPower, emit, fleetAt, fleetEta, holder, lev, led, live, negChance, note, rateAt, sys } from './core';
+import { award, bid, borrow, challenger, changeBlock, changeCost, charterIndustry, grantExemption, creditFrozen, networkPrice, moveFleet, renewFee, settleCharter } from './actions';
 import { bondRate, defaultOn, redeem, rollOver } from './credit';
 import { rand, pickIndex } from './rng';
 import { TAKEOVER, takeOver } from './lanes';
@@ -107,7 +107,7 @@ export const PETITIONS: Record<string, (S: G, p: PetitionParams) => PetitionView
   renew: (S, p) => {
     const k = p.k as IndKey, ch = S.charters[k], nm = IND[k].toLowerCase();
     if (!ch) return { who: 'Your ministers', k: 'col', title: `The ${nm} charter`, text: 'This charter has already ended.', opts: [{ l: 'Close', h: 'No change', f: () => {} }], d: 0 };
-    const co = ch.co, I = CO[co], r = rival(co), R = CO[r], fee = renewFee(co), rb = bid(S, k, r);
+    const co = ch.co, I = CO[co], rb = challenger(S, k, co), r = rb.co, R = CO[r], fee = renewFee(co);
     const nl = k === 'lanes' ? S.lanes.filter((l) => l.o === co).length : 0;
     return {
       who: I.name, k: co, title: `Renewing the ${nm} charter`,
