@@ -10,6 +10,7 @@ import { OBL, OBLS, IMPOSABLE, OUTSIDE, ARMS, CO, COMPANY_TOWN_CUT, TRADE_INDS, 
 import type { CoId, CoIncome, CostKey, Delivery, Econ, EventType, GameState as G, IndKey, Lane, Mode, Obl, Owner, Pressure, ProgKey, RevKey, Sys, Tone } from './types';
 import { RUNGS } from './autonomy';
 import { peoplePress } from './migration';
+import { crowdPress } from './worlds';
 import { COMMS } from './comms';
 import { inflPress, mintRate } from './mint';
 
@@ -345,6 +346,8 @@ export function pressures(S: G, c: Sys, E?: Econ): Pressure[] {
   for (const p of rulePress(S, c)) push(p.t, p.v);
   if (S.regime.type === 'assembly') push('Its deputies sit in your assembly', 1);
   for (const p of peoplePress(S, c)) push(p.t, p.v);
+  const cr = crowdPress(c);
+  if (cr) push(cr.t, cr.v);
   if (COMMS[S.comms].gw) push(COMMS[S.comms].why, COMMS[S.comms].gw);
   for (const p of inflPress(S)) push(p.t, p.v);
   if (RUNGS[c.rung].gw) push(`${RUNGS[c.rung].why} (${RUNGS[c.rung].name.toLowerCase()})`, RUNGS[c.rung].gw);

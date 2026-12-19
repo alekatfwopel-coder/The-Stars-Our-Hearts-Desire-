@@ -8,13 +8,14 @@ import { YEAR } from './data';
 import { groupName, mood, moodPress } from './peoples';
 import type { GameState as G, Pressure, Sys } from './types';
 import type { Group } from './peoples';
+import { fullness, pull, PULL_GAP, PULL_GW } from './worlds';
 
 export type Emig = 'closed' | 'recruit' | 'free';
 export const EMIGS: Emig[] = ['closed', 'recruit', 'free'];
 export const EMIG: Record<Emig, { name: string; desc: string }> = {
-  closed: { name: 'State control', desc: 'You decide who leaves. Unhappy people may move only between your own worlds, and at half the pace, on permits. No one comes from outside.' },
-  recruit: { name: 'Company recruitment', desc: 'The companies recruit the unhappy and ship them to your youngest colonies, which grow faster; both companies like the business. No one leaves the realm.' },
-  free: { name: 'Free movement', desc: 'People come and go as they please. Half of those who are unhappy leave the realm, and their grievances weigh half as much on those who stay; newcomers, mostly Voidborn and Unhoused Antar, arrive at worlds with goodwill above 60. Voidborn and Unhoused like it.' },
+  closed: { name: 'State control', desc: 'You decide who leaves. Unhappy people may move only between your own worlds, and at half the pace, on permits; so may people seeking room on crowded worlds. No one comes from outside.' },
+  recruit: { name: 'Company recruitment', desc: 'The companies recruit the unhappy and ship them to your youngest colonies, which grow faster, and send people seeking room on crowded worlds there too; both companies like the business. No one leaves the realm.' },
+  free: { name: 'Free movement', desc: 'People come and go as they please. Half of those who are unhappy, and a quarter of those seeking room on crowded worlds, leave the realm, and their grievances weigh half as much on those who stay; newcomers, mostly Voidborn and Unhoused Antar, arrive at worlds with goodwill above 60 that are less than 90% full. Voidborn and Unhoused like it.' },
 };
 /** Authority it takes to change the emigration policy, and years before it can change again. */
 export const EMIG_COST = 10, EMIG_LOCK = 2;
@@ -63,8 +64,9 @@ function depart(s: Sys, x: Group, n: number) {
 
 /** Once a year: unhappy peoples move, where the emigration policy lets them; under free movement, newcomers arrive. */
 export function migrationYear(S: G) {
-  const W = [sys(S, 0), ...live(S)], tally = { moved: 0, left: 0, came: 0 };
-  const best = (from: Sys) => W.filter((w) => w !== from && w.gw >= from.gw + 10).sort((a, b) => b.gw - a.gw)[0];
+  const W = [sys(S, 0), ...live(S)], tally = { moved: 0, left: 0, came: 0, room: 0 };
+  // The unhappy go to the most contented world that still has room.
+  const best = (from: Sys) => W.filter((w) => w !== from && w.gw >= from.gw + 10 && fullness(w) < 1).sort((a, b) => b.gw - a.gw)[0];
   const frontier = live(S).filter((c) => c.found >= 0).sort((a, b) => b.found - a.found)[0];
   const plan: [Sys, Group, number, Sys | null][] = [];
   for (const s of W) for (const x of s.groups) {
@@ -82,14 +84,41 @@ export function migrationYear(S: G) {
     depart(s, x, n);
     if (to) { arrive(to, kind, n); tally.moved += n; } else tally.left += n;
   }
-  if (S.emig === 'free') for (const s of W) if (s.gw > 60) {
+  // The pull of the frontier: crowded worlds send people, content or not, to worlds with room.
+  for (const s of W) {
+    const n = seekers(S, s), to = roomFor(S, W, s);
+    if (n < 0.001 || !to.length) continue;
+    // Under free movement a quarter of them leave the realm; the rest share out by the room each world has left.
+    const away = S.emig === 'free' ? n / 4 : 0, spare = to.map((w) => w.room - w.pop), tot = spare.reduce((a, v) => a + v, 0);
+    for (const [x, k] of s.groups.map((y) => [y, n * y.share] as const)) {
+      const kind = { ...x, vars: [...x.vars] }, stay = k * (1 - away / n);
+      depart(s, x, k);
+      to.forEach((w, i) => arrive(w, kind, (stay * spare[i]) / tot));
+    }
+    tally.room += n - away; tally.moved += n - away; tally.left += away;
+  }
+  if (S.emig === 'free') for (const s of W) if (s.gw > 60 && fullness(s) < 0.9) {
     const n = s.pop * 0.01 * (s.gw - 60) / 40;
     for (const x of NEWCOMERS) arrive(s, x, n * x.share);
     tally.came += n;
   }
   if (S.emig === 'recruit' && tally.moved >= 0.05) { coOp(S, 'mer', 1); coOp(S, 'ost', 1); }
-  S.migr = { moved: r2(tally.moved), left: r2(tally.left), came: r2(tally.came) };
-  if (tally.moved + tally.left + tally.came >= 0.1) note(S, `Migration this year: ${fmt(tally.moved)} moved between your worlds${tally.left ? `, ${fmt(tally.left)} left the realm` : ''}${tally.came ? `, ${fmt(tally.came)} arrived from abroad` : ''}.`);
+  S.migr = { moved: r2(tally.moved), left: r2(tally.left), came: r2(tally.came), room: r2(tally.room) };
+  if (tally.moved + tally.left + tally.came >= 0.1) note(S, `Migration this year: ${fmt(tally.moved)} moved between your worlds${tally.room >= 0.05 ? ` (${fmt(tally.room)} of them seeking room)` : ''}${tally.left ? `, ${fmt(tally.left)} left the realm` : ''}${tally.came ? `, ${fmt(tally.came)} arrived from abroad` : ''}.`);
+}
+/** How many leave a crowded world this year to seek room (millions): half as many on permits, under state control. */
+export function seekers(S: G, s: Sys) {
+  return s.pop * pull(s) * (S.emig === 'closed' ? 0.5 : 1);
+}
+/** Where people seeking room may go: your worlds at least PULL_GAP emptier than theirs, with goodwill of at least
+ *  PULL_GW. Under company recruitment, the companies send them all to the newest colony if it qualifies. */
+export function roomFor(S: G, W: Sys[], from: Sys): Sys[] {
+  const ok = W.filter((w) => w !== from && fullness(w) <= fullness(from) - PULL_GAP && (w.id === 0 || w.gw >= PULL_GW));
+  if (S.emig === 'recruit') {
+    const fr = ok.filter((c) => c.found >= 0).sort((a, b) => b.found - a.found)[0];
+    if (fr) return [fr];
+  }
+  return ok;
 }
 const r2 = (v: number) => Math.round(v * 100) / 100;
 const fmt = (m: number) => (m >= 1 ? `${m.toFixed(1)} million` : `${Math.round(m * 1000)} thousand`);

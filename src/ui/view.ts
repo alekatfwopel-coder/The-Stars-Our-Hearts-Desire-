@@ -559,7 +559,7 @@ function emigration(S: GameState) {
   return `<div class="ind"><div class="h"><b class="tt" data-tip="t:emigration">Emigration</b><span class="small" style="margin:0">${cd > 0 ? `Can change again in ${cd > YEAR ? `${Math.ceil(cd / YEAR)} years` : days(cd)}` : ''}</span></div>
     <div class="seg" role="group" aria-label="Emigration">${EMIGS.map((m) => `<button data-a="emig" data-to="${m}" data-tip="t:emig_${m}" aria-pressed="${S.emig === m}"${dis(S.emig !== m && !!emigBlock(S, m))}>${EMIG[m].name}${S.emig === m ? '' : `<small>${EMIG_COST} authority</small>`}</button>`).join('')}</div>
     <p class="small">${lk(EMIG[S.emig].desc)} After a change it stays for ${EMIG_LOCK} years.</p>
-    <p class="small dim">Last year: ${r1(M.moved)}m moved between your worlds · ${r1(M.left)}m left the realm · ${r1(M.came)}m arrived.</p></div>`;
+    <p class="small dim">Last year: ${r1(M.moved)}m moved between your worlds${M.room >= 0.05 ? ` (${r1(M.room)}m of them seeking room)` : ''} · ${r1(M.left)}m left the realm · ${r1(M.came)}m arrived.</p></div>`;
 }
 
 function treasury(S: GameState) {
