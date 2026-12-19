@@ -2,7 +2,7 @@
 // month of game time. They are deliberately simple: the point is to catch a
 // single strategy becoming dominant, not to play well. Like the player, they act only through commands (run).
 import { integrateBlock, armsTerms, declare, econ, fleetAt, forces, invadeBlock, mayImpose, relPress,
-  avail, openWorld, totalDebt, gateBlock, GATE_COST, BOND_BLOCK, bondRoom, chartersOf, colonyCost, OST_LOAN, ostRefusal, PROG, voyage, deliverBlock, deliverCost, deliverers, deliveryEff, reviewBlock, REVIEW_AUTH, type ProgKey, newGame, advance, rivals, challenger, run, score, YEAR, EMPIRES, RIVALS, foreignColonies, outlook, type Rival, type CoId, type GameState, type IndKey, type Petition, type Rung,
+  avail, openWorld, totalDebt, gateBlock, GATE_COST, BOND_BLOCK, bondRoom, chartersOf, colonyCost, OST_LOAN, ostRefusal, PROG, voyage, active, deliverBlock, deliverCost, deliverers, deliveryEff, reviewBlock, REVIEW_AUTH, type ProgKey, newGame, advance, rivals, challenger, run, score, YEAR, EMPIRES, RIVALS, foreignColonies, outlook, type Rival, type CoId, type GameState, type IndKey, type Petition, type Rung,
 } from '../src/sim';
 
 export type Bot = (S: GameState) => void;
@@ -168,10 +168,15 @@ export function playGame(bot: Bot, seed: number) {
   // Phase 6: every war, its stated cause, and whether it ended in a peace.
   const wars = { started: 0, caused: 0, ended: 0, peace: 0, causes: [] as string[] };
   let inWar = false;
+  // Finance and programs: the most cash any company held at a year's end after the first five years, and what the profits tax raised against all revenue.
+  const fin = { hoard: 0, cotax: 0, rev: 0 };
   while (!S.over) {
     bot(S);
     advance(S, 30);
     S.events.length = 0;
+    const E = econ(S);
+    fin.cotax += E.rev.cotax; fin.rev += E.revT;
+    if (S.day % YEAR === 0 && S.day > 5 * YEAR) fin.hoard = Math.max(fin.hoard, ...active(S).map((co) => S.co[co].cash));
     if (S.war && !inWar) { wars.started++; if (S.war.cause[0]) { wars.caused++; wars.causes.push(S.war.cause[0]); } }
     if (!S.war && inWar) { wars.ended++; if (S.log.some((l) => S.day - l.day <= 30 && /^Peace with|sues for peace/.test(l.t))) wars.peace++; }
     inWar = !!S.war;
@@ -181,7 +186,8 @@ export function playGame(bot: Bot, seed: number) {
       rung[c.id] = c.rung;
     }
   }
-  return { result: S.over!.t, ...score(S), years: Math.round(S.day / YEAR), worlds: S.sys.filter((s) => s.owner === S.player).length, colonies: S.ind.colonies, gov: S.regime.type, ladder, wars };
+  const progs = (Object.keys(S.progs) as ProgKey[]).map((k) => ({ k, run: S.progs[k]!.run }));
+  return { result: S.over!.t, ...score(S), years: Math.round(S.day / YEAR), worlds: S.sys.filter((s) => s.owner === S.player).length, colonies: S.ind.colonies, gov: S.regime.type, ladder, wars, fin: { ...fin, progs } };
 }
 /**
  * Phase 5: a century of the other empires, while a viable bot (the settler) governs yours. For each empire: worlds and
