@@ -57,7 +57,9 @@ it('refuses work a company does not do, a hostile company, and grants for progra
 it('a review cuts the bureau back, once in a while, and the Chancery resents it', () => {
   const S = withProgram('industry');
   expect(run(S, { type: 'review', p: 'industry' })).toMatch(/still lean/);
-  advance(S, 6 * YEAR);
+  // No one governs in this test: keep the colonies content so the game lasts.
+  const content = () => { for (const c of S.sys) if (c.k === 'col') { c.gw = 70; c.sec = false; } };
+  advance(S, 3 * YEAR); content(); advance(S, 3 * YEAR); content();
   S.auth = 50;
   const before = blocPress(S, 'chancery').reduce((a, p) => a + p.v, 0);
   expect(run(S, { type: 'review', p: 'industry' })).toBeUndefined();
@@ -66,7 +68,7 @@ it('a review cuts the bureau back, once in a while, and the Chancery resents it'
   const hit = blocPress(S, 'chancery').find((p) => /Reviews that cut its offices/.test(p.t));
   expect(hit?.v).toBe(-2);
   expect(blocPress(S, 'chancery').reduce((a, p) => a + p.v, 0)).toBeLessThan(before);
-  advance(S, 2 * YEAR);
+  advance(S, 2 * YEAR); content();
   expect(run(S, { type: 'review', p: 'industry' })).toMatch(new RegExp(`less than ${REVIEW_YEARS} years`));
   advance(S, REVIEW_MEMORY * YEAR);
   expect(blocPress(S, 'chancery').some((p) => /Reviews that cut/.test(p.t))).toBe(false);

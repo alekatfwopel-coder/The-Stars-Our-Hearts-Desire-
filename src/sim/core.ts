@@ -166,12 +166,40 @@ export function grantLabel(S: G, c: Sys) {
   return v ? `Send relief (40 cr, goodwill +${v})` : 'No emergency relief needed';
 }
 
+/**
+ * Colonies come of age: the consent an assembly settles toward starts from its tradition and falls as the colony grows
+ * larger (1 a million over AGE_POP), older under your rule (1 every AGE_YEARS years) and farther from Hearth (1 every
+ * AGE_FAR_K beyond AGE_FAR), each by at most AGE_MAX; never below AGE_FLOOR.
+ */
+export const AGE_POP = 5, AGE_YEARS = 3, AGE_FAR = 250, AGE_FAR_K = 50, AGE_MAX = 10, AGE_FLOOR = 15;
+export function consentParts(S: G, c: Sys): Pressure[] {
+  const L: Pressure[] = [{ t: c.by === 'ind' ? 'Free settler tradition' : c.min ? 'Antari tradition' : 'Local tradition', v: c.by === 'ind' ? 45 : c.min ? 55 : 70 }];
+  const big = Math.min(AGE_MAX, Math.floor(c.pop - AGE_POP)), yrs = Math.floor((S.day - Math.max(0, c.found)) / YEAR);
+  const age = Math.min(AGE_MAX, Math.floor(yrs / AGE_YEARS)), far = Math.min(AGE_MAX, Math.floor((dist(sys(S, 0), c) - AGE_FAR) / AGE_FAR_K));
+  if (big > 0) L.push({ t: `Grown to ${Math.round(c.pop)} million: big enough to stand alone`, v: -big });
+  if (age > 0) L.push({ t: `${yrs} years under your rule: a generation that knows only this world`, v: -age });
+  if (far > 0) L.push({ t: 'Far from Hearth', v: -far });
+  return L;
+}
+/** How far a colony has come of age: the consent it has lost to size, years and distance (0 to 3 × AGE_MAX). */
+export const maturity = (S: G, c: Sys) => -consentParts(S, c).slice(1).reduce((a, p) => a + p.v, 0);
+/** A colony come of age wants more say: a point of goodwill a year for every AGE_GW_K of maturity while it is a chartered
+ *  colony. Nothing once it governs itself, or once it is a core province, part of the realm proper (which misses its
+ *  home rule in its own way: see RUNGS). */
+export const AGE_GW_K = 15;
+export function agePress(S: G, c: Sys): Pressure | undefined {
+  const m = maturity(S, c);
+  if (!m || c.rung !== 'chartered') return;
+  return { t: 'Come of age: it wants more say in its own affairs', v: -m / AGE_GW_K };
+}
+/** The consent a colony's assembly settles toward. */
+export const consentTarget = (S: G, c: Sys) => Math.max(AGE_FLOOR, sumP(consentParts(S, c)));
 /** Consent grows as government respects the compact. A garrison cannot compel a vote. */
 export function consentPress(S: G, c: Sys): Pressure[] {
   const outside = OBLS.filter(o => imposed(S, c, o) && !c.compact[o]);
-  const target = c.by === 'ind' ? 45 : c.min ? 55 : 70;
+  const target = consentTarget(S, c);
   return [
-    { t: `Local tradition (toward ${target})`, v: (target - c.consent) / 10 },
+    { t: `Settling toward ${target}, what it expects of itself`, v: (target - c.consent) / 10 },
     ...outside.map(o => ({ t: `${OBL[o]} outside the compact`, v: c.min ? -3 : -2 })),
   ];
 }
@@ -328,6 +356,17 @@ export function econ(S: G): Econ {
   return { out, tv, total, use, lt, toll, rev, rm, rp, sk, ci, paid, tax, cost, revT, costT, net: revT - costT };
 }
 
+/** Prosperity from trade: a point of goodwill a year for every PROSPER_K of trade per unit of its output, up to PROSPER_MAX. */
+export const PROSPER_K = 7, PROSPER_MAX = 1.5;
+/** Loyalty to a founding company: a point of goodwill a year for every LOYALTY_K points of its opinion above 50. Merchant houses gain at most MERCH_MAX from Meridian charters. */
+export const LOYALTY_K = 30, MERCH_MAX = 1.5;
+/** Far from Hearth: beyond FAR_FROM, a colony feels the centre less, a point of goodwill a year for every FAR_K, up to FAR_MAX. */
+export const FAR_FROM = 300, FAR_K = 400, FAR_MAX = 1;
+export function farPress(S: G, c: Sys): Pressure | undefined {
+  const d = dist(sys(S, 0), c);
+  if (d <= FAR_FROM) return;
+  return { t: 'Far from Hearth: the centre feels distant', v: -Math.min(FAR_MAX, (d - FAR_FROM) / FAR_K) };
+}
 /** Why a colony's goodwill is moving, per year. The UI shows this list verbatim. */
 export function pressures(S: G, c: Sys, E?: Econ): Pressure[] {
   if (c.sec || c.unaligned) return [];
@@ -354,7 +393,7 @@ export function pressures(S: G, c: Sys, E?: Econ): Pressure[] {
   if (c.gov.patron) push(`Governor allied with ${CO[c.gov.patron].short}`, (S.co[c.gov.patron].op - 50) / 50);
   if (isCo(c.by)) {
     const co = c.by;
-    push(`Loyalty to founding company (${CO[co].short})`, (S.co[co].op - 50) / 20);
+    push(`Loyalty to founding company (${CO[co].short})`, (S.co[co].op - 50) / LOYALTY_K);
     const ch = holder(S, 'colonies');
     if (ch && ch !== co) push('A rival holds the colonization charter', -1);
   }
@@ -362,7 +401,7 @@ export function pressures(S: G, c: Sys, E?: Econ): Pressure[] {
   if (c.gov.trait === 'mercantile') {
     if (S.tariff > 12) push('Merchant houses resent the tariff', -(S.tariff - 12) * 0.3);
     const nc = chartersOf(S, 'mer').length;
-    if (nc) push('Merchant houses profit from Meridian charters', nc * 0.8);
+    if (nc) push('Merchant houses profit from Meridian charters', Math.min(MERCH_MAX, nc * 0.5));
   }
   if (c.id === CO.ost.home) {
     const n = chartersOf(S, 'ost').length;
@@ -377,7 +416,11 @@ export function pressures(S: G, c: Sys, E?: Econ): Pressure[] {
     if (S.pir.str > 4 && dist(c, maw) < 450) push('The navy guards them', 1);
     else if (anyImp) push('A garrison enforcing unwelcome rules', -1);
   }
-  if (E) { const o = E.out[c.id] || 1; push('Prosperity from trade', Math.min(2, E.tv[c.id] / o / 5)); }
+  if (E) { const o = E.out[c.id] || 1; push('Prosperity from trade', Math.min(PROSPER_MAX, E.tv[c.id] / o / PROSPER_K)); }
+  const far = farPress(S, c);
+  if (far) push(far.t, far.v);
+  const age = agePress(S, c);
+  if (age) push(age.t, age.v);
   const g = growth(c);
   if (g > 1) push(`Rising expectations (${g.toFixed(1)}× richer per head than at the start)`, -EXPECT_COL * Math.log(g));
   push('Colonial relief', 3 * progE(S, 'welfare'));

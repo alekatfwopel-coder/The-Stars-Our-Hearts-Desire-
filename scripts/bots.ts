@@ -71,7 +71,8 @@ export const BOTS: Record<string, Bot> = {
     if (S.mint !== 'state' && S.comms === 'censor' && S.auth >= 40) run(S, { type: 'mint', to: 'state' }); // and the mint
     if (S.fuel !== 'state' && S.mint === 'state' && S.auth >= 40) run(S, { type: 'fuel', to: 'state' }); // and the fuel depots
     if (S.mint === 'state' && S.budget - S.spent < 30 && S.infl < 4) run(S, { type: 'print' }); // printing a little when the year's budget runs low
-    answerAll(S, (t) => (['charter', 'loan', 'freeport', 'council', 'tariffcut', 'precedence', 'autonomy'].includes(t) ? 1 : 0));
+    // Refuses home rule, unless the colony is close to rebelling: a hard line, not a blind one.
+    answerAll(S, (t, P) => (t === 'autonomy' ? (S.sys[P.p.c!].gw < 35 ? 0 : 1) : ['charter', 'loan', 'freeport', 'council', 'tariffcut', 'precedence'].includes(t) ? 1 : 0));
     // Lights its own gateways, one ship at a time: the colonies first, then the resource sites.
     const next = [2, 3, 5, 7, 6, 8].find((id) => !gateBlock(S, id));
     if (next !== undefined && !S.voyages.some((v) => v.by === 'state' && !v.cargo.col) && avail(S) >= GATE_COST) run(S, { type: 'gateway', id: next });

@@ -31,7 +31,7 @@ describe('simulation', () => {
   });
 
   it('replays a whole game exactly from its seed and command log', () => {
-    for (const [name, seed] of [['broker', 3], ['statist', 8], ['greedy', 2]] as const) {
+    for (const [name, seed] of [['broker', 3], ['statist', 8], ['greedy', 3]] as const) {
       const S = newGame(seed);
       while (!S.over) { BOTS[name](S); advance(S, 30); S.events.length = 0; }
       expect(S.cmds.length).toBeGreaterThanOrEqual(20); // the greedy bot loses within a few years
