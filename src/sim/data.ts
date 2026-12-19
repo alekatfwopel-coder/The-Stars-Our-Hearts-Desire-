@@ -233,10 +233,12 @@ export const CO: Record<CoId, CoInfo> = {
 export const COS = Object.keys(CO) as CoId[];
 /** The companies not yet in your realm at the start: their state until they open an office (companies.ts). */
 export const NEWCOMERS = () => ({
-  sab: { cash: 100, op: 50, toll: 6, panicUntil: 0, prem: 0, since: -1 },
-  cor: { cash: 120, op: 50, toll: 10, panicUntil: 0, prem: 0, since: -1 },
-  lan: { cash: 80, op: 50, toll: 10, panicUntil: 0, prem: 0, since: -1 },
+  sab: { cash: 100, op: 50, toll: 6, panicUntil: 0, prem: 0, since: -1, inv: NO_INV() },
+  cor: { cash: 120, op: 50, toll: 10, panicUntil: 0, prem: 0, since: -1, inv: NO_INV() },
+  lan: { cash: 80, op: 50, toll: 10, panicUntil: 0, prem: 0, since: -1, inv: NO_INV() },
 });
+/** A company that has not yet put any surplus to work. */
+export const NO_INV = () => ({ home: 0, div: 0, out: 0 });
 /** Fleet speed in map units per year. */
 export const FLEET_SPEED = { lane: 1600, off: 700 };
 
@@ -326,7 +328,7 @@ export const SYSTEMS = 10 + WILD.length;
 /** A new game. The seed decides everything random in it; the UI picks one, the sim never reads the clock. */
 export function newGame(seed: number): GameState {
   const S: GameState = {
-    v: 42, player: HOME, comms: 'company', fuel: 'company', mint: 'charter', infl: 0, emig: 'closed', migr: { moved: 0, left: 0, came: 0 }, regime: startRegime(), voyages: [], overflow: 'relief', navyFund: 0, war: null, neighbours: neighbours(), ties: startTies(), seed: seed | 0, cmds: [], rng: seed | 0, day: 0, frac: 0, years: 30,
+    v: 43, player: HOME, comms: 'company', fuel: 'company', mint: 'charter', infl: 0, emig: 'closed', migr: { moved: 0, left: 0, came: 0 }, regime: startRegime(), voyages: [], overflow: 'relief', navyFund: 0, war: null, neighbours: neighbours(), ties: startTies(), seed: seed | 0, cmds: [], rng: seed | 0, day: 0, frac: 0, years: 30,
     budget: 160, spent: 0, reserve: 0, debt: 0, loans: [], bonds: [], hist: [], defaulted: -1, adv: 0, auth: 30, tariff: 10, cotax: 0, toll: 10,
     ind: { ships: 'state', lanes: 'state', arms: 'state', colonies: 'state' }, charters: {}, progs: {}, cooldown: {}, foughtUntil: 0, flags: {},
     sys: [
@@ -350,8 +352,8 @@ export function newGame(seed: number): GameState {
     mercs: { str: 0, until: 0 },
     pir: { str: 3, refuge: null, until: 0 },
     co: {
-      mer: { cash: 120, op: 50, toll: 12, panicUntil: 0, prem: 0, since: 0 },
-      ost: { cash: 80, op: 50, toll: 8, panicUntil: 0, prem: 0, since: 0 },
+      mer: { cash: 120, op: 50, toll: 12, panicUntil: 0, prem: 0, since: 0, inv: NO_INV() },
+      ost: { cash: 80, op: 50, toll: 8, panicUntil: 0, prem: 0, since: 0, inv: NO_INV() },
       ...NEWCOMERS(),
     },
     pets: [

@@ -111,6 +111,7 @@ export interface Company {
   panicUntil: number;  // day its investors stop panicking after a nationalisation
   prem: number;        // extra interest it charges after you refused to repay (Meridian lends)
   since: number;       // day it began business in your realm; -1 until it opens an office (companies.ts)
+  inv: { home: number; div: number; out: number }; // what it did with its surplus at the last year's end: invested here, paid out, moved abroad
 }
 
 /** Who holds an industry's charter, and on what terms. Exists exactly when ind[k] is 'charter'. */
@@ -140,7 +141,7 @@ export interface Loan { id: number; left: number; rate: number; pay: number; day
 export interface Bond { id: number; amt: number; rate: number; due: number; day: number }
 
 export interface GameState {
-  v: 42;
+  v: 43;
   player: EmpId;
   comms: Comms;
   fuel: Fuel;                // who runs the fuel depots (fuel.ts)

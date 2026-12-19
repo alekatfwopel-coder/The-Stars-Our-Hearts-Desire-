@@ -197,7 +197,15 @@ describe('simulation', () => {
 
   it('Ostrevan loans pay themselves off; bonds fall due and can be rolled over or defaulted on', () => {
     // Advance while keeping the colonies content, so the game doesn't end first.
-    const step = (S: GameState, d: number) => { for (let i = 0; i < d; i += 30) { for (const c of S.sys) if (c.k === 'col') c.gw = Math.max(c.gw, 60); advance(S, Math.min(30, d - i)); } };
+    let put = 0; // what Ostrevan put to work each year (companies invest their surplus)
+    const step = (S: GameState, d: number) => {
+      for (let i = 0; i < d; i += 30) {
+        for (const c of S.sys) if (c.k === 'col') c.gw = Math.max(c.gw, 60);
+        const y = Math.floor(S.day / YEAR);
+        advance(S, Math.min(30, d - i));
+        if (Math.floor(S.day / YEAR) !== y) put += S.co.ost.inv.home + S.co.ost.inv.div + S.co.ost.inv.out;
+      }
+    };
     const S = newGame(4);
     S.co.ost.op = 60; S.co.ost.cash = 500;
     expect(run(S, { type: 'ostLoan' })).toBeUndefined();
@@ -208,7 +216,7 @@ describe('simulation', () => {
     expect(S.loans[0].left).toBeGreaterThan(0);
     step(S, YEAR + 5);
     expect(S.loans).toEqual([]); // paid off on time, and Ostrevan was paid more than it lent
-    expect(S.co.ost.cash - cash).toBeGreaterThan(OST_LOAN);
+    expect(S.co.ost.cash + put - cash).toBeGreaterThan(OST_LOAN);
 
     const B = newGame(4);
     expect(run(B, { type: 'bonds' })).toBeUndefined();

@@ -2,7 +2,7 @@
 // a step is added to MIGRATIONS that turns a save of the previous version into the new one, so old
 // saves keep working instead of being thrown away.
 import { neighbours } from './neighbours';
-import { YEAR, FOUNDING, NEWCOMERS, newGame } from './data';
+import { YEAR, FOUNDING, NEWCOMERS, NO_INV, newGame } from './data';
 import type { GameState, Lane, Sys } from './types';
 import { FOUNDING_GROUPS, START_GROUPS, groupsFor, worldGroups } from './peoples';
 import { HOME, REALM } from './region';
@@ -10,7 +10,7 @@ import { claimProd } from './claims';
 import { startRegime } from './government';
 import { startTies } from './ties';
 
-export const SAVE_VERSION = 42;
+export const SAVE_VERSION = 43;
 
 type Raw = Record<string, unknown> & { v: number };
 
@@ -84,6 +84,8 @@ const MIGRATIONS: Record<number, (s: Raw) => void> = {
   // v37: governments remember the wrongs they go to war over; wars record their cause and the loser's terms.
   // v38: occupation and conquest. No world has been taken in war yet, and no war holds any.
   // v39: the fuel sector (Meridian has always run the depots) and war weariness, which counts from the day a war began.
+  // v43: companies put their surplus cash to work each year; none has yet.
+  42: (s) => { for (const c of Object.values(s.co as Record<string, Record<string, unknown>>)) c.inv = NO_INV(); },
   // v42: a tax on company profits, at nothing until you set one.
   41: (s) => { s.cotax = 0; },
   // v41: more companies. Meridian and Ostrevan were always there; the newcomers have not yet opened offices.
