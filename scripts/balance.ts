@@ -2,10 +2,10 @@
 // Run with `npm run balance`. Exits with an error if a rule below is broken,
 // so CI fails on a change that makes one strategy dominant.
 import { BOTS, playCentury, playConquest, playGame, playWar, warStart, WAR_CHEST, WAYS, type Way } from './bots';
-import { EMPIRES, type Rival } from '../src/sim';
+import { EMPIRES, PROGS, type Rival } from '../src/sim';
 
 const SEEDS = [11, 22, 33, 44, 55, 66];
-const rows: { bot: string; mean: number; min: number; max: number; survived: number; worlds: number; most: number; modes: string[]; assembly: number; down: number; up: number; results: string[]; wars: ReturnType<typeof playGame>['wars'][] }[] = [];
+const rows: { bot: string; mean: number; min: number; max: number; survived: number; worlds: number; most: number; modes: string[]; assembly: number; down: number; up: number; results: string[]; wars: ReturnType<typeof playGame>['wars'][]; fin: ReturnType<typeof playGame>['fin'][] }[] = [];
 
 for (const [name, bot] of Object.entries(BOTS)) {
   const games = SEEDS.map((s) => playGame(bot, s));
@@ -24,6 +24,7 @@ for (const [name, bot] of Object.entries(BOTS)) {
     up: games.reduce((a, g) => a + g.ladder.up, 0),
     results: games.map((g) => `${g.result} (yr ${g.years})`),
     wars: games.map((g) => g.wars),
+    fin: games.map((g) => g.fin),
   });
 }
 
@@ -80,6 +81,23 @@ console.log('Most common causes: ' + Object.entries(causes).sort((a, b) => b[1] 
 if (!sum('started')) problems.push('No war broke out in any viable game.');
 if (sum('caused') < sum('started')) problems.push(`${sum('started') - sum('caused')} wars started without a stated cause.`);
 if (sum('peace') < sum('ended')) problems.push(`${sum('ended') - sum('peace')} wars ended without a peace.`);
+
+// Finance and programs: companies put their cash to work instead of hoarding it; a profits tax raises real money
+// without swallowing the budget; every way of running a program is used; programs are a real choice, not a fixed few.
+const HOARD = 1500, TAX_LOW = 0.02, TAX_HIGH = 0.15, runKind = (r: string) => (r === 'bureau' || r === 'grants' ? r : 'contract');
+console.log('\nFinance and programs (viable bots; most cash a company held at a year\'s end after year 5; profits tax as a share of all revenue)\n');
+console.log('bot'.padEnd(12), 'company cash'.padEnd(14), 'profits tax'.padEnd(13), 'programs (who runs them)');
+const used = new Set<string>(), kinds = new Set<string>();
+for (const b of VIABLE) {
+  const F = by[b].fin, hoard = Math.max(...F.map((f) => f.hoard)), cot = F.reduce((a, f) => a + f.cotax, 0), rev = F.reduce((a, f) => a + f.rev, 0), share = rev ? cot / rev : 0;
+  const P = [...new Set(F.flatMap((f) => f.progs.map((p) => `${p.k} (${p.run})`)))];
+  for (const f of F) for (const p of f.progs) { used.add(p.k); kinds.add(runKind(p.run)); }
+  console.log(b.padEnd(12), String(Math.round(hoard)).padEnd(14), (cot ? `${(share * 100).toFixed(1)}%` : '—').padEnd(13), P.join(', ') || '—');
+  if (hoard > HOARD) problems.push(`A company held ${Math.round(hoard)} cr in a ${b} game: companies should put cash above their reserve to work (limit ${HOARD}).`);
+  if (cot && (share < TAX_LOW || share > TAX_HIGH)) problems.push(`The profits tax raised ${(share * 100).toFixed(1)}% of the ${b} strategy's revenue: it should matter without swallowing the budget (${TAX_LOW * 100}–${TAX_HIGH * 100}%).`);
+}
+for (const k of ['bureau', 'contract', 'grants']) if (!kinds.has(k)) problems.push(`No viable strategy has a program run by ${k === 'contract' ? 'a company under contract' : k === 'grants' ? 'the colonies on grants' : 'a state bureau'}.`);
+if (used.size < PROGS.length / 2) problems.push(`Viable strategies use only ${used.size} of the ${PROGS.length} programs: programs should be a real choice.`);
 
 const WAR_SEEDS = SEEDS, ENEMIES: Rival[] = ['marches', 'throne'];
 const way = Object.fromEntries(WAYS.map((w) => [w, { odds: 0, won: 0, cost: 0, gw: 0, n: 0 }])) as Record<Way, { odds: number; won: number; cost: number; gw: number; n: number }>;

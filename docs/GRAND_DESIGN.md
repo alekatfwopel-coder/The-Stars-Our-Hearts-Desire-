@@ -176,13 +176,19 @@ Private actors produce, carry and sell; you tax, regulate and choose who may do 
 | Fuel | You can strand a rebel fleet; widely resented | A company controls the depots | Cheap fuel for everyone | Built (#63) |
 | Emigration | You control who leaves | Companies recruit and ship settlers | People move freely and vote with their feet | Built (#45) |
 
-In the finished game a charter goes to a named company through bids, with terms (share, length, obligations). Charters expire and come up for renewal, and holders lobby, threaten or bribe to keep them.
+In the finished game a charter goes to a named company through bids, with terms (share, length, obligations). Charters expire and come up for renewal, and holders lobby, threaten or bribe to keep them. *Since #67, a charter that comes up for renewal is auctioned: every company that wants that industry bids a fee and a share, shaped by its opinion of you, and the holder may match the best rival.*
 
 **Monopolies are hard to change.** Much of the game's texture comes from the different starting positions, not from flipping switches. Establishing a monopoly, state or chartered, takes great political effort. Abandoning one is easier, but it is a large sacrifice, because getting it back is so hard. Once changed, an industry stays as it is for years. The best moment to change course is when a charter runs out.
 
 ### 5.2 Companies
 
-Several companies with their own cash, opinion of you, interests and political weight. They bid for charters, lend money, build lanes and sites, lobby, and, when shut out, turn to smuggling, arming pirates and funding your opposition. A company can operate in several empires, which makes it leverage for you and against you. *Today: two companies, the Meridian Combine and House Ostrevan, bidding for ten-year charters that come up for renewal. Since #26, a refused Meridian bargains back: its directors return a year later and you choose between a four-year observer on your council (−5 authority a year) or a three-year freeze on new credit plus four years of opposition in Kessa Ring and its company towns. Bids must cover the lanes they buy, and renewal fees are paid in real cash.*
+Several companies with their own cash, opinion of you, interests and political weight. They bid for charters, lend money, build lanes and sites, lobby, and, when shut out, turn to smuggling, arming pirates and funding your opposition. A company can operate in several empires, which makes it leverage for you and against you. *Today: five companies.*
+- *The Meridian Combine and House Ostrevan are there from the start. Since #26, a refused Meridian bargains back: its directors return a year later and you choose between a four-year observer on your council (−5 authority a year) or a three-year freeze on new credit plus four years of opposition in Kessa Ring and its company towns.*
+- *Three more open offices when your policies bring them (#66): the Sable Exchange (a trade treaty with the Free Ports, or open shipyards), Corvane Fabricators (a treaty with the Integrate, a research program, or a navy of six warships) and the Grey Lantern Company, Haskari mercenaries (open arms, or a war). Each wants different charters and runs them differently.*
+- *Charters are auctioned when they come up for renewal (#67). Bids must cover the lanes they buy, and fees are paid in real cash.*
+- *A profits tax, up to 40%, is levied on what companies earn in your realm (#68). They avoid part of it by their weight and their distrust, and the merchants resent it above 10%.*
+- *Each year a company keeps a 250 cr reserve and puts half of the rest to work (#69): it invests in your busiest worlds if it likes you, pays its shareholders if it is wary, and moves the money abroad, partly into foreign treasuries, if it distrusts you.*
+- *Companies can run some of your programs under contract (#70).*
 
 ### 5.3 Budget and money
 
@@ -195,7 +201,12 @@ A yearly budget; unspent money flows into a service you choose, as in Star Ruler
 
 **Credit** is one number, with its causes shown like any other: what you owe against your revenue, your reserve, your authority, and any past default. It sets the rate on every new loan and bond. **Default**, failing to pay what is due, costs authority, ruins your credit for years and angers whoever you failed.
 
-**Programs** are the other budget drain. They are institutions you fund: colonial relief, industrialisation, research, a naval academy, a frontier constabulary, a colonial civil service, a public information office, an office of Antari affairs, and more later. Establishing one costs authority; abolishing one costs much more, and whoever it served resents it. Each has a bureaucracy whose cost grows by itself every year, plus a budget for its work with diminishing returns. They pile up as small, permanent drains: a real bureaucratic creep. *Built (#12).*
+**Programs** are the other budget drain. They are institutions you fund: colonial relief, industrialisation, research, a naval academy, a frontier constabulary, a colonial civil service, a public information office, an office of Antari affairs, a revenue service, a colonial development bank, a settlement office and a board of trade. Establishing one costs authority; abolishing one costs much more, and whoever it served resents it. Each has a budget for its work with diminishing returns, and someone to run it. They pile up as small, permanent drains: a real bureaucratic creep. *Built (#12).*
+- **Who runs a program** (#70). A state bureau does the work fully, but its overhead grows 6% a year by itself. A company under contract keeps 15% of the work funding as its margin, which never grows, and does the work better or worse by its trade; it takes a contract only while it thinks well of you. The colonies, on grants, need only a small office at Hearth and are glad to run their own affairs, but achieve three quarters of the effect. Handing a program over costs authority and half of how far it had grown, and takes work from the Chancery.
+- **Reviews** (#70). A review cuts a bureau's overhead back to what a new one costs, for 10 authority, at most once every five years; the Chancery resents each review for three years.
+- **Programs that work on the economy** (#71). The revenue service collects up to 15% more customs, duties, monopolies and head taxes, cuts company tax avoidance and governors' skimming, and exposes skimmers; it pays for itself only in a realm with real revenue. The development bank lifts colonies that fall behind. The settlement office makes your colony expeditions and young colonies cheaper. The board of trade makes trade more efficient.
+
+**Taxes.** Customs, trade duties, crown monopolies, head taxes and, since #68, a tax on company profits. Each is collected through the colonies' compacts or from the companies, so each is also a political choice.
 
 ### 5.4 Colonies, compacts and populations
 
@@ -417,6 +428,36 @@ State navy, levies, company fleets and mercenaries with their own commanders; fu
 - Alliances and vassalage are still to come.
 - Levies are the weakest way to raise forces in money terms. They are free, and strongest defending their own world.
 
+### Finance and programs (between phases 6 and 7)
+The owner asked for a pass over the budget, debt, private ownership, taxes, corporations and programs before phase 7.
+
+*What the review found (#65):*
+- Debt and credit worked well.
+- Company cash only piled up: Meridian could hold 3,500 cr for decades with nothing to spend it on.
+- Company profits were never taxed.
+- There were only two companies, so every charter was a choice between the same pair.
+- Programs were flat dials. A bureaucracy ran every one of them and its cost grew 6% a year with no remedy short of abolition. The bots used only relief and industrialisation.
+
+*Built:*
+- companies as a list, so more can be added (#65);
+- three new companies that arrive when your policies attract them (#66);
+- charter auctions (#67);
+- the profits tax (#68);
+- what companies do with their cash (#69);
+- who runs a program, and reviews (#70);
+- four new programs that work on the economy (#71).
+
+*Met (2026-12-19, #72):* the balance check now covers finance and programs. Over the viable bots' games:
+- **No hoarding.** The most cash any company held at a year's end after year 5 was 782 cr. The check fails above 1,500.
+- **The profits tax matters without swallowing the budget.** Where it was levied, it raised 4.3% (statist, at 20%) and 5.7% (liberal, at 10%) of all revenue. The check fails outside 2–15%.
+- **Every way of running a program is used.** Bureaus by the statist and settler, contracts by the charterer and liberal, grants by the expander.
+- **Programs are a real choice.** Viable strategies use 6 of the 12 programs. The check fails if they use fewer than half.
+
+*Not yet:*
+- Companies don't go bankrupt, merge or leave.
+- Other empires have no programs.
+- There is no tax farming.
+
 ### Phase 7: the Sundering
 The full designed map of about 80 systems; the eight empires; all four races and their variants; texts and history; the victory conditions; the two-century span; the chronicle.
 *First draft of the map built early (#20):* 78 systems and the eight empires of section 4.5 in `src/sim/region.ts`. The other empires are drawn and described but don't act until phase 5.
@@ -505,3 +546,11 @@ What comes:
 | 2026-12-18 | Occupation and conquest: assaults on enemy worlds, held worlds ceded at the peace, tribute, garrisons, foreign rule resented for thirty years, the former owner's lasting grudge (#62) | Phase 6's "conquered worlds are a burden as well as a prize". The prize is tribute and output; the burden is the garrison, the revolt risk, and a neighbour with a standing reason for war. Capitals can't be taken, so no empire is destroyed. |
 | 2026-12-18 | War weariness that grows with length and defeats; the arms lobby; the fuel sector; supply lines in enemy space (#63) | The last of Phase 6's list. Fuel follows the communications pattern: a three-way sector whose default changes nothing except Meridian's refusal to fuel cheaply a war against its customers, the same rule its fleets follow. The liberal bot opens fuel only once its assembly sits: the authority spent sooner delayed its reform. |
 | 2026-12-18 | Phase 6 done-when checks: wars and their causes counted in every balance game; a war scenario comparing ways of raising forces; a conquest scenario held for twenty years (#64) | The rules compare the ways by the odds they add and by odds per cr, so a cheap way and a strong way can both stand. Levies are left weak in money terms on purpose: they cost goodwill instead, and defend their own world at half as much again. |
+| 2026-12-19 | Companies are a list; any number can exist (#65) | The owner asked for more corporations. Every rule that named Meridian or Ostrevan now reads its company's data. |
+| 2026-12-19 | Three new companies arrive during the game, each brought by a policy of yours: the Sable Exchange, Corvane Fabricators and the Grey Lantern Company (#66) | More rivals for charters, and a reason to choose treaties and markets with the companies they would bring in mind. Starting with all five would crowd the opening. |
+| 2026-12-19 | Charters are auctioned at renewal; bids depend on opinion and rivals; the holder may match (#67) | Section 5.1 always meant charters to go through bids. With five companies a renewal is now a real contest. |
+| 2026-12-19 | A tax on company profits, up to 40%, partly avoided by heavy and distrustful companies; the merchants resent it above 10% (#68) | Company profits were never taxed. Avoidance makes the tax weaker exactly where companies are strongest. |
+| 2026-12-19 | Companies keep a reserve and put half their surplus to work each year: invest at home, pay out, or move it abroad, by their opinion of you (#69) | Company cash only piled up. Where it goes now makes opinion an economic matter, not only a political one. |
+| 2026-12-19 | A program can be run by a state bureau, a company under contract, or the colonies on grants; a review cuts a bureau's overhead (#70) | Programs were flat dials with a creep you could not touch. How a government delivers a service is a real decision, and this keeps the creep as the owner wanted while giving it remedies with a price. |
+| 2026-12-19 | Four programs that work on the economy: revenue service, colonial development bank, settlement office, board of trade (#71) | The existing programs mostly bought goodwill or strength. The revenue service was made cheaper and stronger after the first version cost the statist 64 points of score. |
+| 2026-12-19 | Finance and programs done-when checks: no company hoard over 1,500 cr, a profits tax raising 2–15% of revenue, all three ways of running a program in use, at least half the programs used (#72) | So that later changes can't quietly bring back the hoarding or the flat programs. |
