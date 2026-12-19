@@ -178,15 +178,17 @@ export function playCentury(seed: number) {
   const start = Object.fromEntries(RIVALS.map((id) => [id, size(id)])) as Record<Rival, { worlds: number; pop: number }>;
   const low = Object.fromEntries(RIVALS.map((id) => [id, Infinity])) as Record<Rival, number>;
   const policies = Object.fromEntries(RIVALS.map((id) => [id, new Set<string>()])) as Record<Rival, Set<string>>;
+  const settled = Object.fromEntries(RIVALS.map((id) => [id, 0])) as Record<Rival, number>; // year ends in a row with all its claims settled
   while (!S.over) {
     BOTS.settler(S); advance(S, 30); S.events.length = 0;
     for (const id of RIVALS) { low[id] = Math.min(low[id], S.neighbours[id].cash); policies[id].add(S.neighbours[id].policy); }
+    if (S.day % YEAR === 0) for (const id of RIVALS) settled[id] = S.neighbours[id].decision.includes('All its claims are settled') ? settled[id] + 1 : 0;
   }
   return {
     S, years: Math.round(S.day / YEAR),
     empires: RIVALS.map((id) => {
       const end = size(id), g = S.neighbours[id];
-      return { id, ships: EMPIRES[id].ind.ships, mint: EMPIRES[id].ind.mint, start: start[id], end, fleet: g.ships, patrol: outlook(id).patrol, low: low[id], policies: [...policies[id]], relations: g.relations, decision: g.decision };
+      return { id, ships: EMPIRES[id].ind.ships, mint: EMPIRES[id].ind.mint, start: start[id], end, fleet: g.ships, patrol: outlook(id).patrol, low: low[id], policies: [...policies[id]], relations: g.relations, decision: g.decision, settled: settled[id] };
     }),
   };
 }

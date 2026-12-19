@@ -412,6 +412,7 @@ function company(S: GameState, co: CoId, E: Econ) {
     <div class="big" data-tip="op:${co}"><b>${r0(C.op)}</b><span class="dim">opinion of you</span></div><div class="bar" style="margin:8px 0"><i style="width:${C.op}%;background:var(--${co})"></i></div>
     <p class="small">${mood}</p>${rows(coPress(S, co))}
     <div class="row"><span>Cash</span><span>${r0(C.cash)} cr</span></div>
+    <div class="row"><span class="tt" data-tip="invest:${co}">Its surplus last year</span><span>${C.inv.home ? `${r0(C.inv.home)} cr invested in your worlds` : C.inv.out ? `<span class="neg">${r0(C.inv.out)} cr moved abroad</span>` : C.inv.div ? `${r0(C.inv.div)} cr paid to shareholders` : 'None to spare'}</span></div>
     <div class="row"><span class="tt" data-tip="t:charter">Charters held</span><span>${held.length ? held.map((k) => `${IND[k]} (through year ${thru(S.charters[k]!.until)})`).join(', ') : 'None'}</span></div>
     ${S.cotax ? `<div class="row"><span class="tt" data-tip="avoid:${co}">Profits tax paid · kept from you</span><span>${r1(E.tax[co])} cr a year · ${pct(avoided(S, co))}%</span></div>` : ''}
     <div class="row"><span>Lanes owned · toll</span><span>${S.lanes.filter((l) => l.o === co).length} · ${C.toll}%</span></div>

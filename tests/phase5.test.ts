@@ -29,8 +29,9 @@ describe('phase 5: neighbours', () => {
     for (const e of C.empires) expect(e.policies.length, e.id).toBeGreaterThan(1);
     // By the end most claims are settled, and a government with none left gives expansion no weight.
     for (const id of RIVALS) if (by[id].decision.includes('All its claims are settled')) expect(policyWeights(C.S, C.S.neighbours[id]).expand).toBe(0);
-    // A settled government spends what it doesn't need on its own worlds instead of hoarding it.
-    for (const id of RIVALS) if (by[id].decision.includes('All its claims are settled')) expect(C.S.neighbours[id].cash).toBeLessThan(2 * outlook(id).reserve + 1000);
+    // A settled government spends what it doesn't need on its own worlds instead of hoarding it. (One that was arming
+    // until lately has savings it has only begun to spend, so it is judged once it has been settled for five years.)
+    for (const id of RIVALS) if (by[id].settled >= 5) expect(C.S.neighbours[id].cash).toBeLessThan(2 * outlook(id).reserve + 1000);
     // Treaties were signed between governments, and kept between friends.
     expect(PAIRS.some(([a, b]) => tie(C.S, a, b).pact)).toBe(true);
     expect(tie(C.S, 'houses', 'throne').nap).toBe(true);

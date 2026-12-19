@@ -1,7 +1,7 @@
 // The clock. advance() moves the world forward in whole days. Slow processes
 // (goodwill, growth, pirate strength, money) change a little every day; Meridian
 // and petitions act monthly; the budget rolls over yearly.
-import { openOffices } from './companies';
+import { openOffices, investYear } from './companies';
 import { BOND_YEARS, CO, CO_COLONY_CASH, FOUNDING, CO_COLONY_COST, FLEET_SPEED, SETTLER_CHANCE, FRONTIER, FRONTIER_POP, PETITION_DAYS, PROG_CREEP, RENEW_NOTICE, YEAR, AUTH_MAX } from './data';
 import { addLane, atMaw, imposed, pirateBase, raidsPerYear, armsFactor, clamp, coOp, coPress, consentPress, cols, dist, econ, emit, fleetAt, fleetStr, holder, innov, laneOf, led, lev, militia, note, pirPress, pressures, progE, score, sumP, sys, voyage, yearOf, active } from './core';
 import { expirePetitions, addPetition, maybePetition } from './petitions';
@@ -231,6 +231,7 @@ function monthly(S: G, E: Econ) {
 }
 
 function yearEnd(S: G) {
+  investYear(S, econ(S)); // before the other governments' year, so money moved abroad is theirs to spend
   foreignYear(S);
   borderThreat(S);
   if (S.day % (4 * YEAR) === 0) {
