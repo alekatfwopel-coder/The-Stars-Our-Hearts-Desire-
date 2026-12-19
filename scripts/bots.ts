@@ -2,7 +2,7 @@
 // month of game time. They are deliberately simple: the point is to catch a
 // single strategy becoming dominant, not to play well. Like the player, they act only through commands (run).
 import { integrateBlock, armsTerms, declare, econ, fleetAt, forces, invadeBlock, mayImpose, relPress,
-  avail, bid, openWorld, totalDebt, gateBlock, GATE_COST, BOND_BLOCK, bondRoom, chartersOf, COLONY_COST, OST_LOAN, ostRefusal, PROG, voyage, newGame, advance, rival, run, score, YEAR, EMPIRES, RIVALS, foreignColonies, outlook, type Rival, type CoId, type GameState, type IndKey, type Petition, type Rung,
+  avail, openWorld, totalDebt, gateBlock, GATE_COST, BOND_BLOCK, bondRoom, chartersOf, COLONY_COST, OST_LOAN, ostRefusal, PROG, voyage, newGame, advance, rivals, challenger, run, score, YEAR, EMPIRES, RIVALS, foreignColonies, outlook, type Rival, type CoId, type GameState, type IndKey, type Petition, type Rung,
 } from '../src/sim';
 
 export type Bot = (S: GameState) => void;
@@ -118,10 +118,11 @@ export const BOTS: Record<string, Bot> = {
   broker: (S) => {
     const n = (co: CoId) => chartersOf(S, co).length;
     answerAll(S, (t, P) => {
-      if (t === 'charter') return n(P.p.co ?? 'mer') <= n(rival(P.p.co ?? 'mer')) ? 0 : 1;
+      const fewest = (co: CoId) => Math.min(...rivals(co).map(n));
+      if (t === 'charter') return n(P.p.co ?? 'mer') <= fewest(P.p.co ?? 'mer') ? 0 : 1;
       if (t === 'renew') {
         const k = P.p.k as IndKey, co = S.charters[k]?.co;
-        return co && n(co) > n(rival(co)) && bid(S, k, rival(co)).ok ? 1 : 0;
+        return co && n(co) > fewest(co) && challenger(S, k, co).ok ? 1 : 0;
       }
       if (t === 'council' || t === 'tariffcut') return 1;
       return (t === 'loan' && S.debt > 100) || (t === 'lobby' && S.fleet.ships.length >= 8) ? 1 : 0;

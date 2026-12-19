@@ -1,6 +1,6 @@
 // Local assemblies can finance small projects. A richer governor can invite a patron instead.
 import { CO, YEAR } from './data';
-import { led, live, note } from './core';
+import { isCo, led, live, note } from './core';
 import { rand } from './rng';
 import type { CoId, GameState, Governor, Sys } from './types';
 
@@ -13,7 +13,7 @@ export const constituency = (g: Governor) => g.trait === 'autonomist' ? 'Local e
   g.trait === 'loyalist' ? 'Crown service' : 'Trading houses';
 
 function partner(c: Sys): CoId | null {
-  if (c.by === 'mer' || c.by === 'ost') return c.by;
+  if (isCo(c.by)) return c.by;
   if (c.gov.trait === 'loyalist') return null;
   return c.min ? 'ost' : 'mer';
 }

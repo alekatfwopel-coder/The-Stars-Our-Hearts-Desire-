@@ -38,7 +38,10 @@ export const indCount = (S: G, m: Mode) => TRADE_INDS.filter((k) => S.ind[k] ===
 /** The company holding an industry's charter, or null. */
 export const holder = (S: G, k: IndKey): CoId | null => S.charters[k]?.co ?? null;
 export const chartersOf = (S: G, co: CoId) => (Object.keys(S.charters) as IndKey[]).filter((k) => S.charters[k]!.co === co);
-export const rival = (co: CoId): CoId => (co === 'mer' ? 'ost' : 'mer');
+/** The other companies: those competing with this one for your charters. */
+export const rivals = (co: CoId): CoId[] => COS.filter((x) => x !== co);
+/** Is this owner a company (not the state, nor independent haulers)? */
+export const isCo = (o: string | null | undefined): o is CoId => !!o && (COS as string[]).includes(o);
 export const hostile = (S: G, co: CoId = 'mer') => S.co[co].op < 20;
 export const panicking = (S: G) => COS.some((co) => S.day < S.co[co].panicUntil);
 /** A value that depends on who runs an industry: the state, the charter holder, or the open market. */
@@ -192,7 +195,7 @@ export function econ(S: G): Econ {
     }
   }
   const out = S.sys.map((s) => (s.k === 'foreign' ? 0 : outOf(s))), fr = freight(S), tv = Array(S.sys.length).fill(0) as number[], use: Record<string, number> = {}, lt: Record<string, number> = {};
-  const toll: Record<Owner, number> = { state: 0, mer: 0, ost: 0, ind: 0 };
+  const toll = { state: 0, ind: 0, ...Object.fromEntries(COS.map((co) => [co, 0])) } as Record<Owner, number>;
   let total = 0;
   for (let i = 0; i < n; i++) {
     const I = ids[i];
@@ -216,7 +219,7 @@ export function econ(S: G): Econ {
       }
     }
   }
-  const rev: Record<RevKey, number> = { customs: customs(S), core: out[0] * 1.2, duty: 0, head: 0, mono: 0, arms: 0, tolls: toll.state, fees_mer: 0, fees_ost: 0, outposts: 0, tribute: 0 };
+  const rev = { customs: customs(S), core: out[0] * 1.2, duty: 0, head: 0, mono: 0, arms: 0, tolls: toll.state, ...Object.fromEntries(COS.map((co) => [`fees_${co}`, 0])), outposts: 0, tribute: 0 } as Record<RevKey, number>;
   const rm: Record<number, number> = {}, sk: Record<number, number> = {}, rp: Econ['rp'] = {}, t = S.tariff / 100;
   for (const s of S.sys) {
     if (s.k === 'site') {
@@ -254,7 +257,7 @@ export function econ(S: G): Econ {
     // A charter holder pays you its share of what it earns from the chartered industry.
     paid[co] = chartersOf(S, co).reduce((a, k) => a + ci[co][earnsFrom(k)] * S.charters[k]!.share, 0);
   }
-  rev.fees_mer = paid.mer; rev.fees_ost = paid.ost;
+  for (const co of COS) rev[`fees_${co}`] = paid[co];
   const nState = S.lanes.filter((l) => l.o === 'state' && l.keep !== false).length;
   const cost: Record<CostKey, number> = {
     fleet: S.fleet.ships.length * 5,
@@ -300,10 +303,11 @@ export function pressures(S: G, c: Sys, E?: Econ): Pressure[] {
   for (const p of inflPress(S)) push(p.t, p.v);
   if (RUNGS[c.rung].gw) push(`${RUNGS[c.rung].why} (${RUNGS[c.rung].name.toLowerCase()})`, RUNGS[c.rung].gw);
   if (c.gov.patron) push(`Governor allied with ${CO[c.gov.patron].short}`, (S.co[c.gov.patron].op - 50) / 50);
-  if (c.by === 'mer' || c.by === 'ost') {
+  if (isCo(c.by)) {
     const co = c.by;
     push(`Loyalty to founding company (${CO[co].short})`, (S.co[co].op - 50) / 20);
-    if (holder(S, 'colonies') === rival(co)) push('A rival holds the colonization charter', -1);
+    const ch = holder(S, 'colonies');
+    if (ch && ch !== co) push('A rival holds the colonization charter', -1);
   }
   if (c.by === 'ind') push('Independent settler traditions', -1);
   if (c.gov.trait === 'mercantile') {
@@ -359,9 +363,10 @@ export function coPress(S: G, co: CoId): Pressure[] {
   const I = CO[co];
   push('Settling back toward neutral', (50 - S.co[co].op) * I.settle);
   if (S.tariff > 12) push(`Tariffs at ${S.tariff}%`, -(S.tariff - 12) * 0.3 * I.care);
-  const mine = chartersOf(S, co).length, theirs = chartersOf(S, rival(co)).length, ns = indCount(S, 'state');
+  const mine = chartersOf(S, co).length, ns = indCount(S, 'state');
   if (mine) push('Charters it holds', mine * 1.5);
-  if (theirs) push(`Charters you gave ${CO[rival(co)].short}`, -theirs * 0.75 * I.care);
+  const R = rivals(co).filter((r) => chartersOf(S, r).length), theirs = R.reduce((a, r) => a + chartersOf(S, r).length, 0);
+  if (theirs) push(`Charters you gave ${R.map((r) => CO[r].short).join(' and ')}`, -theirs * 0.75 * I.care);
   if (ns) push('State monopolies shutting it out', -ns * I.care);
   if (S.war && holder(S, 'arms') === co) push('War orders for its arms works', ARMS_WAR);
   if (S.fuel === 'company' && co === 'mer' && S.war && !BRANCHES.mer.where.includes(S.war.enemy)) push('Selling fuel to your campaign', 1);

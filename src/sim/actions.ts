@@ -2,7 +2,7 @@
 // a short message for the UI to show (an error or a confirmation), or undefined.
 import { AUTH_COST, CHARTER_YEARS, CO, FOUNDING, PROG, PROG_ABOLISH, PROG_FUND_MAX, PROG_OVER, PROG_RAMP, COS, GOV_NAMES, office, IND, LOCK_YEARS, OBL, IMPOSABLE, YEAR } from './data';
 import {
-  atMaw, pirateBase, armsTerms, avail, clamp, coOp, dist, emit, fleetRoute, fleetStr, grantText, grantVal, holder, laneCost, laneOf, darkOf, led, live, local, militia, negChance, note, sys,
+  atMaw, pirateBase, armsTerms, avail, clamp, isCo, coOp, dist, emit, fleetRoute, fleetStr, grantText, grantVal, holder, laneCost, laneOf, darkOf, led, live, local, militia, negChance, note, sys,
 } from './core';
 import { rand, pickIndex } from './rng';
 import { FOUNDING_GROUPS, groupsFor } from './peoples';
@@ -67,6 +67,12 @@ function closeMarket(S: G, k: IndKey, to: 'state' | CoId) {
   for (const co of COS) if (co !== to) coOp(S, co, -8 * CO[co].care);
 }
 
+/** The company best placed to take over a charter from its holder: the highest fee among those who will bid, or else the first rival, with its reason. */
+export function challenger(S: G, k: IndKey, co: CoId) {
+  const B = COS.filter((x) => x !== co).map((x) => bid(S, k, x));
+  return B.filter((b) => b.ok).sort((a, b) => b.fee - a.fee)[0] ?? B[0];
+}
+
 /** A renewing holder pays half its usual fee. */
 export const renewFee = (co: CoId) => Math.round(CO[co].fee / 2);
 
@@ -91,12 +97,12 @@ function endCharter(S: G, k: IndKey, to: Mode | CoId, how: 'revoke' | 'expire') 
   const ch = S.charters[k];
   if (!ch) return;
   const co = ch.co, I = CO[co], nm = IND[k].toLowerCase(), early = how === 'revoke';
-  const hit = to === 'state' ? (early ? (co === 'mer' ? 30 : 35) : 10) : early ? (co === 'mer' ? 12 : 20) : to === 'open' ? 6 : 10;
+  const hit = to === 'state' ? (early ? I.revoke[0] : 10) : early ? I.revoke[1] : to === 'open' ? 6 : 10;
   coOp(S, co, -hit);
   if (early && to === 'state' && co === 'mer') { S.co.mer.panicUntil = S.day + 3 * YEAR; note(S, `You nationalised Meridian's ${nm} charter. Investors panic.`, 'bad'); }
   else if (early) note(S, `You revoked ${I.name}'s ${nm} charter ${Math.round((ch.until - S.day) / YEAR)} years early.`, 'bad');
   if (early && co === 'ost') { const v = sys(S, I.home); if (!v.sec) led(S, v, 'The centre broke faith with House Ostrevan', -5); }
-  if (k === 'lanes' && (to === 'mer' || to === 'ost')) {
+  if (k === 'lanes' && isCo(to)) {
     const L = S.lanes.filter((l) => l.o === co), x = L.length * 25;
     if (L.length) { S.co[to].cash -= x; S.co[co].cash += x; L.forEach((l) => (l.o = to)); note(S, `${CO[to].short} bought ${L.length} lanes from ${I.short} for ${x} cr.`); }
   }

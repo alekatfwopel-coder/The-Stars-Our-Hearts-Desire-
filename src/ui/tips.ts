@@ -5,7 +5,7 @@
 // Terms inside a tooltip are themselves tooltips, so the player can follow an explanation as deep as they like.
 // Pure functions of the state, like view.ts; the behaviour (hover, lock, nesting) lives in tooltip.ts.
 import {
-  AUTH_COST, AUTH_MAX, CHARTER_YEARS, PROG, PROG_CREEP, abolishCost, fundingAt, progE, progFunding, progMaturity, CO, IND, IND_INFO, LOCK_YEARS, MODE_LABEL, OBL, PETITION_DAYS, TRAIT, armsTerms, authPress,
+  AUTH_COST, AUTH_MAX, CHARTER_YEARS, PROG, PROG_CREEP, abolishCost, fundingAt, progE, progFunding, progMaturity, CO, COS, IND, IND_INFO, LOCK_YEARS, MODE_LABEL, OBL, PETITION_DAYS, TRAIT, armsTerms, authPress,
   avail, changeCost, coPress, consentPress, OVERFLOW, patrolReport, fleetStr, hullStr, imposed, lev, levyStr, mercStr, militia, negChance, negPress, pirPress,
   powerPress, pressures, rate, score, standing, ratePress, sumP, sys, FOUNDER, BOND_BLOCK, BOND_YEARS, COLONISTS, COLONY_COST, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, voyage, DEFAULT_YEARS, OST_LOAN, OST_MIN_OP, OST_YEARS, bondRate, creditPress, debtService, ostRate, totalDebt,
   ARMS_WAR, WAR_WARN, WEARY_BASE, WEARY_YEAR, WEARY_MAX, FUEL, FUEL_COST, TRIBUTE, TRIBUTE_GARRISON, CONQUERED_GW, GARRISON_COST, GARRISON_STR, HELD_GRUDGE, REACH, RULE_FADE, RULE_GRIEF, TAKEN_GRUDGE, ESCORT_COST, ESCORT_OP, ESCORT_QUIT, LEVY_FAR, LEVY_HOME, LEVY_NEAR, forces, type ForceKind,
@@ -209,7 +209,7 @@ export function tip(S: GameState, E: Econ, key: string): Tip | null {
     }
     case 'op': {
       const co = arg as CoId, C = S.co[co], P = coPress(S, co);
-      return { title: `${CO[co].name}: opinion ${r0(C.op)}`, body: rows(P) + total('Change per year', sg(sumP(P))) + more('opinion', co === 'mer' ? 'meridian' : 'ostrevan') };
+      return { title: `${CO[co].name}: opinion ${r0(C.op)}`, body: rows(P) + total('Change per year', sg(sumP(P))) + more('opinion', CO[co].tip) };
     }
     case 'weight': {
       const co = arg as CoId, P = powerPress(S, co);
@@ -378,8 +378,7 @@ const REV: Record<string, [string, string]> = {
   mono: ['Shipyard monopoly fees', 'Under a state shipbuilding monopoly, a fee on trade carried in your hulls. Colonies without crown monopolies in their compact smuggle around part of it.'],
   arms: ['State arms sales', 'Under state arsenals, arms sales to the colonies.'],
   tolls: ['State lane tolls', 'Tolls on the lanes you own, at the rate you set.'],
-  fees_mer: ['Charter fees from Meridian', 'Meridian\'s yearly share of what it earns from the charters it holds.'],
-  fees_ost: ['Charter fees from House Ostrevan', 'Ostrevan\'s yearly share of what it earns from the charters it holds.'],
+  ...Object.fromEntries(COS.map((co) => [`fees_${co}`, [`Charter fees from ${CO[co].name}`, `${CO[co].short}'s yearly share of what it earns from the charters it holds.`]])),
   outposts: ['State outposts', 'Each state outpost pays you 12 cr a year.'],
   tribute: ['Tribute', `A world taken in war pays the taxes it paid its old rulers: ${TRIBUTE} cr a year per million people, ${TRIBUTE_GARRISON * 100}% of it under a garrison and half without.`],
 };

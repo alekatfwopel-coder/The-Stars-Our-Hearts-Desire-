@@ -213,6 +213,6 @@ export interface Econ {
   net: number;
 }
 export type CoIncome = Record<'base' | 'ships' | 'arms' | 'tolls' | 'works' | 'colonies' | 'abroad', number>;
-export type RevKey = 'customs' | 'core' | 'duty' | 'head' | 'mono' | 'arms' | 'tolls' | 'fees_mer' | 'fees_ost' | 'outposts' | 'tribute';
+export type RevKey = 'customs' | 'core' | 'duty' | 'head' | 'mono' | 'arms' | 'tolls' | `fees_${CoId}` | 'outposts' | 'tribute';
 export type CostKey = 'campaign' | 'indemnity' | 'infrastructure' | 'supply' | 'fleet' | 'lanes' | 'yards' | 'arsenal' | 'interest' | 'advance' | 'programs' | 'ostrevan' | 'bonds' | 'settlers' | 'garrison' | 'depots';
 export interface Pressure { t: string; v: number }

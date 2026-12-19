@@ -106,7 +106,7 @@ export function bestGate(S: G, who: CoId | 'ind', E: Econ) {
     let sc: number;
     if (who === 'ind') sc = (E.out[s.id] * E.out[g.id]) / d;
     else {
-      const home = CO[who].home, bonus = who === 'ost' ? 8 : 5;
+      const home = CO[who].home, bonus = CO[who].homeBias;
       sc = ((E.out[s.id] + 8) * (E.out[g.id] + 8)) / d + (s.k === 'site' && !s.dev ? 25 : 0) + (s.id === home ? bonus : 0);
     }
     if (!best || sc > best.sc) best = { id: s.id, to: g.id, sc };
