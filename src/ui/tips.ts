@@ -5,7 +5,7 @@
 // Terms inside a tooltip are themselves tooltips, so the player can follow an explanation as deep as they like.
 // Pure functions of the state, like view.ts; the behaviour (hover, lock, nesting) lives in tooltip.ts.
 import {
-  ARRIVAL, AUTH_COST, AUTH_MAX, CHARTER_YEARS, PROG, PROG_CREEP, abolishCost, fundingAt, progE, progFunding, progMaturity, CO, COS, IND, IND_INFO, LOCK_YEARS, MODE_LABEL, OBL, PETITION_DAYS, TRAIT, armsTerms, authPress,
+  ARRIVAL, COTAX_MAX, COTAX_FREE, active, avoided, avoidPress, taxable, econ, AUTH_COST, AUTH_MAX, CHARTER_YEARS, PROG, PROG_CREEP, abolishCost, fundingAt, progE, progFunding, progMaturity, CO, COS, IND, IND_INFO, LOCK_YEARS, MODE_LABEL, OBL, PETITION_DAYS, TRAIT, armsTerms, authPress,
   avail, bid, changeCost, coPress, consentPress, OVERFLOW, patrolReport, fleetStr, hullStr, imposed, lev, levyStr, mercStr, militia, negChance, negPress, pirPress,
   powerPress, pressures, rate, score, standing, ratePress, sumP, sys, FOUNDER, BOND_BLOCK, BOND_YEARS, COLONISTS, COLONY_COST, COLONY_SUPPORT, COLONY_SUPPORT_YEARS, voyage, DEFAULT_YEARS, OST_LOAN, OST_MIN_OP, OST_YEARS, bondRate, creditPress, debtService, ostRate, totalDebt,
   ARMS_WAR, WAR_WARN, WEARY_BASE, WEARY_YEAR, WEARY_MAX, FUEL, FUEL_COST, TRIBUTE, TRIBUTE_GARRISON, CONQUERED_GW, GARRISON_COST, GARRISON_STR, HELD_GRUDGE, REACH, RULE_FADE, RULE_GRIEF, TAKEN_GRUDGE, ESCORT_COST, ESCORT_OP, ESCORT_QUIT, LEVY_FAR, LEVY_HOME, LEVY_NEAR, forces, type ForceKind,
@@ -82,6 +82,7 @@ const TERMS: Record<string, [string, string]> = {
   opinion: ['Opinion', 'What a company thinks of you, from 0 to 100. It drifts back toward 50 (House Ostrevan more slowly: it remembers) and moves with charters, tariffs and monopolies. Below 25 a company turns cold: it funds your opposition and stops bidding for charters. Meridian below 20 is hostile, and runs contraband yards and sells arms to the pirates. Above 70 a company is friendly.'],
   weight: ['Political weight', 'How much a company counts in the cluster: 25 for each charter it holds, a tenth of its cash, 4 for each lane it owns and 6 for each works it runs at an outpost. The heavier a company, the bolder its demands: Meridian starts asking for things at 70 and wants a seat on your council at 110; House Ostrevan asks for its ancient precedence at 60. Above 60, a company also expects more of you every year (rising expectations).'],
   tariff: ['Tariff', 'A duty on trade passing through your colonies, from 0 to 30%. Colonies whose compact doesn\'t include trade duties resent it, more the higher it is, and free ports don\'t pay it. Mercantile governors and both companies dislike any tariff above 12%. Foreign governments and the merchant bloc weigh each rate by the days it was charged. Projections assume today’s rate continues until year end.'],
+  cotax: ['Profits tax', `A tax on what the companies earn in your realm, after their charter fees, from 0 to ${COTAX_MAX}%. Their trade abroad is taxed abroad. Every point costs their opinion of you (a twentieth of the rate a year, times how much each company minds), and above ${COTAX_FREE}% the merchant interest turns against you, while the Chancery likes a tax it can collect. Heavy companies keep part of it from the taxman, and a company that distrusts you hides more.`],
   toll: ['Toll', 'What haulers pay to use a lane, as a share of the trade they carry. You set the toll on state lanes; companies set their own, and independent lanes charge 5%. Higher tolls earn more per hauler but slow the trade along that lane.'],
   dark: ['The Old Trunk', 'The Hegemony\'s great highway, from the Antari Houses through Hearth to the Khlalomn Choirs, drawn dashed on the map. It went dark in the Sundering: ships can\'t use it, but its old gateways can be relit. When a gateway burns at both ends of a stretch, that stretch wakes for free, however long. Each dark stretch restored gives +3 relations with the Throne and +2 with the Houses while at peace. Antari mood rises by 1, up to +5 in total. It is the only old lane left; every other lane grows from new gateways.'],
   lane: ['Hyperlane', 'A permanent route between two systems. Trade flows along lanes, and ships travel more than twice as fast on them. Lanes grow from gateways: a new gateway links to the nearest lit one. Whoever lit it owns the lane and collects its tolls. An outpost can only be developed once a lane reaches it.'],
@@ -123,7 +124,7 @@ const TERMS: Record<string, [string, string]> = {
 /** Words in running text that link to a glossary entry. Longer phrases come first so they win. */
 const LINKS: [RegExp, string][] = [
   [/crown monopol(?:y|ies)/i, 'mono'], [/state monopol(?:y|ies)/i, 'monopoly'], [/open markets?/i, 'open'], [/trade duties/i, 'duty'],
-  [/head tax/i, 'head'], [/military levy|levied crews|levies|levy/i, 'levy'], [/political weight/i, 'weight'], [/meridian(?: combine)?/i, 'meridian'],
+  [/profits tax/i, 'cotax'], [/head tax/i, 'head'], [/military levy|levied crews|levies|levy/i, 'levy'], [/political weight/i, 'weight'], [/meridian(?: combine)?/i, 'meridian'],
   [/(?:house )?ostrevan/i, 'ostrevan'], [/sable exchange/i, 'sable'], [/corvane(?: fabricators)?/i, 'corvane'], [/grey lantern(?: company)?/i, 'lantern'], [/the maw/i, 'maw'], [/peoples|population groups?/i, 'peoples'], [/antar(?:i)?/i, 'antari'], [/goodwill/i, 'goodwill'], [/compacts?/i, 'compact'],
   [/authority/i, 'authority'], [/power blocs?|blocs?/i, 'blocs'], [/bureaucratic monarchy/i, 'monarchy'], [/constitutional assembly/i, 'assembly'], [/constitutional reform/i, 'reform'], [/revolutions?/i, 'revolution'], [/ladder of autonomy|home rule/i, 'ladder'], [/official creed/i, 'creed'], [/emergency aid/i, 'aid'], [/appeals to your courts|your courts/i, 'courts'], [/emigration/i, 'emigration'], [/relays|communications/i, 'comms'], [/fuel depots?|depots|fuel/i, 'fuel'], [/war weariness/i, 'weariness'], [/arms lobby/i, 'armslobby'], [/mint and credit|state mint|chartered bank|private banks/i, 'mint'], [/inflation/i, 'inflation'], [/censorship/i, 'comms_censor'], [/migrat(?:ion|e|es|ing)/i, 'migration'], [/core provinces?/i, 'rung_core'], [/chartered colon(?:y|ies)/i, 'rung_chartered'], [/autonomous colon(?:y|ies)/i, 'rung_autonomous'], [/protectorates?/i, 'rung_protectorate'], [/puppets?/i, 'rung_puppet'], [/budget/i, 'budget'], [/reserve/i, 'reserve'], [/advances?/i, 'advance'], [/leverage/i, 'leverage'],
   [/charters?/i, 'charter'], [/monopol(?:y|ies)/i, 'monopoly'], [/opinion/i, 'opinion'], [/tariffs?/i, 'tariff'], [/tolls?/i, 'toll'], [/non-aggression pacts?/i, 'nap'], [/lane access/i, 'lane_access'],
@@ -283,6 +284,15 @@ export function tip(S: GameState, E: Econ, key: string): Tip | null {
           + row('Interest this year', `${r0(E.cost.interest)} cr`, 'neg') + row(lk('Leverage'), `${lev(S).toFixed(1)}×`) + `<p>${lk(TERMS.meridebt[1], 'debt')}</p>`,
       };
     }
+    case 'cotax': {
+      const E = econ(S), L = active(S).filter((co) => taxable(E, co) >= 0.5);
+      return { title: `Profits tax at ${S.cotax}%: ${r0(E.rev.cotax)} cr a year`, body: L.map((co) => row(`${CO[co].short}: profits ${r0(taxable(E, co))} cr, ${pct(avoided(S, co))}% kept from you`, `${r1(E.tax[co])} cr`)).join('')
+        + `<p>${lk(TERMS.cotax[1], 'cotax')}</p>` };
+    }
+    case 'avoid': {
+      const co = arg as CoId, P = avoidPress(S, co);
+      return { title: `What ${CO[co].short} keeps from the taxman: ${pct(avoided(S, co))}%`, body: (P.length ? rows(P, (v) => `${pct(v)}%`) : '<p>Nothing: it pays all it owes.</p>') + more('cotax') };
+    }
     case 'pir': {
       const P = pirPress(S, E);
       return {
@@ -387,6 +397,7 @@ const REV: Record<string, [string, string]> = {
   arms: ['State arms sales', 'Under state arsenals, arms sales to the colonies.'],
   tolls: ['State lane tolls', 'Tolls on the lanes you own, at the rate you set.'],
   ...Object.fromEntries(COS.map((co) => [`fees_${co}`, [`Charter fees from ${CO[co].name}`, `${CO[co].short}'s yearly share of what it earns from the charters it holds.`]])),
+  cotax: ['Company profits tax', 'Your profits tax on what the companies earn in your realm, after their charter fees and what they keep from the taxman.'],
   outposts: ['State outposts', 'Each state outpost pays you 12 cr a year.'],
   tribute: ['Tribute', `A world taken in war pays the taxes it paid its old rulers: ${TRIBUTE} cr a year per million people, ${TRIBUTE_GARRISON * 100}% of it under a garrison and half without.`],
 };

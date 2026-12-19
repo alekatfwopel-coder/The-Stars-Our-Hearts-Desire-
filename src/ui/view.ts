@@ -15,7 +15,7 @@ import {
   groupName, groupSize, mood, local, upkeep, laneKey, laneTolls, relightBlock, yearsLeft, RELIGHT_COST, DARK_LANES as TRUNK_LANES,
   cargoCost, gateBlock, gateBound, nearestGate, trunkWakes, shipPos, GATE_COST, GATE_OUTFIT, KIT_COST, KIT_POP, KIT_SUPPORT_YEARS, OWNER_NAME, fleetRoute,
   type ProgKey, type CoId, type EmpId, type Econ, type EventType, type GameState, type Imposable, type IndKey, type Obl, type Pressure, type RealmWorld, type Sys,
-  active, present, ARRIVAL, TENDER_RIVAL, charterWorth,
+  active, present, ARRIVAL, TENDER_RIVAL, charterWorth, COTAX_MAX, COTAX_FREE, avoided,
 } from '../sim';
 import { nextHint } from './guide';
 import { seals } from './insignia';
@@ -338,7 +338,7 @@ function desk(S: GameState, ui: UI) {
   return h;
 }
 
-const RL: Record<string, string> = { customs: 'Treaty receipts', core: 'Core taxes at Hearth', duty: 'Trade duties', head: 'Head tax', mono: 'Shipyard monopoly fees', arms: 'State arms sales', tolls: 'State lane tolls', ...Object.fromEntries(COS.map((co) => [`fees_${co}`, `Charter fees from ${CO[co].name}`])), outposts: 'State outposts', tribute: 'Tribute from conquered worlds' };
+const RL: Record<string, string> = { customs: 'Treaty receipts', core: 'Core taxes at Hearth', duty: 'Trade duties', head: 'Head tax', mono: 'Shipyard monopoly fees', arms: 'State arms sales', tolls: 'State lane tolls', ...Object.fromEntries(COS.map((co) => [`fees_${co}`, `Charter fees from ${CO[co].name}`])), cotax: 'Company profits tax', outposts: 'State outposts', tribute: 'Tribute from conquered worlds' };
 const CL: Record<string, string> = { campaign: 'Campaign', indemnity: 'Indemnities', infrastructure: 'Frontier and port upkeep', fleet: 'Fleet upkeep', supply: 'Blockade supply', lanes: 'Lane administration', yards: 'Running state shipyards', arsenal: 'Running state arsenals', interest: 'Interest to Meridian', advance: 'Repaying advances (at year end)', programs: 'Programs', ostrevan: 'Ostrevan loans', bonds: 'Bond interest', settlers: 'Colony support', garrison: 'Garrisons on conquered worlds', depots: 'Running state fuel depots' };
 export function books(E: Econ) {
   const rv = Object.entries(E.rev).filter((x) => x[1] >= 0.5), cs = Object.entries(E.cost).filter((x) => x[1] >= 0.5);
@@ -405,7 +405,7 @@ function newcomers(S: GameState) {
   if (!away.length) return '';
   return `<div class="card"><h3>Companies not yet here</h3>${away.map((co) => `<div class="who ${co}"><span class="tt" data-tip="t:${CO[co].tip}">${CO[co].name}</span></div><p class="small">${esc(ARRIVAL[co]?.why ?? '')} It would bid for ${CO[co].wants.map((k) => IND[k].toLowerCase()).join(' and ')} charters.</p>`).join('')}</div>`;
 }
-function company(S: GameState, co: CoId) {
+function company(S: GameState, co: CoId, E: Econ) {
   const C = S.co[co], I = CO[co], held = chartersOf(S, co);
   const mood = hostile(S, co) ? MOOD[co].hostile : C.op < 25 ? MOOD[co].cold : C.op > 70 ? MOOD[co].warm : 'Businesslike.';
   return `<div class="card"><div class="who ${co}"><span>${I.name}</span></div><p class="small" style="margin-top:0">${lk(I.desc, I.tip)}</p>
@@ -413,6 +413,7 @@ function company(S: GameState, co: CoId) {
     <p class="small">${mood}</p>${rows(coPress(S, co))}
     <div class="row"><span>Cash</span><span>${r0(C.cash)} cr</span></div>
     <div class="row"><span class="tt" data-tip="t:charter">Charters held</span><span>${held.length ? held.map((k) => `${IND[k]} (through year ${thru(S.charters[k]!.until)})`).join(', ') : 'None'}</span></div>
+    ${S.cotax ? `<div class="row"><span class="tt" data-tip="avoid:${co}">Profits tax paid · kept from you</span><span>${r1(E.tax[co])} cr a year · ${pct(avoided(S, co))}%</span></div>` : ''}
     <div class="row"><span>Lanes owned · toll</span><span>${S.lanes.filter((l) => l.o === co).length} · ${C.toll}%</span></div>
     <div class="row"><span>Works at outposts</span><span>${S.sys.filter((s) => s.dev === co).length}</span></div>
     <div class="row"><span class="tt" data-tip="abroad:${co}">Trades abroad</span><span>${BRANCHES[co].where.map((id) => esc(EMPIRES[id].short)).join(', ')} · ${r1(abroadIncome(S, co))} cr a year</span></div>
@@ -498,12 +499,14 @@ function policy(S: GameState, ui: UI, E: Econ) {
   <div class="card" id="rates"><h3>Rates</h3>
     <div class="rl"><label for="tariff" class="tt" data-tip="t:tariff">Tariff on trade</label><b id="tariffV">${S.tariff}%</b></div><input type="range" id="tariff" data-in="tariff" min="0" max="${tariffCap(S)}" step="1" value="${S.tariff}">${tariffCap(S) < 30 ? `<p class="small">A lost war's terms cap your tariff at ${tariffCap(S)}% until year ${Math.floor(S.flags.tariffCapUntil / YEAR) + 1}.</p>` : ''}
     <div class="rl"><label for="toll" class="tt" data-tip="t:toll">Toll on state lanes</label><b id="tollV">${S.toll}%</b></div><input type="range" id="toll" data-in="toll" min="0" max="30" step="1" value="${S.toll}">
-    <p class="small">Higher tolls earn more per hauler but slow trade along your lanes.</p></div>
+    <p class="small">Higher tolls earn more per hauler but slow trade along your lanes.</p>
+    <div class="rl"><label for="cotax" class="tt" data-tip="cotax">Tax on company profits</label><b id="cotaxV">${S.cotax}%</b></div><input type="range" id="cotax" data-in="cotax" min="0" max="${COTAX_MAX}" step="1" value="${S.cotax}">
+    <p class="small">${lk(`Earns ${r0(E.rev.cotax)} cr a year. Companies mind every point; above ${COTAX_FREE}% the merchant interest does too.`)}</p></div>
   <div class="card" id="auth">${authority(S)}</div>
   <div class="card" id="programs">${programs(S)}</div>
   <div class="card" id="books">${books(E)}</div>
   <div class="card" id="treasury">${treasury(S)}</div>
-  <div id="companies">${active(S).map((co) => `<div id="co-${co}">${company(S, co)}</div>`).join('')}${newcomers(S)}</div>`;
+  <div id="companies">${active(S).map((co) => `<div id="co-${co}">${company(S, co, E)}</div>`).join('')}${newcomers(S)}</div>`;
 }
 
 /** The mint and credit sector: who issues money, and the printing press under a state mint. */
